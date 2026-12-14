@@ -1,0 +1,793 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Motion Illusions Lab</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0d1015; --panel:#151a22; --panel2:#1b212b; --ink:#e9edf2; --muted:#a3adba;
+  --line:#2b3340; --acc:#f2b84b; --acc-ink:#1a1305; --acc2:#5cc8ff; --good:#7ad48f; --warn:#ffb4a2;
+  --r:14px;
+  --fb:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --fh:"Space Grotesk","IBM Plex Sans",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font-family:var(--fb);font-size:16px;line-height:1.5;overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:1240px;margin:0 auto;padding:16px}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;padding:8px 0 14px}
+.kicker{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);font-weight:600;margin:0}
+h1{font-family:var(--fh);font-size:clamp(28px,5vw,44px);line-height:1.05;margin:4px 0 6px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0;max-width:60ch}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-weight:600;font-size:15px}
+.btn:hover{border-color:#44505f}
+.btn:focus-visible,.card:focus-visible,.opt:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.btn[aria-pressed="true"]{background:#2a3a4d;border-color:var(--acc2);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.notice{display:flex;gap:12px;align-items:flex-start;background:#2a1d14;border:1px solid #6b4528;color:#ffe3cc;border-radius:var(--r);padding:12px 14px;margin:0 0 16px}
+.notice b{color:#fff}
+.notice p{margin:0;flex:1}
+.notice .btn{min-height:36px;padding:4px 12px;background:#3a2a1d;border-color:#6b4528}
+h2.sec{font-family:var(--fh);font-size:20px;margin:6px 0 10px}
+#picker{margin-bottom:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.card{display:flex;flex-direction:column;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0;overflow:hidden}
+.card canvas{display:block;width:100%;aspect-ratio:16/10;background:#000}
+.card .ct{padding:8px 10px 10px}
+.card .num{font-size:12px;color:var(--acc);font-weight:700;letter-spacing:.05em}
+.card .nm{font-family:var(--fh);font-weight:600;font-size:16px;line-height:1.2;display:block}
+.card .sh{color:var(--muted);font-size:13px;line-height:1.35;display:block;margin-top:2px}
+.card.on{border-color:var(--acc)}
+#station{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;scroll-margin-top:10px}
+.st-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.st-top h2{font-family:var(--fh);font-size:clamp(22px,3.4vw,32px);margin:0;flex:1;min-width:0;line-height:1.1}
+.st-count{font-weight:700;color:var(--acc);font-size:14px;letter-spacing:.06em;white-space:nowrap}
+.navb{display:flex;gap:8px}
+.only-present{display:none!important}
+.st-main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:16px;align-items:start}
+.stage-wrap{min-width:0}
+#stage{position:relative;width:100%;aspect-ratio:var(--ar,16/10);max-height:74vh;border-radius:12px;overflow:hidden;background:#000;touch-action:manipulation}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage-btns{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:2}
+.stage-btns .btn{min-height:38px;padding:4px 10px;font-size:14px;background:rgba(15,18,24,.78);border-color:rgba(255,255,255,.18);backdrop-filter:blur(4px)}
+#stage:fullscreen{width:100vw;height:100vh;max-height:none;aspect-ratio:auto;border-radius:0}
+#ctrls{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:10px}
+.seg{display:inline-flex;flex-wrap:wrap;gap:6px}
+.rng{display:flex;align-items:center;gap:8px;flex:1 1 240px;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 12px;min-height:44px}
+.rng label{font-size:14px;color:var(--muted);white-space:nowrap}
+.rng input{flex:1;min-width:60px;accent-color:var(--acc);height:28px}
+.rng output{font-variant-numeric:tabular-nums;font-weight:600;min-width:58px;text-align:right;font-size:14px}
+.side{min-width:0}
+.hook{font-size:18px;line-height:1.45;margin:0 0 8px;font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.chip{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:#1f2b38;color:#bfe6ff;border:1px solid #2f4a63}
+.box{border:1px solid var(--line);background:var(--panel2);border-radius:12px;padding:12px;margin-bottom:12px}
+.box h3{margin:0 0 6px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);font-family:var(--fb)}
+.box p{margin:0 0 8px}
+.opts{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.opt{text-align:left;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#121820;font-size:15px;line-height:1.3}
+.opt[aria-pressed="true"]{border-color:var(--acc);background:#2b2414}
+.revrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.skip{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:14px;padding:8px 4px;min-height:44px}
+#revealOut[hidden],#whyBox[hidden]{display:none}
+.result{border-left:3px solid var(--acc2);padding-left:10px;margin:10px 0 0}
+.typ{color:var(--muted);font-size:14px}
+.why p{margin:0}
+footer{color:var(--muted);font-size:13px;padding:18px 0 30px}
+.keys{color:var(--muted);font-size:13px;margin:8px 0 0}
+kbd{font-family:inherit;font-size:12px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--panel2)}
+
+/* ---------- presenter mode ---------- */
+body.present{overflow:hidden}
+body.present .wrap > :not(#station):not(#picker){display:none}
+body.present #picker{display:none}
+body.present.show-grid #picker{display:block;position:fixed;inset:0;z-index:30;background:rgba(8,10,14,.96);padding:24px;overflow:auto;margin:0}
+body.present.show-grid #picker .grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+body.present.show-grid #picker .nm{font-size:20px}
+body.present #station{position:fixed;inset:0;z-index:20;border-radius:0;border:0;padding:14px 18px;display:flex;flex-direction:column;background:var(--bg)}
+body.present .only-present{display:inline-flex!important}
+body.present .st-top h2{font-size:clamp(28px,3.6vw,46px)}
+body.present .st-count{font-size:18px}
+body.present .st-main{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) minmax(300px,32%);gap:18px;align-items:stretch}
+body.present .stage-wrap{display:flex;flex-direction:column;min-height:0}
+body.present #stage{flex:1;aspect-ratio:auto;max-height:none;min-height:0}
+body.present .side{overflow:auto;padding-right:4px;font-size:20px}
+body.present .hook{font-size:24px}
+body.present .opt{font-size:20px;padding:10px 14px}
+body.present .box p,body.present .why p{font-size:20px}
+body.present .typ{font-size:17px}
+body.present .chip{font-size:14px}
+body.present .btn{font-size:17px}
+body.present .keys{display:block}
+.keys{display:none}
+
+@media (max-width:900px){
+  .st-main{grid-template-columns:1fr}
+  body.present .st-main{grid-template-columns:1fr;grid-template-rows:minmax(0,58vh) auto;overflow:auto}
+  body.present .side{overflow:visible}
+}
+@media (max-width:520px){
+  .wrap{padding:12px 16px}
+  #station{padding:12px;border-radius:14px;margin:0 -4px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .card .sh{display:none}
+  .card .nm{font-size:14px}
+  .hook{font-size:17px}
+  .st-top .navb .btn{padding:8px 12px}
+  #stage{max-height:80vh}
+  .rng{flex-basis:100%}
+  .st-top h2{flex-basis:100%;order:3}
+  .st-top .navb{margin-left:auto}
+  #stage{aspect-ratio:1/1}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <p class="kicker">PSYN 101 · Unit 3 · Sensation &amp; Perception</p>
+      <h1>Motion Illusions Lab</h1>
+      <p class="sub">Twelve displays where your brain sees motion, shape, or change that is not on the screen, or misses what is. Predict first, then reveal the trick.</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="toGrid">All stations</button>
+      <button class="btn pri" id="presentBtn">Presenter mode</button>
+    </div>
+  </header>
+
+  <div class="notice" id="notice" role="note">
+    <p><b>Photosensitivity notice.</b> These demos use continuous motion, and three stations blink small shapes on and off (Lilac chaser, Ternus display, Reverse phi). Blinking is limited to small areas and kept under 3 changes per second at each spot. Nothing flashes full-screen. If any display feels uncomfortable, look away or press <b>Pause</b>.</p>
+    <button class="btn" id="noticeX" aria-label="Dismiss notice">Got it</button>
+  </div>
+
+  <section id="picker" aria-labelledby="pickH">
+    <h2 class="sec" id="pickH">Stations</h2>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section id="station" aria-live="polite">
+    <div class="st-top">
+      <span class="st-count" id="stCount">1 / 12</span>
+      <h2 id="stName">Station</h2>
+      <div class="navb">
+        <button class="btn" id="prevB" aria-label="Previous station">&#8592; Prev</button>
+        <button class="btn" id="nextB" aria-label="Next station">Next &#8594;</button>
+        <button class="btn only-present" id="gridB">Grid</button>
+        <button class="btn only-present" id="exitB">Exit</button>
+      </div>
+    </div>
+    <div class="st-main">
+      <div class="stage-wrap">
+        <div id="stage">
+          <canvas id="cv" aria-label="Illusion display" role="img"></canvas>
+          <div class="stage-btns">
+            <button class="btn" id="playB">Pause</button>
+            <button class="btn" id="fsB" aria-label="Full screen">Full screen</button>
+          </div>
+        </div>
+        <div id="ctrls"></div>
+      </div>
+      <div class="side">
+        <p class="hook" id="hook"></p>
+        <div class="chips" id="chips"></div>
+        <div class="box">
+          <h3>Predict</h3>
+          <p id="pq"></p>
+          <div class="opts" id="popts"></div>
+          <div class="revrow">
+            <button class="btn pri" id="revB" disabled>Reveal</button>
+            <button class="skip" id="skipB">Skip prediction</button>
+          </div>
+          <div id="revealOut" hidden>
+            <p class="result" id="rtext"></p>
+            <p class="typ" id="typ"></p>
+          </div>
+        </div>
+        <div class="box why" id="whyBox" hidden>
+          <h3>Why it happens</h3>
+          <p id="why"></p>
+        </div>
+        <p class="keys"><kbd>&#8592;</kbd> <kbd>&#8594;</kbd> stations · <kbd>R</kbd> reveal · <kbd>Space</kbd> pause · <kbd>F</kbd> full screen · <kbd>G</kbd> grid · <kbd>Esc</kbd> exit</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>Designed for projection: use Presenter mode, then the arrow keys. Displays are drawn live in your browser; exact appearance depends on screen size and brightness, and illusions vary from person to person.</footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+const TAU=Math.PI*2;
+let DPR=Math.min(2,window.devicePixelRatio||1);
+const RM=(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}})();
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
+function pill(c,w,h,txt,where){
+  const m=Math.min(w,h);const fs=Math.max(12,Math.min(26,m*0.036));
+  c.save();c.font=`600 ${fs}px "IBM Plex Sans",system-ui,sans-serif`;
+  const maxW=Math.min(w-28,fs*30);const words=txt.split(' ');const lines=[];let L='';
+  for(const wd of words){const t=L?L+' '+wd:wd;if(c.measureText(t).width>maxW&&L){lines.push(L);L=wd}else L=t}
+  lines.push(L);
+  const lh=fs*1.28,bw=Math.max(...lines.map(l=>c.measureText(l).width))+fs*1.2,bh=lines.length*lh+fs*0.55;
+  const x=(w-bw)/2,y=where==='top'?56:h-bh-10;
+  c.fillStyle='rgba(8,10,14,.82)';rr(c,x,y,bw,bh,fs*0.5);c.fill();
+  c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';
+  lines.forEach((l,i)=>c.fillText(l,w/2,y+fs*0.28+lh*(i+0.5)));c.restore();
+}
+function label(c,txt,x,y,fs,col,align){c.save();c.font=`600 ${fs}px "IBM Plex Sans",system-ui,sans-serif`;c.fillStyle=col||'#fff';c.textAlign=align||'center';c.textBaseline='middle';c.fillText(txt,x,y);c.restore();}
+function cross(c,x,y,s,col,lw){c.save();c.strokeStyle=col;c.lineWidth=lw;c.lineCap='butt';c.beginPath();c.moveTo(x-s,y);c.lineTo(x+s,y);c.moveTo(x,y-s);c.lineTo(x,y+s);c.stroke();c.restore();}
+function lerpC(a,b,t){return a.map((v,i)=>Math.round(v+(b[i]-v)*t))}
+
+/* =================================================================
+   STATIONS
+   ================================================================= */
+const ST=[];
+
+/* 1. LILAC CHASER ------------------------------------------------ */
+ST.push({id:'lilac',name:'Lilac chaser',short:'A green dot that is never drawn',ar:'4/3',
+ hook:'Twelve pink dots sit in a ring, and one blinks out at a time. Stare at the cross and something that isn\'t there will appear.',
+ chips:['Sensory adaptation','Opponent-process','Apparent motion'],
+ init(S){S.speed=110;S.soft=true;S.step=0;S.acc=0;},
+ controls:[{k:'toggle',key:'soft',label:'Soft edges',on:'Soft edges',off:'Sharp edges'},
+  {k:'range',key:'speed',label:'Step time',min:70,max:220,step:10,unit:' ms'}],
+ predict:{q:'Keep your eyes on the black cross for about 20 seconds without looking away. What will you end up seeing?',
+  opts:['A gray gap running around the circle','A green dot racing around the circle','The pink dots fading away, leaving a lone green dot circling'],
+  typ:'Most viewers first see a green dot circling. With steady staring, many find the pink dots fade away until only the green dot remains.'},
+ reveal:{label:'Freeze and mark the gap',text:'Frozen: the marked spot is plain gray. Nothing green is ever drawn on this page. Switch to Sharp edges and the pink dots resist fading.'},
+ why:'Where a pink dot vanishes, you briefly see a negative afterimage in its complementary color, green: color-opponent cells that adapted to the pink rebound (opponent-process theory). As the gap jumps from spot to spot, your brain links the green afterimages into one moving dot, a form of apparent motion. Meanwhile, holding your gaze still lets the unchanging, blurry pink dots fade from awareness through sensory adaptation (Troxler fading).',
+ draw(c,w,h,dt,S){
+  c.fillStyle='rgb(190,190,190)';c.fillRect(0,0,w,h);
+  const m=Math.min(w,h),cx=w/2,cy=h/2,R=0.36*m,r=0.085*m;
+  if(!S.rev){S.acc+=dt*1000;while(S.acc>=S.speed){S.acc-=S.speed;S.step++;}}
+  const gap=S.step%12;
+  for(let i=0;i<12;i++){
+    if(i===gap)continue;
+    const a=i/12*TAU-TAU/4,x=cx+R*Math.cos(a),y=cy+R*Math.sin(a);
+    if(S.soft){const g=c.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,'rgba(222,96,222,1)');g.addColorStop(0.35,'rgba(222,96,222,.85)');g.addColorStop(0.7,'rgba(222,96,222,.3)');g.addColorStop(1,'rgba(222,96,222,0)');
+      c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();}
+    else{c.fillStyle='rgb(222,96,222)';c.beginPath();c.arc(x,y,r*0.5,0,TAU);c.fill();}
+  }
+  cross(c,cx,cy,0.028*m,'#000',Math.max(2,0.007*m));
+  if(S.rev){const a=gap/12*TAU-TAU/4,x=cx+R*Math.cos(a),y=cy+R*Math.sin(a);
+    c.save();c.setLineDash([6,5]);c.strokeStyle='#111';c.lineWidth=2;c.beginPath();c.arc(x,y,r*0.75,0,TAU);c.stroke();c.restore();
+    pill(c,w,h,'Frozen: the marked spot is just empty gray. No green dot exists.','top');}
+ }});
+
+/* 2. FLASH-LAG ---------------------------------------------------- */
+ST.push({id:'flashlag',name:'Flash-lag',short:'Perfectly aligned flashes that look late',ar:'4/3',
+ hook:'A bar spins steadily. Now and then two white marks flash exactly in line with it. Your eyes will disagree.',
+ chips:['Neural processing delay','Prediction (top-down)','Bottom-up timing'],
+ init(S){S.ang=0;S.speed=150;S.moving=true;S.next=0.9;S.fT=0;S.hold=0;S.fAng=0;},
+ controls:[{k:'toggle',key:'moving',label:'Bar moving',on:'Bar moving',off:'Bar stopped'},
+  {k:'range',key:'speed',label:'Spin speed',min:60,max:300,step:10,unit:'°/s'}],
+ predict:{q:'When the white marks flash, where will they appear compared with the blue bar?',
+  opts:['Exactly lined up with the bar','Behind the bar, as if lagging','Ahead of the bar'],
+  typ:'Most people see the flashes trailing behind the moving bar, even though they are drawn exactly in line with it.'},
+ reveal:{label:'Freeze at each flash',text:'Now the display freezes for two seconds at each flash. The marks sit exactly in line with the bar. Also try Bar stopped: with a still bar, the same flashes look aligned.'},
+ why:'Signals from your eyes take a fraction of a second to be processed, so perception always trails the world slightly. For a smoothly moving bar, the brain seems to compensate, while a sudden flash gets no such head start, so the flash looks like it lags. Researchers still debate the mechanism: leading accounts propose that the brain predicts where moving things are now, that it revises its estimate during a brief window after the flash, or that moving objects are simply processed faster.',
+ draw(c,w,h,dt,S){
+  c.fillStyle='#0f1318';c.fillRect(0,0,w,h);
+  const m=Math.min(w,h),cx=w/2,cy=h/2,R=0.46*m,bw=Math.max(5,0.04*m);
+  let a;
+  let flash=false;
+  if(S.hold>0){S.hold-=dt;a=S.fAng;flash=true;}
+  else{
+    if(S.moving)S.ang+=S.speed*Math.PI/180*dt;
+    S.next-=dt;if(S.next<=0&&dt>0){S.next=1.1+Math.random()*0.8;S.fT=0.045;S.fAng=S.ang;if(S.rev)S.hold=2.0;}
+    a=S.ang;if(S.fT>0){flash=true;S.fT-=dt;}
+  }
+  if(S.thumb)flash=true;
+  c.save();c.translate(cx,cy);c.rotate(a);c.lineCap='butt';
+  c.strokeStyle='#4cc9f0';c.lineWidth=bw;c.beginPath();c.moveTo(-0.62*R,0);c.lineTo(0.62*R,0);c.stroke();
+  if(flash){c.strokeStyle='#ffffff';c.beginPath();c.moveTo(0.68*R,0);c.lineTo(0.98*R,0);c.moveTo(-0.68*R,0);c.lineTo(-0.98*R,0);c.stroke();}
+  c.restore();
+  c.fillStyle='#4cc9f0';c.beginPath();c.arc(cx,cy,bw*0.9,0,TAU);c.fill();
+  c.fillStyle='#0f1318';c.beginPath();c.arc(cx,cy,bw*0.35,0,TAU);c.fill();
+  if(S.hold>0)pill(c,w,h,'Frozen at the flash: the marks are perfectly in line with the bar.');
+ }});
+
+/* 3. SILENCING ---------------------------------------------------- */
+ST.push({id:'silence',name:'Motion silencing',short:'Changing dots that seem to freeze',ar:'4/3',
+ hook:'Every dot in this ring keeps changing color. Watch what happens to those changes when the ring starts to spin.',
+ chips:['Attention','Feature detectors','Limits of awareness'],
+ init(S){S.mode='auto';S.spd=200;S.rot=0;S.vel=0;S.hr=170;S.d=[];
+  S.d.push({r:0.68,a:-Math.PI/4,h:0});
+  let tries=0;while(S.d.length<84&&tries<20000){tries++;const r=Math.sqrt(0.2+Math.random()*(0.81-0.2)),a=Math.random()*TAU;
+    let ok=true;for(const q of S.d){const dx=r*Math.cos(a)-q.r*Math.cos(q.a),dy=r*Math.sin(a)-q.r*Math.sin(q.a);if(dx*dx+dy*dy<0.0152){ok=false;break}}
+    if(ok)S.d.push({r,a,h:Math.random()*360});}},
+ controls:[{k:'seg',key:'mode',opts:[['auto','Auto (still, then spin)'],['still','Still'],['spin','Spinning']]},
+  {k:'range',key:'spd',label:'Spin speed',min:60,max:360,step:20,unit:'°/s'}],
+ predict:{q:'Keep your eyes on the white center dot. When the ring starts spinning, what will happen to the color changes?',
+  opts:['They will look faster','No difference','They will seem to slow down or stop'],
+  typ:'Most viewers report that the dots seem to stop changing color while the ring spins, then start again when it stops.'},
+ reveal:{label:'Track one dot',text:'The circled dot\'s live color is copied into the big swatch. It keeps cycling at exactly the same rate whether the ring is still or spinning.'},
+ why:'The colors never stop changing; your awareness of the change does. Motion makes changes in an object\'s color, size, or brightness much harder to notice, an effect called motion silencing. One leading idea is that noticing a change depends on comparing the same small spot over time, and motion disrupts those local comparisons; researchers still debate the exact mechanism. Perception is not a full recording of what reaches your eyes.',
+ draw(c,w,h,dt,S){
+  c.fillStyle='#0b0d11';c.fillRect(0,0,w,h);
+  const m=Math.min(w,h),cx=w/2,cy=h/2,R=0.47*m,dr=0.026*m;
+  const spinning=S.mode==='spin'||(S.mode==='auto'&&(S.t%8)>=4);
+  const tgt=spinning?S.spd*Math.PI/180:0;S.vel+=(tgt-S.vel)*Math.min(1,dt*5);S.rot+=S.vel*dt;
+  for(let i=0;i<S.d.length;i++){const q=S.d[i];const a=q.a+S.rot;const hh=(q.h+S.t*S.hr)%360;
+    c.fillStyle=`hsl(${hh},88%,58%)`;c.beginPath();c.arc(cx+q.r*R*Math.cos(a),cy+q.r*R*Math.sin(a),dr,0,TAU);c.fill();}
+  c.fillStyle='#fff';c.beginPath();c.arc(cx,cy,0.012*m+2,0,TAU);c.fill();
+  c.strokeStyle='rgba(255,255,255,.5)';c.lineWidth=1.5;c.beginPath();c.arc(cx,cy,0.03*m,0,TAU);c.stroke();
+  if(!S.thumb){const fs=Math.max(12,Math.min(24,m*0.034));label(c,spinning?'Ring: spinning':'Ring: still',14,58+fs*0.5,fs,spinning?'#ffd27a':'#9fe3b0','left');}
+  if(S.rev){const q=S.d[0],a=q.a+S.rot,x=cx+q.r*R*Math.cos(a),y=cy+q.r*R*Math.sin(a),hh=(q.h+S.t*S.hr)%360;
+    c.strokeStyle='#fff';c.lineWidth=2.5;c.beginPath();c.arc(x,y,dr*1.9,0,TAU);c.stroke();
+    const sw=Math.max(40,0.13*m),sx=w-sw-14,sy=h*0.5-sw/2;
+    c.fillStyle=`hsl(${hh},88%,58%)`;rr(c,sx,sy,sw,sw,8);c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke();
+    const fs=Math.max(11,Math.min(20,m*0.03));label(c,'circled dot',sx+sw/2,sy-fs*0.9,fs,'#fff');label(c,'right now',sx+sw/2,sy+sw+fs*0.9,fs,'#fff');}
+ }});
+
+/* 4. CURVATURE BLINDNESS ------------------------------------------ */
+ST.push({id:'curve',name:'Curvature blindness',short:'Smooth waves that look like zigzags',ar:'16/10',
+ hook:'Some of these lines look like gentle waves and some like sharp zigzags. Look closely at what is actually drawn.',
+ chips:['Feature detectors','Context','Bottom-up processing'],
+ init(S){S.bg='gray';S.mono=false;S.drift=false;S.off=0;},
+ controls:[{k:'seg',key:'bg',opts:[['gray','Gray background'],['bands','White to black'],['white','White']]},
+  {k:'toggle',key:'drift',label:'Slide the lines',on:'Sliding',off:'Slide the lines'}],
+ predict:{q:'How many of these lines have sharp corners?',
+  opts:['About half of them','All of them','None of them'],
+  typ:'Most people see alternating rows of zigzags and smooth waves. In fact no line has a corner: every row is the same smooth wave.'},
+ reveal:{label:'Paint every line one color',text:'In a single color, every row is the identical smooth wave. The rows differ only in where light and dark segments switch: at the peaks (reads as a zigzag) or halfway between peaks (reads as curved). Try White to black: on the white and black parts, the "zigzags" look curvier.'},
+ why:'Your visual system has feature detectors tuned to edges, angles, and curves. When the line\'s brightness flips right at each peak, the bend gets read as a corner, and each nearly straight stretch between peaks reads as a straight stroke. The effect is strongest on a mid-gray background, where light and dark segments both stand out by similar amounts. It was first described in 2017, and researchers are still working out why the corner signal wins.',
+ draw(c,w,h,dt,S){
+  const m=Math.min(w,h);
+  if(S.bg==='gray'){c.fillStyle='#808080';c.fillRect(0,0,w,h);}
+  else if(S.bg==='white'){c.fillStyle='#f6f6f6';c.fillRect(0,0,w,h);}
+  else{const g=c.createLinearGradient(0,0,w,0);g.addColorStop(0,'#ffffff');g.addColorStop(0.3,'#808080');g.addColorStop(0.7,'#808080');g.addColorStop(1,'#000000');c.fillStyle=g;c.fillRect(0,0,w,h);}
+  if(S.drift)S.off+=dt*1.6;
+  const L=Math.max(44,0.2*m),A=0.019*m,lw=Math.max(3,0.016*m);
+  const gap=Math.max(24,0.1*m);const n=Math.max(4,Math.floor((h-0.1*m)/gap));const y0=(h-(n-1)*gap)/2;
+  c.lineCap='butt';c.lineJoin='round';c.lineWidth=lw;
+  if(S.mono||S.rev){c.strokeStyle='#f2b84b';for(let r=0;r<n;r++){const y=y0+r*gap;c.beginPath();for(let x=-4;x<=w+4;x+=2){const yy=y-A*Math.sin(TAU*x/L+S.off);x>-4?c.lineTo(x,yy):c.moveTo(x,yy);}c.stroke();}
+    if(!S.thumb)pill(c,w,h,'One color: every row is the same smooth wave.');return;}
+  for(let r=0;r<n;r++){
+    const y=y0+r*gap,zig=r%2===0;
+    // phase phi(x)=TAU*x/L+off ; segment boundaries at phi=base+k*PI
+    const base=zig?Math.PI/2:0;
+    const kmin=Math.floor((TAU*(-L)/L+S.off-base)/Math.PI),kmax=Math.ceil((TAU*(w+L)/L+S.off-base)/Math.PI);
+    for(let k=kmin;k<=kmax;k++){
+      const xa=((base+k*Math.PI)-S.off)*L/TAU,xb=((base+(k+1)*Math.PI)-S.off)*L/TAU;
+      c.strokeStyle=(S.mono||S.rev)?'#f2b84b':(((k%2)+2)%2===0?'#f4f4f4':'#141414');
+      c.beginPath();const steps=Math.max(8,Math.ceil((xb-xa)/2));
+      for(let i=0;i<=steps;i++){const x=xa+(xb-xa)*i/steps;const yy=y-A*Math.sin(TAU*x/L+S.off);i?c.lineTo(x,yy):c.moveTo(x,yy);}
+      c.stroke();
+    }
+  }
+  if(S.rev&&!S.thumb)pill(c,w,h,'One color: every row is the same smooth wave.');
+ }});
+
+/* 5. TERNUS -------------------------------------------------------- */
+ST.push({id:'ternus',name:'Ternus display',short:'Same frames, two different motions',ar:'16/9',
+ hook:'Two pictures alternate. Change nothing but a short blank pause between them, and the motion you see transforms.',
+ chips:['Apparent motion (phi)','Gestalt grouping','Perception as inference'],
+ init(S){S.isi=0;S.F=230;S.clk=0;},
+ controls:[{k:'range',key:'isi',label:'Blank gap',min:0,max:250,step:10,unit:' ms'},
+  {k:'btn',label:'0 ms',act(S){S.isi=0}},{k:'btn',label:'200 ms',act(S){S.isi=200}}],
+ predict:{q:'Start with the blank gap at 0 ms, then move it to 200 ms. What will you see at 0 ms?',
+  opts:['One end dot hopping over two dots that stay still','All three dots sliding back and forth together','The same thing at both settings'],
+  typ:'Typical result: with no gap, one dot seems to leap from end to end (element motion). With a long gap, all three seem to slide together as a group (group motion).'},
+ reveal:{label:'Show the frames',text:'Ghost circles mark the four possible spots. Frame A always lights spots 1 to 3; Frame B always lights spots 2 to 4. The two pictures never change, only the blank time between them.'},
+ why:'The screen never says which dot in Frame A became which dot in Frame B; your brain has to decide. With no gap, the two middle dots never disappear, so they are seen as staying put and the end dot appears to jump. With a longer gap, the brain tends to match the pattern as a whole, a Gestalt-style grouping, so all three seem to move together. Like the phi phenomenon, this shows that perceived motion is an inference, and researchers still debate exactly which processes tip the balance.',
+ draw(c,w,h,dt,S){
+  c.fillStyle='#0e141c';c.fillRect(0,0,w,h);
+  const m=Math.min(w,h),cx=w/2,cy=h*0.46,d=Math.min(0.17*m*1.4,w/4.6),r=Math.min(0.055*m,d*0.32);
+  S.clk+=dt*1000;const F=S.F,I=S.isi,T=2*(F+I);const p=S.clk%T;
+  let ph='A';if(p<F)ph='A';else if(p<F+I)ph='gap';else if(p<2*F+I)ph='B';else ph='gap';
+  if(S.thumb)ph='A';
+  const xs=[-1.5,-0.5,0.5,1.5].map(k=>cx+k*d);
+  if(S.rev){c.save();c.setLineDash([5,5]);c.strokeStyle='rgba(255,255,255,.45)';c.lineWidth=2;
+    xs.forEach((x,i)=>{c.beginPath();c.arc(x,cy,r*1.15,0,TAU);c.stroke();label(c,String(i+1),x,cy+r*1.15+Math.max(14,0.04*m),Math.max(12,0.035*m),'rgba(255,255,255,.7)')});c.restore();}
+  const on=ph==='A'?[0,1,2]:ph==='B'?[1,2,3]:[];
+  c.fillStyle='#ffffff';on.forEach(i=>{c.beginPath();c.arc(xs[i],cy,r,0,TAU);c.fill();});
+  if(S.rev&&!S.thumb){
+    const fs=Math.max(12,Math.min(22,m*0.034));label(c,ph==='A'?'Frame A':ph==='B'?'Frame B':'blank',cx,cy-r-fs*1.6,fs,'#ffd27a');
+    const tw=Math.min(w*0.8,520),tx=(w-tw)/2,ty=h-Math.max(46,0.13*m),th=Math.max(14,0.03*m);
+    const segs=[['A',F],['gap',I],['B',F],['gap',I]];let x=tx;
+    segs.forEach(([n,v])=>{const sw=tw*v/T;if(sw<=0)return;c.fillStyle=n==='gap'?'#2a3340':'#4cc9f0';c.fillRect(x,ty,sw-1,th);
+      if(n!=='gap'&&sw>30)label(c,n,x+sw/2,ty+th/2,Math.max(11,th*0.75),'#0e141c');x+=sw;});
+    c.fillStyle='#fff';c.fillRect(tx+tw*p/T-1.5,ty-5,3,th+10);
+    label(c,`One cycle = ${T} ms`,w/2,ty+th+Math.max(12,fs*0.9),Math.max(11,fs*0.75),'#a3adba');
+  }
+ }});
+
+/* 6. SPINNING SILHOUETTE ------------------------------------------ */
+const FIG=(()=>{const P=(x,y,z)=>[x,y,z];const C=[];const cap=(a,b,r)=>C.push([a,b,r]);
+  const A1=P(0,0.07,0),K1=P(0,0.52,0.02),H1=P(0,0.98,0),H2=P(0.17,1.0,0.02);
+  cap(P(-0.04,0.04,0),P(0.14,0.03,0.02),0.045);cap(A1,K1,0.065);cap(K1,H1,0.09);
+  const K2=P(0.5,1.08,-0.2),A2=P(0.86,1.16,-0.38),T2=P(0.98,1.18,-0.45);
+  cap(H2,K2,0.09);cap(K2,A2,0.065);cap(A2,T2,0.045);cap(H1,H2,0.11);
+  for(let i=0;i<10;i++){const a=i/10*TAU;cap(P(0.08,1.04,0),P(0.08+0.3*Math.cos(a),0.95,0.3*Math.sin(a)),0.035);}
+  cap(P(0.08,1.03,0),P(0.06,1.44,0),0.14);cap(P(0.06,1.5,0),P(0.07,1.62,0),0.05);
+  cap(P(0.08,1.74,0.02),P(0.08,1.74,0.02),0.11);cap(P(0.04,1.79,-0.08),P(-0.03,1.66,-0.19),0.04);
+  const S1=P(-0.08,1.5,0),S2=P(0.2,1.5,0),E1=P(-0.18,1.8,0.08),W1=P(-0.1,2.08,0.16),E2=P(0.46,1.56,0.18),W2=P(0.72,1.62,0.32);
+  cap(S1,S2,0.065);cap(S1,E1,0.052);cap(E1,W1,0.044);cap(W1,P(-0.07,2.16,0.18),0.03);
+  cap(S2,E2,0.052);cap(E2,W2,0.044);cap(W2,P(0.81,1.63,0.36),0.03);
+  return C;})();
+function drawFigure(c,cx,gy,s,ang,mode){
+  const co=Math.cos(ang),si=Math.sin(ang);
+  const pr=p=>({x:cx+(p[0]*co+p[2]*si)*s,y:gy-p[1]*s,z:-p[0]*si+p[2]*co});
+  const items=FIG.map(([a,b,r])=>{const A=pr(a),B=pr(b);return{A,B,r,z:(A.z+B.z)/2}});
+  c.lineCap='round';
+  c.fillStyle='rgba(0,0,0,.12)';c.beginPath();c.ellipse(cx,gy+0.02*s,0.32*s,0.05*s,0,0,TAU);c.fill();
+  if(mode==='none'){c.strokeStyle='#111';items.forEach(it=>{c.lineWidth=2*it.r*s;c.beginPath();c.moveTo(it.A.x,it.A.y);c.lineTo(it.B.x,it.B.y);c.stroke();});return;}
+  const sg=mode==='ccw'?1:-1;items.forEach(it=>it.d=sg*it.z);items.sort((p,q)=>p.d-q.d);
+  const far=[232,214,190],near=[176,74,24];
+  items.forEach(it=>{const t=Math.max(0,Math.min(1,(it.d+0.75)/1.5));
+    c.strokeStyle='#2a1406';c.lineWidth=2*it.r*s+Math.max(2,0.012*s);c.beginPath();c.moveTo(it.A.x,it.A.y);c.lineTo(it.B.x,it.B.y);c.stroke();
+    const col=lerpC(far,near,t);c.strokeStyle=`rgb(${col})`;c.lineWidth=Math.max(1,2*it.r*s-Math.max(2,0.012*s));c.beginPath();c.moveTo(it.A.x,it.A.y);c.lineTo(it.B.x,it.B.y);c.stroke();});
+}
+ST.push({id:'dancer',name:'Spinning silhouette',short:'Which way is she turning?',ar:'4/3',
+ hook:'A dancer turns in silhouette. Which way? Your answer may switch while you watch.',
+ chips:['Depth cues','Reversible figures','Perceptual set'],
+ init(S){S.cue='none';S.ang=0;},
+ controls:[{k:'seg',key:'cue',opts:[['none','No cue'],['cw','Clockwise cue'],['ccw','Counter-clockwise cue']]}],
+ predict:{q:'Seen from above, which way is she spinning?',
+  opts:['Clockwise','Counter-clockwise','It switches back and forth'],
+  typ:'Every answer is right. The image fits either direction equally well. Try a cue for a few seconds, then switch back to No cue: the direction you were shown often sticks.'},
+ reveal:{label:'Compare both readings',text:'Left: shaded as if turning clockwise. Right: shaded as if turning counter-clockwise. The black silhouette in the middle matches the outline of both, frame by frame.'},
+ why:'A silhouette strips away depth cues such as shading and interposition (which part covers which), so the flat image fits two different 3D movements equally well. Your brain commits to one interpretation, like a Necker cube, and may flip with no change on the screen. Seeing a cue first creates a perceptual set that biases what you see next. Claims that your answer reveals whether you are "left-brained" or "right-brained" are not supported by evidence.',
+ draw(c,w,h,dt,S){
+  c.fillStyle='#f3efe6';c.fillRect(0,0,w,h);
+  S.ang+=dt*TAU/2.8;
+  if(!S.rev){const s=Math.min(h*0.8/2.3,w/2.3),gy=h*0.5+1.12*s;drawFigure(c,w/2,gy,s,S.ang,S.cue);
+    if(S.cue!=='none'&&!S.thumb){const fs=Math.max(12,Math.min(22,Math.min(w,h)*0.034));label(c,S.cue==='cw'?'Cue: clockwise (from above)':'Cue: counter-clockwise (from above)',w/2,h-fs*1.1,fs,'#5a3a1a');}}
+  else{const pw=w/3,s=Math.min(h*0.7/2.3,pw/2.15),gy=h*0.44+1.12*s;
+    const fs=Math.max(11,Math.min(20,Math.min(w,h)*0.032));
+    [['cw','Clockwise'],['none','Silhouette'],['ccw','Counter-clockwise']].forEach(([md,lb],i)=>{
+      drawFigure(c,pw*(i+0.5),gy,s,S.ang,md);label(c,lb,pw*(i+0.5),h-fs*1.2,fs,'#3a2a1a');});
+    c.strokeStyle='rgba(0,0,0,.12)';c.lineWidth=1;c.beginPath();c.moveTo(pw,8);c.lineTo(pw,h-8);c.moveTo(2*pw,8);c.lineTo(2*pw,h-8);c.stroke();}
+ }});
+
+/* 7. REVERSE PHI --------------------------------------------------- */
+ST.push({id:'revphi',name:'Reverse phi',short:'Steps one way, seen going the other',ar:'4/3',
+ hook:'Soft blobs step around a circle. Flip their brightness on each step and they seem to run backward.',
+ chips:['Motion detectors','Feature detectors','Bottom-up processing'],
+ init(S){S.mode='phi';S.fms=200;S.k=0;S.acc=0;},
+ controls:[{k:'seg',key:'mode',opts:[['phi','1. Normal steps'],['rev','2. Flip each step'],['four','3. Rock and flip']]},
+  {k:'range',key:'fms',label:'Step time',min:170,max:400,step:10,unit:' ms'}],
+ predict:{q:'Watch the center dot. In mode 2 the blobs step clockwise exactly as in mode 1, but swap light for dark on every step. Which way will the ring seem to turn?',
+  opts:['Clockwise, same as mode 1','Counter-clockwise (backward)','No clear motion'],
+  typ:'Most viewers see the ring run backward in mode 2 (reverse phi). In mode 3 the blobs merely rock between two spots, yet many people see steady, endless rotation.'},
+ reveal:{label:'Mark the real positions',text:'Red ticks follow each blob\'s true center. In mode 2 they step clockwise. In mode 3 they only shuttle between two spots, never getting anywhere.'},
+ why:'Early in the visual system, motion-sensitive neurons compare brightness at neighboring points a moment apart. When light and dark swap during a step, that comparison comes out reversed, so these detectors signal motion in the opposite direction and the whole ring seems to run backward. Because these detectors respond to local brightness changes rather than to objects, the effect shows motion being computed bottom-up, before you recognize what is moving.',
+ draw(c,w,h,dt,S){
+  c.fillStyle='#808080';c.fillRect(0,0,w,h);
+  const m=Math.min(w,h),cx=w/2,cy=h/2,R=0.33*m,rb=0.075*m,N=10,del=0.032*m/R;
+  S.acc+=dt*1000;while(S.acc>=S.fms){S.acc-=S.fms;S.k++;}
+  const k=S.k;let off,pol;
+  if(S.mode==='phi'){off=k*del;pol=1}else if(S.mode==='rev'){off=k*del;pol=k%2?-1:1}else{off=(k%2)*del;pol=(Math.floor(k/2)%2)?-1:1}
+  const A=0.55;
+  for(let i=0;i<N;i++){const a=i/N*TAU+off-TAU/4,x=cx+R*Math.cos(a),y=cy+R*Math.sin(a);
+    const v=pol>0?255:0;const g=c.createRadialGradient(x,y,0,x,y,rb);
+    g.addColorStop(0,`rgba(${v},${v},${v},${A})`);g.addColorStop(0.35,`rgba(${v},${v},${v},${A*0.72})`);g.addColorStop(0.7,`rgba(${v},${v},${v},${A*0.2})`);g.addColorStop(1,`rgba(${v},${v},${v},0)`);
+    c.fillStyle=g;c.beginPath();c.arc(x,y,rb,0,TAU);c.fill();
+    if(S.rev){c.strokeStyle='#e0262f';c.lineWidth=Math.max(2,0.006*m);c.beginPath();c.moveTo(cx+(R+rb*1.05)*Math.cos(a),cy+(R+rb*1.05)*Math.sin(a));c.lineTo(cx+(R+rb*1.45)*Math.cos(a),cy+(R+rb*1.45)*Math.sin(a));c.stroke();}}
+  c.fillStyle='#000';c.beginPath();c.arc(cx,cy,Math.max(3,0.01*m),0,TAU);c.fill();
+  if(!S.thumb&&w>=520){const fs=Math.max(12,Math.min(22,m*0.034));label(c,{phi:'Mode 1: normal steps',rev:'Mode 2: flip each step',four:'Mode 3: rock and flip'}[S.mode],14,58+fs*0.5,fs,'#111','left');}
+  if(S.rev&&!S.thumb)pill(c,w,h,S.mode==='four'?'Real motion: rocking between two spots only.':'Real motion: stepping clockwise.');
+ }});
+
+/* 8. BARBER POLE --------------------------------------------------- */
+ST.push({id:'barber',name:'Barber pole',short:'One motion, two directions',ar:'16/10',
+ hook:'One sheet of stripes, moving one way, seen through two windows. Each window seems to show a different direction.',
+ chips:['Feature detectors','Receptive fields','Aperture problem'],
+ init(S){S.ap='both';S.off=0;},
+ controls:[{k:'seg',key:'ap',opts:[['both','Both windows'],['tall','Tall'],['wide','Wide'],['circle','Round']]}],
+ predict:{q:'Behind both windows is one continuous sheet of stripes moving one way. Which way will the stripes seem to move in each window?',
+  opts:['The same diagonal direction in both','Tall window: straight down; wide window: sideways','They will not seem to move'],
+  typ:'Most people see vertical motion in the tall window and sideways motion in the wide one, and diagonal motion in the round window.'},
+ reveal:{label:'Add tracking dots',text:'Dots painted on the stripes expose the true motion: diagonally down and to the right, identical in every window.'},
+ why:'Each neuron in early visual cortex responds to only a small patch of the scene, its receptive field. Through a small patch, a long straight edge reveals only the part of its motion perpendicular to itself; sliding along its own length is invisible. This is called the aperture problem. Your brain resolves the ambiguity using the stripe ends where they meet the window frame: in a tall window most ends slide downward along the long sides, and in a wide window most slide sideways.',
+ draw(c,w,h,dt,S){
+  c.fillStyle='#1a1d24';c.fillRect(0,0,w,h);
+  const m=Math.min(w,h),bw=Math.max(9,0.033*m);S.off+=dt*0.11*m;
+  const aps=[];
+  const tall=()=>({t:'r',x:0,y:0,w:Math.max(56,0.19*m),h:h*0.78}),wide=()=>({t:'r',w:Math.min(w*0.86,1.25*m),h:Math.max(52,0.17*m)});
+  if(S.ap==='both'){const T=tall();T.x=w*0.2-T.w/2;T.y=(h-T.h)/2;const W=wide();W.w=Math.min(W.w,w*0.6);W.x=w*0.36;W.y=h/2-W.h/2;aps.push(T,W);}
+  else if(S.ap==='tall'){const T=tall();T.x=(w-T.w)/2;T.y=(h-T.h)/2;aps.push(T);}
+  else if(S.ap==='wide'){const W=wide();W.x=(w-W.w)/2;W.y=(h-W.h)/2;aps.push(W);}
+  else aps.push({t:'c',x:w/2,y:h/2,r:0.38*m});
+  const path=()=>{c.beginPath();aps.forEach(a=>{if(a.t==='r')c.rect(a.x,a.y,a.w,a.h);else{c.moveTo(a.x+a.r,a.y);c.arc(a.x,a.y,a.r,0,TAU);}});};
+  c.save();path();c.clip();
+  c.translate(w/2,h/2);c.rotate(Math.PI/4);const D=Math.hypot(w,h);
+  const cols=['#d1495b','#f4f1ea','#2e86ab','#f4f1ea'];
+  const k0=Math.floor((-D-S.off)/bw);
+  for(let k=k0;k*bw+S.off<D;k++){c.fillStyle=cols[((k%4)+4)%4];c.fillRect(k*bw+S.off,-D,bw+0.6,2*D);}
+  if(S.rev){c.fillStyle='#111';const gx=bw*4,gy=bw*2.6,j0=Math.floor(-D/gy);
+    for(let j=j0;j*gy<D;j++){const sh=(j%2)*gx/2;const i0=Math.floor((-D-S.off-sh)/gx);for(let i=i0;i*gx+S.off+sh<D;i++){c.beginPath();c.arc(i*gx+S.off+sh,j*gy,Math.max(3,0.011*m),0,TAU);c.fill();}}}
+  c.restore();
+  c.strokeStyle='#596273';c.lineWidth=3;path();c.stroke();
+  if(S.rev&&!S.thumb){const fs=Math.max(12,Math.min(22,m*0.034));const L=0.06*m,ax=L+14,ay=L+14;
+    c.strokeStyle='#ffd27a';c.fillStyle='#ffd27a';c.lineWidth=3;c.beginPath();c.moveTo(ax-L,ay-L);c.lineTo(ax+L*0.7,ay+L*0.7);c.stroke();
+    c.beginPath();c.moveTo(ax+L,ay+L);c.lineTo(ax+L*0.25,ay+L*0.85);c.lineTo(ax+L*0.85,ay+L*0.25);c.closePath();c.fill();
+    pill(c,w,h,'True motion: diagonal, the same in every window.');}
+ }});
+
+/* 9. ROTATING CYLINDER (structure from motion) -------------------- */
+ST.push({id:'sfm',name:'Shape from motion',short:'3D out of flat, sliding dots',ar:'4/3',
+ hook:'Pause it and you get a flat scatter of dots. Press play, and a solid object appears out of nothing.',
+ chips:['Depth cues','Motion parallax','Top-down assumptions'],
+ init(S){S.shape='cyl';S.ang=0;S.pts=[];for(let i=0;i<300;i++){S.pts.push({p:Math.random()*TAU,y:Math.random()*2-1,u:Math.random()*2-1});}},
+ controls:[{k:'seg',key:'shape',opts:[['cyl','Cylinder'],['sph','Sphere']]}],
+ predict:{q:'Every dot only slides left and right across a flat screen. What will you see when they move?',
+  opts:['Dots sliding back and forth on a flat screen','A solid 3D shape turning','Two sheets of dots passing through each other'],
+  typ:'Most people see a transparent 3D shape turning. Its direction can flip as you watch, because nothing shows which dots are in front.'},
+ reveal:{label:'Color front and back',text:'Orange dots are on the near side, blue on the far side, which settles the direction. Pause at any moment: a single frame is just a flat scatter. The depth exists only in the motion.'},
+ why:'No single frame contains any depth. Your brain notices that dots move fastest across the middle and slow down near the edges, exactly the pattern points on a turning solid would make, and it assumes it is seeing one rigid 3D object. This kinetic depth effect is closely related to motion parallax. Because front and back dots look identical, the direction of rotation is ambiguous and can reverse, much like the spinning silhouette.',
+ draw(c,w,h,dt,S){
+  c.fillStyle='#05070a';c.fillRect(0,0,w,h);
+  const m=Math.min(w,h),cx=w/2,cy=h/2;S.ang+=dt*TAU/5;
+  const dr=Math.max(1.6,0.0085*m);
+  for(const q of S.pts){let x,y,z;
+    if(S.shape==='cyl'){const a=q.p+S.ang;x=cx+0.28*m*Math.sin(a);y=cy+0.38*m*q.y;z=Math.cos(a);}
+    else{const rad=Math.sqrt(1-q.u*q.u),a=q.p+S.ang;x=cx+0.38*m*rad*Math.sin(a);y=cy+0.38*m*q.u;z=Math.cos(a);}
+    c.fillStyle=S.rev?(z>0?'#ff9f2e':'#4c8dff'):'#e9edf2';c.beginPath();c.arc(x,y,dr,0,TAU);c.fill();}
+ }});
+
+/* 10. POINT-LIGHT WALKER ------------------------------------------ */
+function walker(t){
+  const p=t*TAU/1.05;const bob=0.022*Math.cos(2*p);const pel=[0,0.95+bob];
+  const J=[];
+  const leg=(q,dx)=>{const th=0.38*Math.sin(q)+0.03,kf=0.08+0.95*Math.pow(Math.max(0,Math.cos(q+0.2)),3);
+    const hip=[pel[0]+dx,pel[1]],knee=[hip[0]+0.45*Math.sin(th),hip[1]-0.45*Math.cos(th)],an=[knee[0]+0.44*Math.sin(th-kf),knee[1]-0.44*Math.cos(th-kf)];return[hip,knee,an];};
+  const arm=(q,dx)=>{const ua=-0.32*Math.sin(q),fa=ua+0.35+0.25*(1-Math.sin(q))/2;const sh=[0.03+dx,1.45+bob],el=[sh[0]+0.29*Math.sin(ua),sh[1]-0.29*Math.cos(ua)],wr=[el[0]+0.26*Math.sin(fa),el[1]-0.26*Math.cos(fa)];return[sh,el,wr];};
+  const nL=leg(p,0.035),fL=leg(p+Math.PI,-0.035),nA=arm(p+Math.PI,0.04),fA=arm(p,-0.04);
+  J.push([0.06,1.66+bob],...nA,...fA,...nL,...fL);return J;}
+const BONES=[[0,1],[0,4],[1,2],[2,3],[4,5],[5,6],[1,7],[4,10],[7,8],[8,9],[10,11],[11,12],[7,10]];
+ST.push({id:'walker',name:'Point-light walker',short:'Thirteen dots become a person',ar:'4/3',
+ hook:'Thirteen dots on a black screen. Freeze them and they mean nothing. Let them move, and you will know at once what you are seeing.',
+ chips:['Top-down processing','Gestalt: common fate','Perceptual organization'],
+ init(S){S.scr=false;S.inv=false;S.sticks=false;S.off=[];for(let i=0;i<13;i++)S.off.push([(Math.random()-0.5)*1.1,(Math.random()-0.5)*1.2]);},
+ controls:[{k:'toggle',key:'scr',label:'Scramble',on:'Scrambled',off:'Scramble'},{k:'toggle',key:'inv',label:'Upside down',on:'Upside down',off:'Upside down'},{k:'toggle',key:'sticks',label:'Connect the dots',on:'Connected',off:'Connect the dots'}],
+ predict:{q:'Press Pause first: a meaningless scatter. Once the dots move again, how fast will you recognize what this is?',
+  opts:['Almost instantly','After several seconds','I won\'t be able to tell'],
+  typ:'Research with displays like this finds people usually recognize a walking person within a fraction of a second. Many viewers can also judge things like mood from the dots alone.'},
+ reveal:{label:'Scramble the dots',text:'Each dot keeps exactly the same motion but starts from a shuffled spot, and the person disappears. Try Upside down too: every dot is still there, yet recognition gets much harder.'},
+ why:'On its own, each dot just swings or bobs. Your brain groups dots that move in coordinated ways (the Gestalt principle of common fate) and matches the overall pattern against what it knows about how bodies move, a top-down process. Scrambling keeps every local motion but destroys the overall structure, and flipping the display clashes with your expectations, so in both cases the person is much harder to see.',
+ onReveal(S,on){S.scr=on;},
+ draw(c,w,h,dt,S){
+  c.fillStyle='#000';c.fillRect(0,0,w,h);
+  const s=Math.min(h*0.47,w*0.5),cx=w/2,cy=h/2;let J=walker(S.t+0.3);
+  const P=J.map((j,i)=>{let x=j[0]-0.02,y=j[1]-0.9;if(S.scr){x+=S.off[i][0];y+=S.off[i][1]*0.85;}if(S.inv)y=-y;return[cx+x*s,cy-y*s];});
+  if(S.sticks&&!S.scr){c.strokeStyle='rgba(120,200,255,.6)';c.lineWidth=Math.max(2,0.006*s);c.beginPath();BONES.forEach(([a,b])=>{c.moveTo(...P[a]);c.lineTo(...P[b]);});c.stroke();}
+  c.fillStyle='#fff';const r=Math.max(3,0.022*s);P.forEach(p=>{c.beginPath();c.arc(p[0],p[1],r,0,TAU);c.fill();});
+ }});
+
+/* 11. DOUBLE DRIFT ------------------------------------------------- */
+const gab={cv:null,key:''};
+ST.push({id:'drift2',name:'Curveball (double drift)',short:'A straight path that looks tilted',ar:'16/10',
+ hook:'A striped patch moves straight up and down. Keep your eyes on the cross and its path tilts dramatically.',
+ chips:['Peripheral vision','Feature detectors','Perception vs. reality'],
+ init(S){S.inner=true;S.ph=0;S.trail=[];},
+ controls:[{k:'toggle',key:'inner',label:'Inner stripes drift',on:'Inner stripes drift',off:'Inner stripes still'}],
+ predict:{q:'Stare at the black cross and watch the patch out of the corner of your eye. What path will it seem to follow?',
+  opts:['Straight up and down','A steeply tilted diagonal','A circle'],
+  typ:'Many viewers see the path tilted by a large angle. Look straight at the patch and the tilt shrinks or vanishes.'},
+ reveal:{label:'Show the true path',text:'The dashed line marks where the patch really goes: straight up and down. Turn off the inner drift and the tilt disappears, even in the corner of your eye.'},
+ why:'The patch carries two motions: the whole patch moving vertically, and the stripes inside it drifting sideways. In peripheral vision, where position information is less precise, the brain seems to blend the inner drift into its estimate of where the patch is, so the error builds up along the path. Looking directly at it gives sharper position information, and the illusion fades. Researchers still debate where in the brain this happens, partly because studies have found that quick eye movements aimed at the patch tend to land on its real location.',
+ draw(c,w,h,dt,S){
+  c.fillStyle='#808080';c.fillRect(0,0,w,h);
+  const m=Math.min(w,h),fx=w*0.2,gx=w*0.68,cy=h/2,A=h*0.27,Tp=2.0;
+  const tt=S.thumb?0.6:S.t;const u=(tt%(2*Tp))/Tp;const tri=u<1?u:2-u;const up=u<1;
+  const gyy=cy+A-2*A*tri;const ve=2*A/Tp;
+  if(S.inner)S.ph+=(up?1:-1)*ve*dt;
+  const sig=0.034*m,lam=0.06*m;const N=Math.ceil(6*sig*DPR),half=N/2;
+  if(!gab.cv||gab.cv.width!==N){gab.cv=document.createElement('canvas');gab.cv.width=N;gab.cv.height=N;}
+  const g=gab.cv.getContext('2d');const im=g.createImageData(N,N),d=im.data;const s2=2*(sig*DPR)*(sig*DPR),k=TAU/(lam*DPR),phs=S.ph*DPR;
+  for(let y=0;y<N;y++){const dy=y-half+0.5;for(let x=0;x<N;x++){const dx=x-half+0.5;const e=Math.exp(-(dx*dx+dy*dy)/s2);const v=128+127*0.6*e*Math.cos(k*(dx-phs));const o=(y*N+x)*4;d[o]=d[o+1]=d[o+2]=v;d[o+3]=255;}}
+  g.putImageData(im,0,0);
+  if(S.rev){
+    c.save();c.setLineDash([7,6]);c.strokeStyle='#ffd27a';c.lineWidth=2.5;c.beginPath();c.moveTo(gx,cy-A-sig*1.6);c.lineTo(gx,cy+A+sig*1.6);c.stroke();c.restore();}
+  c.drawImage(gab.cv,gx-N/DPR/2,gyy-N/DPR/2,N/DPR,N/DPR);
+  cross(c,fx,cy,0.035*m,'#000',Math.max(3,0.008*m));
+  if(!S.thumb){const fs=Math.max(12,Math.min(22,m*0.034));label(c,'look here',fx,cy+0.035*m+fs,fs,'#111');}
+  if(S.rev&&!S.thumb)pill(c,w,h,'True path: straight up and down.');
+ }});
+
+/* 12. SLIT VIEWING ------------------------------------------------- */
+function slitShape(c,x,y,sz,kind){
+  c.save();c.translate(x,y);c.strokeStyle='#ffd166';c.fillStyle='#ffd166';c.lineWidth=Math.max(4,sz*0.07);c.lineCap='round';c.lineJoin='round';
+  if(kind==='face'){c.beginPath();c.arc(0,0,sz*0.45,0,TAU);c.stroke();c.beginPath();c.arc(-sz*0.16,-sz*0.12,sz*0.06,0,TAU);c.arc(sz*0.16,-sz*0.12,sz*0.06,0,TAU);c.fill();
+    c.beginPath();c.arc(0,sz*0.02,sz*0.26,0.15*Math.PI,0.85*Math.PI);c.stroke();}
+  else if(kind==='word'){c.font=`700 ${sz*0.5}px "Space Grotesk",system-ui,sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText('WOW',0,sz*0.02);}
+  else{c.beginPath();for(let i=0;i<10;i++){const r=i%2?sz*0.2:sz*0.48,a=i/10*TAU-TAU/4;i?c.lineTo(r*Math.cos(a),r*Math.sin(a)):c.moveTo(r*Math.cos(a),r*Math.sin(a));}c.closePath();c.stroke();}
+  c.restore();}
+ST.push({id:'slit',name:'Slit viewing',short:'A whole picture through a sliver',ar:'16/10',
+ hook:'Only a sliver about as wide as a pencil line is ever visible. You will still see the whole picture.',
+ chips:['Top-down processing','Gestalt closure','Perception over time'],
+ init(S){S.kind='face';S.v=1.4;S.cl=0;},
+ controls:[{k:'seg',key:'kind',opts:[['face','Face'],['word','Word'],['star','Star']]},{k:'range',key:'v',label:'Speed',min:0.6,max:2.4,step:0.1,unit:''}],
+ predict:{q:'A shape slides back and forth behind the narrow slit. Will you be able to tell what it is?',
+  opts:['No, I\'ll only see a jiggling line','Yes, I\'ll see the whole shape','Only if I chase it with my eyes'],
+  typ:'Most people see the whole shape, often looking squeezed or stretched. This is called slit viewing, or anorthoscopic perception.'},
+ reveal:{label:'Lift the cover',text:'With the cover made see-through, you can watch the shape slide past. At every instant, the slit showed only one thin slice of it.'},
+ why:'Your eyes never receive the whole shape at once. The brain holds each slice for a moment and stitches the slices together over time, filling in the rest from what it knows about shapes (top-down processing) and Gestalt tendencies such as closure. Researchers still debate how much small eye movements contribute, but the effect occurs even when viewers keep their gaze fixed on the slit.',
+ draw(c,w,h,dt,S){
+  const m=Math.min(w,h),cx=w/2,cy=h/2,sz=0.62*m;
+  c.fillStyle='#2a3140';c.fillRect(0,0,w,h);
+  const D=sz+0.25*m,v=S.v*m,tr=D/v,pause=0.35,T=2*(tr+pause);S.cl+=dt;const q=(S.thumb?tr*0.5:S.cl)%T;
+  let x;if(q<tr)x=-D/2+v*q;else if(q<tr+pause)x=D/2;else if(q<2*tr+pause)x=D/2-v*(q-tr-pause);else x=-D/2;
+  slitShape(c,cx+x,cy,sz,S.kind);
+  const sw=Math.max(3,0.011*m),sh=Math.min(h*0.86,sz*1.25),sx=cx-sw/2,sy=cy-sh/2;
+  c.fillStyle=S.rev?'rgba(14,17,22,.55)':'#0e1116';
+  c.fillRect(0,0,sx,h);c.fillRect(sx+sw,0,w-sx-sw,h);c.fillRect(sx,0,sw,sy);c.fillRect(sx,sy+sh,sw,h-sy-sh);
+  if(S.rev){c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=1;c.strokeRect(sx-0.5,sy-0.5,sw+1,sh+1);}
+  if(S.rev&&!S.thumb)pill(c,w,h,'Cover lifted: only the slit was ever uncovered.');
+ }});
+
+/* =================================================================
+   UI
+   ================================================================= */
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage');
+let cur=0,S=null,W=300,H=200,predicted={};
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+
+function resize(){const r=stage.getBoundingClientRect();DPR=Math.min(2,window.devicePixelRatio||1);W=Math.max(50,r.width);H=Math.max(50,r.height);cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);}
+try{new ResizeObserver(resize).observe(stage);}catch(e){addEventListener('resize',resize);}
+
+function buildGrid(){
+  const g=$('grid');g.innerHTML='';
+  ST.forEach((st,i)=>{const b=document.createElement('button');b.className='card';b.type='button';b.dataset.i=i;
+    b.innerHTML=`<canvas width="320" height="200" aria-hidden="true"></canvas><span class="ct"><span class="num">${String(i+1).padStart(2,'0')}</span><span class="nm">${st.name}</span><span class="sh">${st.short}</span></span>`;
+    b.addEventListener('click',()=>{go(i);document.body.classList.remove('show-grid');if(!document.body.classList.contains('present'))$('station').scrollIntoView({behavior:RM?'auto':'smooth'});});
+    g.appendChild(b);});
+  drawThumbs();
+}
+function drawThumbs(){
+  document.querySelectorAll('.card canvas').forEach((c,i)=>{const st=ST[i];const x=c.getContext('2d');const s={t:1.2,rev:false,thumb:true,playing:false};st.init(s);
+    const sd=DPR;DPR=1;x.setTransform(2,0,0,2,0,0);try{st.draw(x,160,100,0,s);}catch(e){console.error(e)}DPR=sd;});
+}
+
+function mkBtn(txt,cls){const b=document.createElement('button');b.type='button';b.className='btn'+(cls?' '+cls:'');b.textContent=txt;return b;}
+function buildControls(){
+  const st=ST[cur],box=$('ctrls');box.innerHTML='';
+  (st.controls||[]).forEach(ct=>{
+    if(ct.k==='toggle'){const b=mkBtn('');const upd=()=>{b.textContent=S[ct.key]?ct.on:ct.off;b.setAttribute('aria-pressed',S[ct.key]?'true':'false');};
+      b.addEventListener('click',()=>{S[ct.key]=!S[ct.key];upd();});upd();b._upd=upd;box.appendChild(b);}
+    else if(ct.k==='seg'){const sg=document.createElement('div');sg.className='seg';sg.setAttribute('role','group');
+      const bs=ct.opts.map(([v,l])=>{const b=mkBtn(l);b.addEventListener('click',()=>{S[ct.key]=v;upd();});sg.appendChild(b);return[b,v];});
+      const upd=()=>bs.forEach(([b,v])=>b.setAttribute('aria-pressed',S[ct.key]===v?'true':'false'));upd();sg._upd=upd;box.appendChild(sg);}
+    else if(ct.k==='range'){const d=document.createElement('div');d.className='rng';const id='r_'+st.id+'_'+ct.key;
+      d.innerHTML=`<label for="${id}">${ct.label}</label><input type="range" id="${id}" min="${ct.min}" max="${ct.max}" step="${ct.step}"><output></output>`;
+      const inp=d.querySelector('input'),out=d.querySelector('output');const upd=()=>{inp.value=S[ct.key];out.textContent=(+S[ct.key]).toFixed(ct.step<1?1:0)+ct.unit;};
+      inp.addEventListener('input',()=>{S[ct.key]=+inp.value;upd();});upd();d._upd=upd;box.appendChild(d);}
+    else if(ct.k==='btn'){const b=mkBtn(ct.label);b.addEventListener('click',()=>{ct.act(S);refreshCtrls();});box.appendChild(b);}
+  });
+}
+function refreshCtrls(){[...$('ctrls').children].forEach(e=>e._upd&&e._upd());}
+
+function setReveal(on){
+  const st=ST[cur];S.rev=on;if(st.onReveal)st.onReveal(S,on);
+  if(st.id==='flashlag'&&!on)S.hold=0;
+  $('revB').textContent=on?'Hide the proof':st.reveal.label;
+  $('revealOut').hidden=false;$('whyBox').hidden=false;
+  $('rtext').textContent=st.reveal.text;
+  const p=predicted[st.id];$('typ').textContent=(p!=null?'You predicted: "'+st.predict.opts[p]+'". ':'')+st.predict.typ;
+  refreshCtrls();
+}
+function go(i){
+  cur=(i+ST.length)%ST.length;const st=ST[cur];
+  S={t:0,rev:false,playing:!RM};st.init(S);
+  stage.style.setProperty('--ar',st.ar);
+  $('stCount').textContent=(cur+1)+' / '+ST.length;$('stName').textContent=st.name;
+  $('hook').textContent=st.hook;$('chips').innerHTML=st.chips.map(c=>`<span class="chip">${c}</span>`).join('');
+  $('pq').textContent=st.predict.q;
+  const po=$('popts');po.innerHTML='';
+  st.predict.opts.forEach((o,k)=>{const b=document.createElement('button');b.type='button';b.className='opt';b.textContent=o;b.setAttribute('aria-pressed','false');
+    b.addEventListener('click',()=>{predicted[st.id]=k;[...po.children].forEach((x,j)=>x.setAttribute('aria-pressed',j===k?'true':'false'));$('revB').disabled=false;});po.appendChild(b);});
+  const had=predicted[st.id];if(had!=null){po.children[had].setAttribute('aria-pressed','true');}
+  $('revB').disabled=had==null;$('revB').textContent=st.reveal.label;
+  $('revealOut').hidden=true;$('whyBox').hidden=true;
+  $('playB').textContent=S.playing?'Pause':'Play';
+  cv.setAttribute('aria-label',st.name+' display');
+  document.querySelectorAll('.card').forEach((c,j)=>c.classList.toggle('on',j===cur));
+  buildControls();resize();ls('mil_station',String(cur));
+}
+$('revB').addEventListener('click',()=>setReveal(!S.rev));
+$('skipB').addEventListener('click',()=>{$('revB').disabled=false;setReveal(true);});
+$('prevB').addEventListener('click',()=>go(cur-1));
+$('nextB').addEventListener('click',()=>go(cur+1));
+$('playB').addEventListener('click',()=>{S.playing=!S.playing;$('playB').textContent=S.playing?'Pause':'Play';});
+function toggleFS(){try{if(document.fullscreenElement)document.exitFullscreen();else if(stage.requestFullscreen)stage.requestFullscreen().catch(()=>{});}catch(e){}}
+$('fsB').addEventListener('click',toggleFS);
+document.addEventListener('fullscreenchange',()=>{$('fsB').textContent=document.fullscreenElement?'Exit full screen':'Full screen';setTimeout(resize,50);});
+function setPresent(on){document.body.classList.toggle('present',on);if(!on)document.body.classList.remove('show-grid');$('presentBtn').textContent=on?'Exit presenter':'Presenter mode';setTimeout(resize,30);}
+$('presentBtn').addEventListener('click',()=>setPresent(!document.body.classList.contains('present')));
+$('exitB').addEventListener('click',()=>setPresent(false));
+$('gridB').addEventListener('click',()=>document.body.classList.toggle('show-grid'));
+$('toGrid').addEventListener('click',()=>$('picker').scrollIntoView({behavior:RM?'auto':'smooth'}));
+$('noticeX').addEventListener('click',()=>{$('notice').style.display='none';ls('mil_notice','1');});
+if(ls('mil_notice')==='1')$('notice').style.display='none';
+document.addEventListener('keydown',e=>{
+  const t=e.target;const tag=t&&t.tagName;if(tag==='INPUT'||tag==='TEXTAREA'||e.altKey||e.ctrlKey||e.metaKey)return;
+  const pres=document.body.classList.contains('present');
+  if(e.key==='ArrowRight'||e.key==='PageDown'){go(cur+1);e.preventDefault();}
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){go(cur-1);e.preventDefault();}
+  else if(e.key==='Escape'){if(document.body.classList.contains('show-grid'))document.body.classList.remove('show-grid');else if(pres&&!document.fullscreenElement)setPresent(false);}
+  else if(e.key==='f'||e.key==='F'){toggleFS();}
+  else if(e.key==='r'||e.key==='R'){$('revB').disabled=false;setReveal(!S.rev);}
+  else if(e.key==='g'||e.key==='G'){if(pres)document.body.classList.toggle('show-grid');}
+  else if(e.key==='p'||e.key==='P'){setPresent(!pres);}
+  else if(e.key===' '&&pres&&tag!=='BUTTON'){S.playing=!S.playing;$('playB').textContent=S.playing?'Pause':'Play';e.preventDefault();}
+});
+
+let last=performance.now();
+function frame(now){
+  let dt=Math.min(0.05,Math.max(0,(now-last)/1000));last=now;
+  if(!S.playing)dt=0;S.t+=dt;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  try{ST[cur].draw(ctx,W,H,dt,S);}catch(err){console.error(err);}
+  requestAnimationFrame(frame);
+}
+buildGrid();
+let start=parseInt(ls('mil_station')||'0',10);if(!(start>=0&&start<ST.length))start=0;
+go(start);
+requestAnimationFrame(frame);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(drawThumbs).catch(()=>{});
+window.__MIL={go,setReveal,setPresent,get S(){return S},ST};
+})();
+</script>
+
+</body></html>

@@ -1,0 +1,224 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Fool Your Senses</title>
+
+
+<style>
+/* Layout: a funhouse of five stations, each a big stage with one button and a "what just happened" explanation */
+:root{
+  --bg:#f4f2fb; --panel:#ffffff; --ink:#1a1730; --muted:#615c80; --line:#dcd8ee; --soft:#eeebfa;
+  --accent:#6b3fd6; --hot:#e0457b; --good:#1c9c8a; --warn:#e38b1b;
+  --display:"Bricolage Grotesque", "Trebuchet MS", sans-serif; --body:"Atkinson Hyperlegible", Verdana, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#110f1f; --panel:#1a1730; --ink:#ece9fa; --muted:#a39fc4; --line:#2f2b4d; --soft:#231f3d; --accent:#a98bff; --hot:#ff6b9a; --good:#3fd1bb; --warn:#f4a640; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#110f1f; --panel:#1a1730; --ink:#ece9fa; --muted:#a39fc4; --line:#2f2b4d; --soft:#231f3d; --accent:#a98bff; --hot:#ff6b9a; --good:#3fd1bb; --warn:#f4a640; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.55}
+.wrap{max-width:1000px;margin:0 auto;padding-inline:16px;padding-block:28px 60px;display:grid;gap:24px}
+.kicker{font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--hot)}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(34px,7vw,64px);line-height:1;margin:.1em 0 .25em;letter-spacing:-.03em;text-wrap:balance}
+h2{font-family:var(--display);font-weight:800;font-size:26px;margin:0}
+.lede{color:var(--muted);max-width:62ch;margin:0}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+nav a{font-weight:700;font-size:14px;color:var(--accent);text-decoration:none;background:var(--soft);padding:6px 12px;border-radius:99px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:14px;scroll-margin-top:16px}
+.num{font-family:var(--display);font-weight:800;color:var(--hot);font-size:15px;letter-spacing:.06em;text-transform:uppercase}
+.stage{border-radius:14px;overflow:hidden;background:var(--soft);position:relative}
+canvas{display:block;width:100%;height:auto}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:700 15px var(--body);border:0;border-radius:10px;padding:10px 16px;cursor:pointer;background:var(--accent);color:#fff}
+button.ghost{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.why{background:var(--bg);border-radius:12px;padding:12px 14px;color:var(--ink);margin:0}
+.why b{color:var(--hot)}
+.big{font-family:var(--display);font-weight:800;font-size:28px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.stroopWord{font-family:var(--display);font-weight:800;font-size:clamp(48px,10vw,88px);text-align:center;padding:30px 0;letter-spacing:.02em;min-height:1.3em}
+.colors{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.colors button{padding:14px 0;font-size:16px}
+footer{font-size:13px;color:var(--muted)}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="kicker">PSYN 101 · Chapter 4 · Sensation and perception</div>
+  <h1>Fool Your Senses</h1>
+  <p class="lede">Your eyes collect light. Your brain decides what it means, and it makes mistakes on purpose. Five stations. Do them in order, then bring your Stroop score to class.</p>
+  <nav style="margin-top:14px"><a href="#s1">1 Afterimage</a><a href="#s2">2 Blind spot</a><a href="#s3">3 Lines</a><a href="#s4">4 Spot the change</a><a href="#s5">5 Stroop</a></nav>
+</header>
+
+<section class="card" id="s1" aria-labelledby="h1a">
+  <div class="num">Station 1</div><h2 id="h1a">The flag that isn't there</h2>
+  <p class="lede" style="margin:0">Stare at the white dot for 20 seconds. Don't look away. When the flag disappears, keep staring at the dot.</p>
+  <div class="stage"><canvas id="flag" width="900" height="480" aria-label="Flag in unusual colors for an afterimage demo"></canvas></div>
+  <div class="row"><button id="flagGo">Start the 20 seconds</button><span class="big" id="flagT"></span></div>
+  <p class="why"><b>What happened:</b> you should have seen a normal red, white and blue flag. Cells in your eye come in opposing pairs (red vs. green, blue vs. yellow, black vs. white). Stare at green and the green side gets tired; look at white and the red side wins for a few seconds. That's the <i>opponent-process theory</i> of color.</p>
+</section>
+
+<section class="card" id="s2" aria-labelledby="h2a">
+  <div class="num">Station 2</div><h2 id="h2a">Find your blind spot</h2>
+  <p class="lede" style="margin:0">Cover or close your <b>left</b> eye. Look at the <b>+</b> with your right eye. Slowly move your face toward the screen (start about an arm's length away). At some distance, the red dot vanishes.</p>
+  <div class="stage"><canvas id="blind" width="900" height="260" aria-label="Plus sign and red dot for a blind spot demo"></canvas></div>
+  <p class="why"><b>What happened:</b> where the optic nerve leaves your eye there are no rods or cones, so you're blind in that spot. You never notice because your brain <i>fills in</i> the hole with whatever is around it: here, the plain background.</p>
+</section>
+
+<section class="card" id="s3" aria-labelledby="h3a">
+  <div class="num">Station 3</div><h2 id="h3a">Make the lines match</h2>
+  <p class="lede" style="margin:0">Drag the slider until the bottom line looks exactly as long as the top one. Then check.</p>
+  <div class="stage"><canvas id="ml" width="900" height="320" aria-label="Müller-Lyer illusion lines"></canvas></div>
+  <input type="range" id="mlS" min="120" max="420" value="200" aria-label="Length of bottom line">
+  <div class="row"><button id="mlGo">Check my answer</button><span class="big" id="mlOut"></span></div>
+  <p class="why"><b>What happened:</b> this is the Müller-Lyer illusion. Most people make the bottom line (arrows pointing in) too long, often by 10 to 30%. One explanation: your brain reads the arrows as the corners of a room or a building, and adjusts for "distance" even though it's flat.</p>
+</section>
+
+<section class="card" id="s4" aria-labelledby="h4a">
+  <div class="num">Station 4</div><h2 id="h4a">Spot the change</h2>
+  <p class="lede" style="margin:0">The picture flickers between two versions. One thing is different. Click it as soon as you see it.</p>
+  <div class="stage"><canvas id="cb" width="900" height="480" aria-label="Scene that flickers between two versions" style="cursor:crosshair"></canvas></div>
+  <div class="row"><button id="cbGo">Start</button><span class="big" id="cbOut"></span></div>
+  <p class="why"><b>What happened:</b> <i>change blindness</i>. That quick blank between versions wipes out the motion signal your brain normally uses to spot changes. So you only see what you're paying attention to, and you only notice the difference once you search for it on purpose.</p>
+</section>
+
+<section class="card" id="s5" aria-labelledby="h5a">
+  <div class="num">Station 5</div><h2 id="h5a">The Stroop test</h2>
+  <p class="lede" style="margin:0">Click the <b>color of the ink</b>, not the word. Two rounds of 12. Go fast.</p>
+  <div class="stroopWord" id="sw" aria-live="polite">Ready?</div>
+  <div class="colors" id="sc"></div>
+  <div class="row"><button id="sGo">Start round 1</button><span id="sStat" style="color:var(--muted)"></span></div>
+  <div class="stage"><canvas id="sChart" width="900" height="220" aria-label="Bar chart of your average reaction times"></canvas></div>
+  <p class="why"><b>What happened:</b> reading is so automatic you can't turn it off. When the word says RED in blue ink, your brain has to fight its own reading before it can name the color. That fight shows up as extra milliseconds. Bring your two times to class.</p>
+</section>
+<footer>Built for PSYN 101, Dr. Kulic. Your scores stay in your browser.</footer>
+</div>
+
+<script>
+(function(){
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* 1. afterimage */
+const fc=document.getElementById('flag'),fx=fc.getContext('2d');
+function drawFlag(show){const W=fc.width,H=fc.height;fx.fillStyle='#ffffff';fx.fillRect(0,0,W,H);if(show){const x0=150,y0=60,w=600,h=360,sh=h/13;
+  for(let i=0;i<13;i++){fx.fillStyle=i%2?'#000000':'#00ffff';fx.fillRect(x0,y0+i*sh,w,sh)} // inverse of red/white = cyan/black
+  fx.fillStyle='#ffff00';fx.fillRect(x0,y0,w*.4,sh*7); // inverse of blue
+  fx.fillStyle='#000000';for(let r=0;r<5;r++)for(let c=0;c<6;c++){fx.beginPath();fx.arc(x0+20+c*40,y0+18+r*48,7,0,7);fx.fill()}}
+  fx.fillStyle=show?'#ffffff':'#000000';fx.beginPath();fx.arc(W/2,H/2,5,0,7);fx.fill();fx.strokeStyle='#000';fx.stroke()}
+drawFlag(true);let ft=null;
+document.getElementById('flagGo').onclick=()=>{clearInterval(ft);drawFlag(true);let n=20;const T=document.getElementById('flagT');T.textContent=n;ft=setInterval(()=>{n--;T.textContent=n>0?n:'Keep staring at the dot!';if(n<=0){clearInterval(ft);drawFlag(false);setTimeout(()=>{T.textContent='What did you see?'},4000)}},1000)};
+
+/* 2. blind spot */
+const bc=document.getElementById('blind'),bx=bc.getContext('2d');
+bx.fillStyle='#fbfbfd';bx.fillRect(0,0,900,260);bx.fillStyle='#1a1730';bx.font='bold 44px sans-serif';bx.textAlign='center';bx.fillText('+',180,145);bx.fillStyle='#e0204f';bx.beginPath();bx.arc(640,130,18,0,7);bx.fill();
+
+/* 3. Müller-Lyer */
+const mc=document.getElementById('ml'),mx=mc.getContext('2d'),mlS=document.getElementById('mlS');const TOP=300;let checked=false;
+function arrow(x,y,len,out){mx.beginPath();mx.moveTo(x-len/2,y);mx.lineTo(x+len/2,y);const d=out?-1:1,a=26;
+  [[x-len/2,1],[x+len/2,-1]].forEach(([ex,s])=>{mx.moveTo(ex,y);mx.lineTo(ex+s*d*a,y-a);mx.moveTo(ex,y);mx.lineTo(ex+s*d*a,y+a)});mx.stroke()}
+function drawML(){mx.clearRect(0,0,900,320);mx.lineWidth=5;mx.lineCap='round';mx.strokeStyle=css('--ink');
+  arrow(450,90,TOP,true);arrow(450,230,+mlS.value,false);
+  if(checked){mx.strokeStyle=css('--hot');mx.lineWidth=2;mx.setLineDash([6,6]);[450-TOP/2,450+TOP/2].forEach(x=>{mx.beginPath();mx.moveTo(x,50);mx.lineTo(x,275);mx.stroke()});mx.setLineDash([])}}
+mlS.oninput=()=>{checked=false;document.getElementById('mlOut').textContent='';drawML()};drawML();
+document.getElementById('mlGo').onclick=()=>{checked=true;drawML();const pct=Math.round((mlS.value-TOP)/TOP*100);document.getElementById('mlOut').textContent=pct===0?'Dead on. Impressive.':`Your line is ${Math.abs(pct)}% too ${pct>0?'long':'short'}. The dashed lines show the real length.`};
+
+/* 4. change blindness */
+const cc=document.getElementById('cb'),cx=cc.getContext('2d');
+const scene=[{t:'sun',x:760,y:90,r:50},{t:'house',x:200,y:250},{t:'tree',x:470,y:230},{t:'tree',x:560,y:260},{t:'car',x:640,y:400},{t:'cloud',x:360,y:90},{t:'cloud',x:560,y:70},{t:'window',x:230,y:300}];
+const target={x:640,y:400,r:70}; // the car's wheel/door change
+function drawScene(alt){const W=900,H=480;cx.fillStyle='#bfe3ff';cx.fillRect(0,0,W,H);cx.fillStyle='#9ccf6e';cx.fillRect(0,330,W,150);cx.fillStyle='#7a7a86';cx.fillRect(0,420,W,60);
+  cx.fillStyle='#ffd23f';cx.beginPath();cx.arc(760,90,50,0,7);cx.fill();
+  cx.fillStyle='#ffffff';[[360,90],[560,70]].forEach(([x,y])=>{cx.beginPath();cx.arc(x,y,30,0,7);cx.arc(x+35,y-10,34,0,7);cx.arc(x+70,y,28,0,7);cx.fill()});
+  cx.fillStyle='#c65d3b';cx.fillRect(120,220,200,140);cx.fillStyle='#7a2f1f';cx.beginPath();cx.moveTo(100,225);cx.lineTo(220,140);cx.lineTo(340,225);cx.fill();
+  cx.fillStyle='#fff6c2';cx.fillRect(150,260,50,45);cx.fillRect(250,260,50,45);cx.fillStyle='#5a3a24';cx.fillRect(205,300,40,60);
+  [[470,300],[560,320]].forEach(([x,y])=>{cx.fillStyle='#6b4a2e';cx.fillRect(x-8,y-40,16,80);cx.fillStyle='#2f8f46';cx.beginPath();cx.arc(x,y-70,52,0,7);cx.fill()});
+  cx.fillStyle='#d6394b';cx.fillRect(560,380,170,40);cx.fillRect(595,350,95,34);cx.fillStyle='#cfe8ff';cx.fillRect(605,356,34,24);cx.fillRect(645,356,36,24);
+  cx.fillStyle='#222';cx.beginPath();cx.arc(595,425,18,0,7);cx.fill();if(!alt){cx.beginPath();cx.arc(695,425,18,0,7);cx.fill()} // back wheel vanishes
+  cx.fillStyle='#ffd23f';cx.fillRect(722,390,10,10)}
+drawScene(false);let cbT=null,cbStart=0,cbOn=false;
+document.getElementById('cbGo').onclick=()=>{clearInterval(cbT);cbOn=true;cbStart=performance.now();let ph=0;document.getElementById('cbOut').textContent='Searching…';
+  cbT=setInterval(()=>{ph=(ph+1)%4;if(ph===1||ph===3){cx.fillStyle='#808080';cx.fillRect(0,0,900,480)}else drawScene(ph===2)},reduce?700:350)};
+cc.onclick=e=>{if(!cbOn)return;const r=cc.getBoundingClientRect(),x=(e.clientX-r.left)*900/r.width,y=(e.clientY-r.top)*480/r.height;
+  if(Math.hypot(x-695,y-425)<45){clearInterval(cbT);cbOn=false;drawScene(false);cx.strokeStyle='#e0204f';cx.lineWidth=5;cx.beginPath();cx.arc(695,425,34,0,7);cx.stroke();
+    document.getElementById('cbOut').textContent=`Found it in ${((performance.now()-cbStart)/1000).toFixed(1)} seconds: the car's back wheel.`}
+  else document.getElementById('cbOut').textContent='Not there. Keep looking.'};
+
+/* 5. Stroop */
+const COLS=[['RED','#d6263b'],['BLUE','#2463d6'],['GREEN','#1e9a4a'],['YELLOW','#d9a400']];
+const sc=document.getElementById('sc'),sw=document.getElementById('sw');
+COLS.forEach(([n,h],i)=>{const b=document.createElement('button');b.textContent=n.toLowerCase();b.style.background=h;b.dataset.i=i;sc.appendChild(b)});
+let round=0,trials=[],cur=null,t0=0,times=[[],[]],errors=[0,0];
+function nextTrial(){if(!trials.length){const avg=times[round].reduce((a,b)=>a+b,0)/times[round].length;
+    if(round===0){round=1;sw.textContent='Round 1 done';sw.style.color='';document.getElementById('sGo').textContent='Start round 2';document.getElementById('sGo').disabled=false;document.getElementById('sStat').textContent=`Round 1 (word matches ink): ${Math.round(avg)} ms average`}
+    else{sw.textContent='Done!';sw.style.color='';document.getElementById('sStat').textContent=`Round 2 (word and ink clash): ${Math.round(avg)} ms. Your Stroop effect: +${Math.round(avg-mean(times[0]))} ms`;document.getElementById('sGo').textContent='Do it again';document.getElementById('sGo').disabled=false;round=2}
+    return}
+  cur=trials.pop();sw.textContent=COLS[cur.w][0];sw.style.color=COLS[cur.c][1];t0=performance.now()}
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+document.getElementById('sGo').onclick=()=>{if(round===2){round=0;times=[[],[]];errors=[0,0]}
+  trials=Array.from({length:12},()=>{const c=Math.floor(Math.random()*4);let w=c;if(round===1){do{w=Math.floor(Math.random()*4)}while(w===c)}return{c,w}});
+  document.getElementById('sGo').disabled=true;sw.textContent='3';setTimeout(()=>sw.textContent='2',500);setTimeout(()=>sw.textContent='1',1000);setTimeout(nextTrial,1500)};
+sc.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(!cur)return;const i=+b.dataset.i;if(i===cur.c){times[round].push(performance.now()-t0);cur=null;nextTrial()}else{errors[round]++;sw.animate?.([{transform:'translateX(-8px)'},{transform:'translateX(8px)'},{transform:'none'}],{duration:200})}});
+const ch=document.getElementById('sChart'),chx=ch.getContext('2d');let shown=[0,0];
+(function drawChart(){const W=900,H=220,l=190,r=90;chx.clearRect(0,0,W,H);const vals=[mean(times[0]),mean(times[1])],mx=Math.max(1200,...vals);
+  chx.font='700 15px '+css('--body');chx.textBaseline='middle';
+  ['Word matches ink','Word and ink clash'].forEach((lab,i)=>{shown[i]+=(vals[i]-shown[i])*(reduce?1:.12);const y=60+i*90,w=shown[i]/mx*(W-l-r);
+    chx.fillStyle=css('--ink');chx.textAlign='right';chx.fillText(lab,l-14,y);chx.fillStyle=css('--line');chx.fillRect(l,y-20,W-l-r,40);
+    chx.fillStyle=i?css('--hot'):css('--accent');chx.fillRect(l,y-20,w,40);chx.fillStyle=css('--ink');chx.textAlign='left';chx.fillText(vals[i]?Math.round(shown[i])+' ms':'—',l+w+10,y)});
+  requestAnimationFrame(drawChart)})();
+})();
+</script>
+
+</body></html>

@@ -1,0 +1,867 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Wundt's Lab, 1879</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#efe6d4; --bg2:#e6dac2; --paper:#fbf6ea; --paper2:#f4ecda;
+  --ink:#2a1f14; --muted:#6b5a45; --faint:#8f7d66;
+  --line:#d3c3a4; --line2:#bca783;
+  --wood:#6b4225; --wood2:#4e2f19; --wood3:#83552f; --woodink:#f6ead2;
+  --brass:#b8862f; --brass2:#d9ad55; --brass3:#8c6320; --brassink:#2c1d08;
+  --red:#c8372d; --redglow:#ff6a55; --green:#2f8a4a; --greenglow:#5fe08a;
+  --seg1:#b8862f; --seg2:#2f7f86; --seg3:#b04a6b;
+  --ok:#2f7a40; --bad:#b3362b; --focus:#1f6f86;
+  --lampoff:#3a2a1c; --shadow:0 18px 40px -26px rgba(60,35,10,.55);
+  --display:"Fraunces","Iowan Old Style","Palatino Linotype",Georgia,serif;
+  --text:"Atkinson Hyperlegible","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#1a120b; --bg2:#22170e; --paper:#2a1d12; --paper2:#322316;
+    --ink:#f2e6cf; --muted:#c7b395; --faint:#9c8a70;
+    --line:#4a3522; --line2:#634830;
+    --wood:#5a361c; --wood2:#3d2411; --wood3:#74492a; --woodink:#f6ead2;
+    --brass:#d0a04a; --brass2:#ecc676; --brass3:#9b7128; --brassink:#231606;
+    --red:#e0493c; --redglow:#ff7a66; --green:#3aa65a; --greenglow:#74f29d;
+    --seg1:#d0a04a; --seg2:#4fb3ba; --seg3:#e07a9a;
+    --ok:#6fcf86; --bad:#ff8a7a; --focus:#7fd3e6;
+    --lampoff:#140d07; --shadow:0 18px 40px -26px rgba(0,0,0,.8);
+  }
+}
+:root[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#1a120b; --bg2:#22170e; --paper:#2a1d12; --paper2:#322316;
+    --ink:#f2e6cf; --muted:#c7b395; --faint:#9c8a70;
+    --line:#4a3522; --line2:#634830;
+    --wood:#5a361c; --wood2:#3d2411; --wood3:#74492a; --woodink:#f6ead2;
+    --brass:#d0a04a; --brass2:#ecc676; --brass3:#9b7128; --brassink:#231606;
+    --red:#e0493c; --redglow:#ff7a66; --green:#3aa65a; --greenglow:#74f29d;
+    --seg1:#d0a04a; --seg2:#4fb3ba; --seg3:#e07a9a;
+    --ok:#6fcf86; --bad:#ff8a7a; --focus:#7fd3e6;
+    --lampoff:#140d07; --shadow:0 18px 40px -26px rgba(0,0,0,.8);
+}
+*{box-sizing:border-box}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font-family:var(--text);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1220px;margin:0 auto;padding:22px 16px 60px}
+header.top{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:16px}
+.eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0}
+h1{font-family:var(--display);font-weight:600;font-size:clamp(28px,4.4vw,46px);line-height:1.05;margin:.15em 0 .15em;letter-spacing:-.01em}
+.lede{color:var(--muted);margin:0;max-width:64ch;font-size:15.5px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.btn{appearance:none;border:1px solid var(--line2);background:var(--paper);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:7px;min-height:38px}
+.btn:hover{border-color:var(--brass)}
+.btn.brass{background:linear-gradient(180deg,var(--brass2),var(--brass) 55%,var(--brass3));color:var(--brassink);border-color:var(--brass3);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 2px 0 var(--brass3)}
+.btn.brass:hover{filter:brightness(1.06)}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.warn{border-color:var(--bad);color:var(--bad)}
+/* tabs */
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:thin;margin-bottom:6px}
+.tab{flex:none;border:1px solid var(--line2);background:var(--paper2);border-radius:10px;padding:7px 12px 8px;cursor:pointer;text-align:left;min-width:0;position:relative}
+.tab .n{display:block;font-family:var(--display);font-size:12px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.tab .t{display:block;font-weight:700;font-size:14px;white-space:nowrap}
+.tab[aria-selected="true"]{background:linear-gradient(180deg,var(--wood3),var(--wood2));color:var(--woodink);border-color:var(--wood2)}
+.tab[aria-selected="true"] .n{color:var(--brass2)}
+.tab .done{position:absolute;top:6px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--ok);display:none}
+.tab.isdone .done{display:block}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start}
+@media (max-width:960px){.grid{grid-template-columns:minmax(0,1fr)}}
+/* station card */
+.station{background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.station[hidden]{display:none}
+.sthead{background:linear-gradient(180deg,var(--wood3),var(--wood) 40%,var(--wood2));color:var(--woodink);padding:14px 18px 14px;display:flex;gap:14px;align-items:center;position:relative}
+.sthead::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(92deg,rgba(255,255,255,.035) 0 2px,transparent 2px 9px),repeating-linear-gradient(88deg,rgba(0,0,0,.06) 0 1px,transparent 1px 23px);pointer-events:none}
+.plate{flex:none;font-family:var(--display);font-weight:700;font-size:15px;color:var(--brassink);background:linear-gradient(180deg,var(--brass2),var(--brass) 60%,var(--brass3));border-radius:6px;padding:6px 10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 1px 2px rgba(0,0,0,.4);position:relative;z-index:1}
+.sthead h2{font-family:var(--display);font-weight:600;font-size:clamp(19px,2.6vw,25px);margin:0;line-height:1.15;position:relative;z-index:1}
+.sthead .tag{display:block;font-family:var(--text);font-weight:400;font-size:13px;color:#e9d7b5;margin-top:2px}
+.stbody{padding:16px 18px 20px;display:grid;gap:16px}
+.caption{margin:0;color:var(--muted);font-size:15px;border-left:3px solid var(--brass);padding:2px 0 2px 12px}
+.caption b{color:var(--ink)}
+.q{background:var(--paper2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.q .ql{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.q p{margin:4px 0 8px;font-weight:700}
+.q .ans{display:none;margin-top:10px;border-top:1px dashed var(--line2);padding-top:10px}
+.q.open .ans{display:block;animation:fin .35s ease both}
+.q .ans p{font-weight:400;margin:0 0 8px}
+.why{font-size:14.5px;color:var(--muted)}
+.why b{color:var(--ink)}
+@keyframes fin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+/* apparatus */
+.bench{background:linear-gradient(180deg,var(--wood3),var(--wood) 30%,var(--wood2));border-radius:14px;padding:16px;position:relative;color:var(--woodink);overflow:hidden}
+.bench::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(91deg,rgba(255,255,255,.03) 0 2px,transparent 2px 11px),radial-gradient(ellipse at 30% 0%,rgba(255,220,160,.12),transparent 60%);pointer-events:none}
+.bench>*{position:relative}
+.rig{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:16px;align-items:center}
+@media (max-width:560px){.rig{grid-template-columns:minmax(0,1fr)}}
+.lampbox{display:flex;flex-direction:column;align-items:center;gap:10px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;padding:6px 0}
+.lamp{--sz:150px;width:var(--sz);height:var(--sz);border-radius:50%;background:radial-gradient(circle at 50% 50%,var(--lampoff) 0 58%,transparent 59%),conic-gradient(from 0deg,var(--brass3),var(--brass2),var(--brass),var(--brass2),var(--brass3),var(--brass2),var(--brass3));padding:14px;box-shadow:0 8px 22px rgba(0,0,0,.45),inset 0 0 0 2px rgba(0,0,0,.25);position:relative}
+.lamp .glass{width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 38% 32%,#5a4633,var(--lampoff) 65%);box-shadow:inset 0 6px 14px rgba(0,0,0,.7);transition:background .04s,box-shadow .04s}
+.lamp.white .glass{background:radial-gradient(circle at 40% 35%,#fff,#fff6d6 40%,#ffd97a 80%);box-shadow:0 0 50px 14px rgba(255,220,130,.75),inset 0 0 10px rgba(255,255,255,.8)}
+.lamp.red .glass{background:radial-gradient(circle at 40% 35%,#ffd0c8,var(--redglow) 35%,var(--red) 85%);box-shadow:0 0 50px 14px rgba(255,90,70,.7)}
+.lamp.green .glass{background:radial-gradient(circle at 40% 35%,#dcffe6,var(--greenglow) 35%,var(--green) 85%);box-shadow:0 0 50px 14px rgba(80,230,130,.6)}
+.status{font-family:var(--mono);font-size:14px;text-align:center;min-height:2.6em;color:var(--woodink);max-width:36ch}
+.status.bad{color:#ffb4a6}
+.status.good{color:#bdf5c9}
+.dialwrap{display:flex;flex-direction:column;align-items:center;gap:6px}
+.dv{font-family:var(--mono);font-weight:600;font-size:20px;background:#1b1109;color:#ffd98a;border:1px solid var(--brass3);border-radius:6px;padding:2px 12px;min-width:92px;text-align:center;box-shadow:inset 0 2px 6px rgba(0,0,0,.6)}
+body.presenter .dv{font-size:28px}
+.dialwrap small{font-size:11.5px;color:#e3cfa8;text-align:center;line-height:1.3}
+.dial{width:150px;height:150px}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin-top:12px}
+.keys{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.keybtn{min-width:120px;min-height:56px;border-radius:12px;border:2px solid rgba(0,0,0,.35);font-weight:700;font-size:16px;cursor:pointer;color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.35);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.keybtn:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.keybtn kbd{font-family:var(--mono);background:rgba(255,255,255,.22);border-radius:5px;padding:1px 6px;margin-right:4px}
+.keybtn.r{background:var(--red)}
+.keybtn.g{background:var(--green)}
+.keybtn.n{background:linear-gradient(180deg,var(--brass2),var(--brass3));color:var(--brassink)}
+.hint{font-size:13px;color:#e3cfa8;text-align:center;margin:8px 0 0}
+.hint kbd,.inl kbd{font-family:var(--mono);font-size:12px;border:1px solid currentColor;border-radius:4px;padding:0 5px}
+/* results */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media (max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:var(--paper2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stat .l{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.stat .v{font-family:var(--mono);font-size:22px;font-weight:600;line-height:1.2}
+.stat .v small{font-size:13px;color:var(--muted);font-weight:500}
+.plotbox{background:var(--paper2);border:1px solid var(--line);border-radius:12px;padding:8px 8px 4px}
+.plotbox svg{width:100%;height:auto;display:block}
+.plotlegend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted);padding:2px 6px 6px}
+.plotlegend i{display:inline-block;width:14px;height:0;border-top:2px solid var(--ink);vertical-align:middle;margin-right:5px}
+.plotlegend i.d{border-top:2px dashed var(--seg2)}
+.plotlegend i.dot{width:9px;height:9px;border-radius:50%;border:0;background:var(--brass)}
+.plotlegend i.x{border:0;width:auto;height:auto;font-style:normal;color:var(--bad);font-weight:700;margin-right:4px}
+.plotlegend i.x::before{content:"\00d7"}
+.plotlegend i.ring{width:9px;height:9px;border-radius:50%;border:2px solid var(--bad)}
+/* station 4 */
+.chart4 svg{width:100%;height:auto;display:block}
+.crit{display:none;background:var(--paper2);border:1px solid var(--line);border-left:4px solid var(--seg3);border-radius:10px;padding:12px 14px}
+.crit.open{display:block;animation:fin .35s ease both}
+.crit h3,.sec h3{font-family:var(--display);font-size:18px;margin:0 0 6px;font-weight:600}
+.crit p{margin:0 0 8px;font-size:15px}
+.chronolabel{font-family:var(--display);font-style:italic;text-align:center;color:var(--brass2);font-size:17px;margin:0 0 6px}
+.bench .stat{color:var(--ink)}
+.bench .btn:not(.brass){color:var(--ink)}
+.bench .btn:disabled{background:rgba(0,0,0,.2);color:var(--woodink);border-color:rgba(255,255,255,.25)}
+.empty{font-size:15px;color:#e9d7b5;text-align:center;padding:26px 10px}
+/* station 5 */
+.met{display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px;align-items:center}
+@media (max-width:620px){.met{grid-template-columns:minmax(0,1fr)}}
+.met svg.pend{width:200px;height:auto;margin:0 auto;display:block}
+.sl{display:grid;gap:3px;margin-bottom:10px}
+.sl label{font-size:14px;font-weight:700;display:flex;justify-content:space-between;gap:8px}
+.sl label output{font-family:var(--mono);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--brass);min-height:28px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.18);color:var(--woodink);border-radius:8px;padding:5px 11px;cursor:pointer;font-weight:700;font-size:14px}
+.seg button[aria-pressed="true"]{background:linear-gradient(180deg,var(--brass2),var(--brass3));color:var(--brassink);border-color:var(--brass3)}
+.beats{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;min-height:18px}
+.beats span{width:14px;height:14px;border-radius:50%;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.25);transition:background .06s}
+.beats span.acc{width:18px;height:18px;margin-top:-2px}
+.beats span.on{background:var(--brass2);box-shadow:0 0 10px var(--brass2)}
+.rate{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:720px){.rate{grid-template-columns:minmax(0,1fr)}}
+.rsl{margin-bottom:12px}
+.rsl .ends{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);font-weight:700}
+.rsl .nm{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.cube svg{width:100%;max-width:380px;height:auto;display:block;margin:0 auto}
+.runs{font-size:13.5px;margin:6px 0 0;padding-left:0;list-style:none;display:grid;gap:3px}
+.runs li{font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+.runs li b{color:var(--ink)}
+/* bonus sort */
+.pool{display:flex;flex-wrap:wrap;gap:8px;min-height:60px;padding:10px;border:2px dashed var(--line2);border-radius:12px;background:var(--paper2)}
+.bins{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media (max-width:560px){.bins{grid-template-columns:minmax(0,1fr)}}
+.bin{border-radius:14px;min-height:170px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--paper2);border:2px solid var(--line2);transition:border-color .15s,background .15s}
+.bin.over,.bin.target{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 12%,var(--paper2))}
+.bin h3{margin:0;font-family:var(--display);font-weight:600;font-size:19px;display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.bin h3 small{font-family:var(--text);font-size:12.5px;color:var(--muted);font-weight:400}
+.card{background:var(--paper);border:1px solid var(--line2);border-radius:10px;padding:8px 11px;font-size:14px;line-height:1.35;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 2px 0 var(--line);max-width:100%}
+.pool .card{flex:1 1 220px}
+.card.sel{outline:3px solid var(--focus);outline-offset:1px}
+.card.drag{position:fixed;z-index:50;pointer-events:none;box-shadow:0 14px 30px rgba(0,0,0,.35);transform:rotate(-1.5deg);cursor:grabbing}
+.card.right{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok)}
+.card.wrong{border-color:var(--bad);box-shadow:0 0 0 2px var(--bad)}
+.card .fb{display:none;font-size:12.5px;margin-top:4px;color:var(--muted)}
+.card.wrong .fb,.card.right .fb{display:block}
+.card.ghost{opacity:.35}
+.score{font-weight:700}
+/* notebook */
+.nb{position:sticky;top:12px;background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:0;overflow:hidden}
+@media (max-width:960px){.nb{position:static}}
+.nb header{background:linear-gradient(180deg,var(--wood3),var(--wood2));color:var(--woodink);padding:12px 16px}
+.nb header h2{font-family:var(--display);font-weight:600;font-size:20px;margin:0}
+.nb header p{margin:2px 0 0;font-size:12.5px;color:#e3cfa8}
+.nbbody{padding:12px 16px 16px;background-image:repeating-linear-gradient(180deg,transparent 0 27px,color-mix(in srgb,var(--line) 60%,transparent) 27px 28px)}
+.nbrow{display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.nbrow .k{font-family:var(--display);font-weight:700;color:var(--brass3);font-size:15px}
+:root[data-theme="dark"] .nbrow .k{color:var(--brass2)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nbrow .k{color:var(--brass2)}}
+.nbrow .t{font-size:13.5px;font-weight:700}
+.nbrow .d{font-family:var(--mono);font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.nbrow .d.pending{font-family:var(--text);font-style:italic}
+.refl{margin-top:12px}
+.refl h3{font-family:var(--display);font-size:16px;margin:0 0 6px;font-weight:600}
+.refl label{display:block;font-size:13.5px;margin:8px 0 4px}
+.refl textarea{width:100%;min-height:62px;border:1px solid var(--line2);border-radius:8px;background:var(--paper2);padding:7px 9px;font-size:14px;resize:vertical}
+.foot{margin-top:22px;font-size:13px;color:var(--muted);max-width:90ch}
+.srt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* presenter mode */
+body.presenter .grid{grid-template-columns:minmax(0,1fr)}
+body.presenter .nb{position:static}
+body.presenter .lamp{--sz:min(300px,62vw)}
+body.presenter .dial{width:190px;height:190px}
+body.presenter .rig{grid-template-columns:minmax(0,1fr) 210px}
+@media (max-width:560px){body.presenter .rig{grid-template-columns:minmax(0,1fr)}}
+body.presenter .status{font-size:20px}
+body.presenter .stat .v{font-size:32px}
+body.presenter .keybtn{min-width:160px;min-height:72px;font-size:20px}
+body.presenter .caption,body.presenter .q p{font-size:18px}
+body.presenter .card{font-size:16px}
+</style>
+
+<div class="wrap" id="app">
+<header class="top">
+  <div>
+    <p class="eyebrow">PSYN 316 · History of Psychology · Interactive lab</p>
+    <h1>Wundt's Lab, 1879: Time Your Own Mind</h1>
+    <p class="lede">Leipzig, 1879. Wilhelm Wundt's laboratory measures the mind with brass instruments and stopwatches accurate to a thousandth of a second. Run the classic reaction-time experiments on yourself, subtract your way to the speed of thought, rate a metronome the way Wundt did, and sort out who really believed what.</p>
+  </div>
+  <div class="tools">
+    <button class="btn" id="presBtn" aria-pressed="false">Presenter mode</button>
+    <button class="btn warn" id="resetBtn">Reset for class demo</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Lab stations">
+  <button class="tab" role="tab" data-tab="A" aria-selected="true"><span class="done"></span><span class="n">Station I</span><span class="t">Simple reaction</span></button>
+  <button class="tab" role="tab" data-tab="B" aria-selected="false"><span class="done"></span><span class="n">Station II</span><span class="t">Choice reaction</span></button>
+  <button class="tab" role="tab" data-tab="C" aria-selected="false"><span class="done"></span><span class="n">Station III</span><span class="t">Go / no-go</span></button>
+  <button class="tab" role="tab" data-tab="S" aria-selected="false"><span class="done"></span><span class="n">Station IV</span><span class="t">The subtraction</span></button>
+  <button class="tab" role="tab" data-tab="M" aria-selected="false"><span class="done"></span><span class="n">Station V</span><span class="t">Metronome &amp; feeling</span></button>
+  <button class="tab" role="tab" data-tab="W" aria-selected="false"><span class="done"></span><span class="n">Bonus</span><span class="t">Wundt vs. Titchener</span></button>
+</nav>
+
+<div class="grid">
+<main id="stations">
+
+<!-- ============ STATION A ============ -->
+<section class="station" data-st="A" role="tabpanel">
+  <div class="sthead"><span class="plate">I</span><h2>Simple reaction<span class="tag">Donders' a-method · one light, one response</span></h2></div>
+  <div class="stbody">
+    <p class="caption"><b>Helmholtz</b> had already shown that a nerve impulse takes measurable time: in a frog nerve, roughly 27 meters per second (about 90 feet per second), far slower than anyone expected. <b>F. C. Donders</b> (1868) pushed the idea further: if nerves take time, can we time <b>thinking</b> itself? Step one is the baseline: just detect a light and respond.</p>
+    <div class="q"><div class="ql">Predict</div><p>After the light comes on, how long will it take you to press the key: under 0.1 s, about a quarter of a second, or about a full second?</p>
+      <button class="btn reveal">Reveal</button>
+      <div class="ans"><p><b>About a quarter of a second.</b> Simple reaction times on a keyboard usually land somewhere around 200 to 300 ms, a bit slower on a phone screen. Your own mean and median are below once you finish.</p>
+      <p class="why"><b>Why it happens:</b> even this "no-thinking" response chains together steps that each take time: the eye transduces light, signals travel along nerves to the brain, a motor command travels back to your finger, and the muscle contracts. Responses faster than about 100 ms are too quick to have been triggered by the light, so they are counted as anticipations (guesses) and thrown out.</p></div></div>
+    <div class="bench">
+      <div class="rig">
+        <div class="lampbox" data-press="A" aria-label="Response pad: tap here or press the spacebar">
+          <div class="lamp" id="lampA"><div class="glass"></div></div>
+          <div class="status" id="statA" aria-live="polite">Press Start. When the lamp lights, hit <kbd>Space</kbd> (or tap the lamp).</div>
+        </div>
+        <div class="dialwrap"><svg class="dial" id="dialA" viewBox="0 0 160 160" aria-hidden="true"></svg><div class="dv" id="dvA">---</div><small>Chronoscope-style dial · last trial</small></div>
+      </div>
+      <div class="ctrls"><button class="btn brass" data-start="A">Start 12 trials</button><button class="btn" data-stop="A" disabled>Stop</button></div>
+      <p class="hint">Lamp comes on after a random 1–3 s wait. Pressing before it, or faster than 100 ms, is flagged as an anticipation and the trial is repeated.</p>
+    </div>
+    <div class="stats" id="statsA"></div>
+    <div class="plotbox"><svg id="plotA" viewBox="0 0 640 220" role="img" aria-label="Trial-by-trial reaction times"></svg><div class="plotlegend"><span><i class="dot"></i>valid trial</span><span><i></i>mean</span><span><i class="d"></i>median</span><span><i class="x"></i>anticipation (discarded)</span></div></div>
+  </div>
+</section>
+
+<!-- ============ STATION B ============ -->
+<section class="station" data-st="B" role="tabpanel" hidden>
+  <div class="sthead"><span class="plate">II</span><h2>Choice reaction<span class="tag">Donders' b-method · two lights, two responses</span></h2></div>
+  <div class="stbody">
+    <p class="caption">Now the light can be <b>red or green</b>. Press <b>F for red</b> and <b>J for green</b> (or tap the matching button). Compared with Station I, you now have to <b>tell the lights apart</b> and <b>pick which response</b> to make.</p>
+    <div class="q"><div class="ql">Predict</div><p>Will your choice reaction time be about the same as your simple reaction time, or clearly longer? And will you make any errors?</p>
+      <button class="btn reveal">Reveal</button>
+      <div class="ans"><p><b>Clearly longer</b>, usually by around a hundred milliseconds or more, and most people make at least an occasional wrong-key error, especially if they rush.</p>
+      <p class="why"><b>Why it happens:</b> Donders reasoned that the b-task contains everything in the a-task <i>plus</i> two extra mental acts: <b>discriminating</b> which stimulus appeared and <b>choosing</b> which response goes with it. Extra mental work should show up as extra time. Errors come from a speed-accuracy tradeoff: go faster and you choose before discrimination is finished.</p></div></div>
+    <div class="bench">
+      <div class="rig">
+        <div class="lampbox" aria-hidden="true">
+          <div class="lamp" id="lampB"><div class="glass"></div></div>
+          <div class="status" id="statB" aria-live="polite">Press Start. Red → <kbd>F</kbd> &nbsp; Green → <kbd>J</kbd></div>
+        </div>
+        <div class="dialwrap"><svg class="dial" id="dialB" viewBox="0 0 160 160" aria-hidden="true"></svg><div class="dv" id="dvB">---</div><small>Chronoscope-style dial · last trial</small></div>
+      </div>
+      <div class="keys"><button class="keybtn r" data-press="B" data-key="red"><kbd>F</kbd> Red</button><button class="keybtn g" data-press="B" data-key="green"><kbd>J</kbd> Green</button></div>
+      <div class="ctrls"><button class="btn brass" data-start="B">Start 16 trials</button><button class="btn" data-stop="B" disabled>Stop</button></div>
+      <p class="hint">8 red and 8 green in random order. Wrong-key responses are counted as errors and left out of the mean.</p>
+    </div>
+    <div class="stats" id="statsB"></div>
+    <div class="plotbox"><svg id="plotB" viewBox="0 0 640 220" role="img" aria-label="Trial-by-trial reaction times"></svg><div class="plotlegend"><span><i class="dot" style="background:var(--red)"></i>red, correct</span><span><i class="dot" style="background:var(--green)"></i>green, correct</span><span><i class="ring"></i>wrong key</span><span><i></i>mean</span><span><i class="d"></i>median</span><span><i class="x"></i>anticipation</span></div></div>
+  </div>
+</section>
+
+<!-- ============ STATION C ============ -->
+<section class="station" data-st="C" role="tabpanel" hidden>
+  <div class="sthead"><span class="plate">III</span><h2>Go / no-go<span class="tag">Donders' c-method · two lights, one response</span></h2></div>
+  <div class="stbody">
+    <p class="caption">Red or green appears, but respond <b>only to red</b> (<kbd>Space</kbd> or tap). Let green go by. You still have to <b>tell the lights apart</b>, but there is only <b>one response</b> to make, so no choosing between responses.</p>
+    <div class="q"><div class="ql">Predict</div><p>Where will your go/no-go time fall: faster than simple reaction, between simple and choice, or slower than choice?</p>
+      <button class="btn reveal">Reveal</button>
+      <div class="ans"><p><b>In Donders' logic, between the two:</b> longer than simple reaction (you must discriminate) but shorter than choice reaction (you never have to pick between responses). With only a dozen trials your own numbers may not line up perfectly; that noise is part of the lesson in Station IV.</p>
+      <p class="why"><b>Why it happens:</b> the c-task was designed to contain the a-task plus <b>discrimination</b> only. That design is what makes the subtraction in Station IV possible: C minus A isolates discrimination, B minus C isolates choice.</p></div></div>
+    <div class="bench">
+      <div class="rig">
+        <div class="lampbox" data-press="C" aria-label="Response pad: tap here or press the spacebar on red only">
+          <div class="lamp" id="lampC"><div class="glass"></div></div>
+          <div class="status" id="statC" aria-live="polite">Press Start. Red → <kbd>Space</kbd> or tap. Green → do nothing.</div>
+        </div>
+        <div class="dialwrap"><svg class="dial" id="dialC" viewBox="0 0 160 160" aria-hidden="true"></svg><div class="dv" id="dvC">---</div><small>Chronoscope-style dial · last trial</small></div>
+      </div>
+      <div class="keys"><button class="keybtn n" data-press="C" data-key="go"><kbd>Space</kbd> Respond (red only)</button></div>
+      <div class="ctrls"><button class="btn brass" data-start="C">Start 16 trials</button><button class="btn" data-stop="C" disabled>Stop</button></div>
+      <p class="hint">8 red (go) and 8 green (no-go). Responding to green is a false alarm. Green trials end on their own after 1 s.</p>
+    </div>
+    <div class="stats" id="statsC"></div>
+    <div class="plotbox"><svg id="plotC" viewBox="0 0 640 220" role="img" aria-label="Trial-by-trial reaction times"></svg><div class="plotlegend"><span><i class="dot" style="background:var(--red)"></i>red, responded</span><span><i class="ring"></i>false alarm on green</span><span><i></i>mean</span><span><i class="d"></i>median</span><span><i class="x"></i>anticipation</span></div></div>
+  </div>
+</section>
+
+<!-- ============ STATION S ============ -->
+<section class="station" data-st="S" role="tabpanel" hidden>
+  <div class="sthead"><span class="plate">IV</span><h2>The subtraction<span class="tag">Mental chronometry, the subtractive method</span></h2></div>
+  <div class="stbody">
+    <p class="caption">Donders' big idea: if each task adds one mental stage to the one before, then <b>subtracting</b> reaction times should give the <b>duration of each stage</b>. The chart stacks <b>your own</b> means from Stations I–III.</p>
+    <div class="q"><div class="ql">Predict</div><p>Which do you think takes longer: discriminating the stimulus (C − A) or choosing the response (B − C)?</p>
+      <button class="btn reveal">Reveal</button>
+      <div class="ans"><p><b>It varies from person to person and run to run</b>, which is exactly the problem. Check your own brackets below. Rerun a station and watch how much the estimates move.</p>
+      <p class="why"><b>Why it happens:</b> each "stage duration" is a difference between two noisy means, so its error is larger than either one. More importantly, the method only works if adding a stage leaves every other stage unchanged. Open the critique to see why that assumption was doubted almost immediately.</p></div></div>
+    <div class="bench chart4">
+      <p class="chronolabel">mental chronometry, the subtractive method</p>
+      <div id="chart4"></div>
+    </div>
+    <div><button class="btn" id="critBtn" aria-expanded="false">Show the critique</button></div>
+    <div class="crit" id="crit">
+      <h3>The pure insertion assumption</h3>
+      <p>Subtraction assumes a new stage can simply be <b>inserted</b> into a task without changing how long the other stages take. But when you know a choice is coming, you may prepare, attend and even perceive differently from the very start. If the stages change, the differences no longer measure a single stage. Wundt's laboratory at first embraced reaction-time work, but the assumption was questioned there (Oswald Külpe, a Wundt student, argued that changing the task changes the whole task, not just one piece), and it remained a central objection for later researchers.</p>
+      <h3>Attention changes the numbers</h3>
+      <p>Wundt's student <b>Ludwig Lange</b> found that when observers attended to the <b>response</b> they were about to make (a "muscular" reaction), they were faster than when they attended to the <b>stimulus</b> (a "sensorial" reaction). So a reaction time is not a fixed property of the nervous system: it depends on the observer's attitude and attention, a finding that fit Wundt's emphasis on active, voluntary attention.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ STATION M ============ -->
+<section class="station" data-st="M" role="tabpanel" hidden>
+  <div class="sthead"><span class="plate">V</span><h2>Wundt's metronome<span class="tag">The tridimensional theory of feeling</span></h2></div>
+  <div class="stbody">
+    <p class="caption">Wundt listened to a metronome and reported what he felt. This is his <b>internal perception</b>: trained, repeatable, controlled observation of <b>immediate experience</b> under set conditions, not free-form soul-searching. Wundt limited experiments to simple processes like this; higher processes (language, myth, custom) he studied through his 10-volume <i>Völkerpsychologie</i>.</p>
+    <div class="q"><div class="ql">Predict</div><p>Run a slow tempo, then a fast one. Which feeling dimension do you expect to change most with tempo?</p>
+      <button class="btn reveal">Reveal</button>
+      <div class="ans"><p>Wundt reported that <b>faster</b> rates felt more <b>exciting</b> and slower rates more <b>calming</b>; that some rhythmic patterns were more <b>pleasant</b> than others; and that <b>tension</b> built while he waited for each click, followed by <b>relief</b> when it came. From these reports he proposed that every feeling can be located on three dimensions: pleasure–displeasure, tension–relaxation, and excitement–calm.</p>
+      <p class="why"><b>Why it matters:</b> there is no "right answer" to your ratings; the point is that a controlled stimulus (tempo, grouping) can be varied systematically while a trained observer reports immediate experience, and the reports can be compared across runs. Titchener later rejected the three dimensions and kept only pleasantness–unpleasantness for his element "affection."</p></div></div>
+    <div class="bench">
+      <div class="met">
+        <svg class="pend" id="pend" viewBox="0 0 200 250" aria-hidden="true"></svg>
+        <div>
+          <div class="sl"><label for="tempo">Tempo <output id="tempoOut">60 beats / min</output></label><input type="range" id="tempo" min="40" max="208" step="4" value="60"></div>
+          <div class="sl"><label>Rhythm grouping</label><div class="seg" id="groupSeg"><button data-g="1" aria-pressed="false">none</button><button data-g="2" aria-pressed="true">2</button><button data-g="3" aria-pressed="false">3</button><button data-g="4" aria-pressed="false">4</button></div></div>
+          <div class="beats" id="beats"></div>
+          <div class="ctrls" style="justify-content:flex-start"><button class="btn brass" id="metGo">Run 16 beats</button><button class="btn" id="metStop" disabled>Stop</button><button class="btn" id="soundBtn" aria-pressed="true">Sound on</button></div>
+          <p class="hint" style="text-align:left">Accented beats start each group. Listen to the whole run, then rate what you felt.</p>
+        </div>
+      </div>
+    </div>
+    <div class="rate">
+      <div>
+        <div class="rsl"><div class="nm">Dimension 1</div><div class="ends"><span>Displeasure</span><span>Pleasure</span></div><input type="range" id="rP" min="-3" max="3" step="1" value="0" aria-label="Pleasure versus displeasure"></div>
+        <div class="rsl"><div class="nm">Dimension 2</div><div class="ends"><span>Relaxation</span><span>Tension</span></div><input type="range" id="rT" min="-3" max="3" step="1" value="0" aria-label="Tension versus relaxation"></div>
+        <div class="rsl"><div class="nm">Dimension 3</div><div class="ends"><span>Calm</span><span>Excitement</span></div><input type="range" id="rE" min="-3" max="3" step="1" value="0" aria-label="Excitement versus calm"></div>
+        <button class="btn brass" id="logRate" disabled>Log this rating</button>
+        <p class="why" id="rateHint" style="margin:8px 0 0">Run the metronome first; ratings unlock when a run finishes.</p>
+        <ul class="runs" id="runs"></ul>
+      </div>
+      <div class="cube"><svg id="cube" viewBox="0 0 380 330" role="img" aria-label="Your feeling ratings plotted in a three-dimensional cube"></svg></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ BONUS W ============ -->
+<section class="station" data-st="W" role="tabpanel" hidden>
+  <div class="sthead"><span class="plate">✦</span><h2>Wundt vs. Titchener<span class="tag">Bonus station · sort the claims</span></h2></div>
+  <div class="stbody">
+    <p class="caption">Edward B. Titchener trained in Wundt's lab, then brought "structuralism" to Cornell. For decades, English-language textbooks treated the two men as holding one view. Drag each card into the bin of the person who held it (or tap a card, then tap a bin).</p>
+    <div class="q"><div class="ql">Predict</div><p>Was Wundt a structuralist?</p>
+      <button class="btn reveal">Reveal</button>
+      <div class="ans"><p><b>No.</b> Wundt called his system <b>voluntarism</b>. "Structuralism" was Titchener's school.</p>
+      <p class="why"><b>Why the mix-up happens:</b> English-speaking psychologists largely met Wundt through Titchener, who translated and presented selected parts of Wundt's work through his own elementist lens, and through the influential history written by Titchener's student E. G. Boring. Wundt did analyze experience into elements, but he stressed that the mind actively <b>synthesizes</b> them (apperception, creative synthesis), and he held that higher processes cannot be studied by laboratory introspection at all. Later historians (for example, Blumenthal in 1975) argued that the textbook Wundt was largely Titchener's Wundt.</p></div></div>
+    <div class="pool" id="pool" aria-label="Unsorted cards"></div>
+    <div class="bins">
+      <div class="bin" data-bin="W" tabindex="0" role="button" aria-label="Wundt bin"><h3>Wundt <small>Leipzig · voluntarism</small></h3></div>
+      <div class="bin" data-bin="T" tabindex="0" role="button" aria-label="Titchener bin"><h3>Titchener <small>Cornell · structuralism</small></h3></div>
+    </div>
+    <div class="ctrls" style="justify-content:flex-start"><button class="btn brass" id="checkSort">Check my sort</button><button class="btn" id="resetSort">Shuffle again</button><span class="score" id="sortScore" aria-live="polite"></span></div>
+  </div>
+</section>
+
+</main>
+
+<aside class="nb" aria-label="Results notebook">
+  <header><h2>Results notebook</h2><p>Fills in automatically as you finish each station.</p></header>
+  <div class="nbbody">
+    <div id="nbRows"></div>
+    <div class="refl">
+      <h3>Reflect</h3>
+      <label for="r1">1. Your B − C "choice time" came out as <span id="r1v">(finish I–III)</span>. Is that really the duration of a single mental act? What would have to be true for it to be?</label>
+      <textarea id="r1"></textarea>
+      <label for="r2">2. During the stations, were you attending to the light or to your finger? How would Lange's finding predict that changed your times?</label>
+      <textarea id="r2"></textarea>
+      <label for="r3">3. How is Wundt's controlled internal perception at Station V different from Titchener's introspection, and why did Wundt refuse to use lab introspection for language, myth and custom?</label>
+      <textarea id="r3"></textarea>
+    </div>
+  </div>
+</aside>
+</div>
+
+<p class="foot">Timing uses <span class="inl">performance.now()</span>, but keyboards, touchscreens and displays add their own delays of a few to tens of milliseconds, so treat your numbers as a classroom demonstration, not a calibrated measurement. Wundt's lab faced the same problem and used the Hipp chronoscope, which read in thousandths of a second.</p>
+</div>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const NS='http://www.w3.org/2000/svg';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN;
+const median=a=>{if(!a.length)return NaN;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+const r0=v=>isFinite(v)?Math.round(v):'–';
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* ---------- state ---------- */
+const CFG={
+  A:{n:12,plan:()=>Array(12).fill('white')},
+  B:{plan:()=>shuffle([...Array(8).fill('red'),...Array(8).fill('green')])},
+  C:{plan:()=>shuffle([...Array(8).fill('red'),...Array(8).fill('green')])}
+};
+const S={res:{A:null,B:null,C:null},feel:[],sort:null,tab:'A'};
+let run=null;
+
+/* ---------- tabs ---------- */
+function go(t){
+  if(run&&run.st!==t)stopRun(true);
+  if(t!=='M')metStop();
+  S.tab=t;
+  $$('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
+  $$('.station').forEach(s=>s.hidden=s.dataset.st!==t);
+  if(t==='S')draw4(true);
+  if(t==='M')drawCube(false);
+}
+$$('.tab').forEach(b=>b.addEventListener('click',()=>go(b.dataset.tab)));
+
+/* ---------- reveal ---------- */
+$$('.reveal').forEach(b=>b.addEventListener('click',()=>{const q=b.closest('.q');const o=q.classList.toggle('open');b.textContent=o?'Hide':'Reveal'}));
+
+/* ---------- dials ---------- */
+function buildDial(svg){
+  let h='<defs><radialGradient id="dg'+svg.id+'" cx="50%" cy="45%"><stop offset="0" stop-color="#fbf3de"/><stop offset="1" stop-color="#e7d7b2"/></radialGradient><linearGradient id="db'+svg.id+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecc676"/><stop offset=".5" stop-color="#b8862f"/><stop offset="1" stop-color="#7a5418"/></linearGradient></defs>';
+  h+='<circle cx="80" cy="80" r="77" fill="url(#db'+svg.id+')"/><circle cx="80" cy="80" r="66" fill="url(#dg'+svg.id+')" stroke="#6b4a18" stroke-width="1.5"/>';
+  for(let i=0;i<50;i++){const a=(i/50)*2*Math.PI-Math.PI/2,big=i%5===0,r1=big?52:57,r2=63;h+=`<line x1="${80+r1*Math.cos(a)}" y1="${80+r1*Math.sin(a)}" x2="${80+r2*Math.cos(a)}" y2="${80+r2*Math.sin(a)}" stroke="#3a2a14" stroke-width="${big?1.6:.8}"/>`;if(big){const r3=43;h+=`<text x="${80+r3*Math.cos(a)}" y="${80+r3*Math.sin(a)+3.5}" font-size="9.5" font-family="IBM Plex Mono,monospace" text-anchor="middle" fill="#3a2a14">${i*20}</text>`}}
+  h+='<text x="80" y="106" font-size="8.5" text-anchor="middle" fill="#6b4a18" font-family="Georgia,serif" font-style="italic">ms</text>';
+  h+='<g class="needle" style="transform-origin:80px 80px;transition:transform .6s cubic-bezier(.3,1.4,.5,1)"><line x1="80" y1="92" x2="80" y2="22" stroke="#8e1b10" stroke-width="2.4" stroke-linecap="round"/></g><circle cx="80" cy="80" r="5.5" fill="#3a2a14"/><circle cx="80" cy="80" r="2" fill="#ecc676"/>';
+  svg.innerHTML=h;
+}
+function setDial(st,ms){const s=$('#dial'+st);if(!s)return;const n=s.querySelector('.needle');const v=ms==null?0:Math.min(ms,999);n.style.transform=`rotate(${v/1000*360}deg)`;$('#dv'+st).textContent=ms==null?'---':Math.round(ms)+' ms'}
+['A','B','C'].forEach(k=>buildDial($('#dial'+k)));
+
+/* ---------- lamps ---------- */
+function lamp(st,c){const l=$('#lamp'+st);l.classList.remove('white','red','green');if(c)l.classList.add(c)}
+function status(st,html,cls){const e=$('#stat'+st);e.innerHTML=html;e.className='status'+(cls?' '+cls:'')}
+
+/* ---------- trial engine ---------- */
+function startRun(st){
+  stopRun(true);
+  run={st,plan:CFG[st].plan(),idx:0,trials:[],phase:'idle',t0:0,timer:null,rafId:0};
+  S.res[st]=null;renderStats(st);plot(st);
+  $(`[data-start="${st}"]`).disabled=true;$(`[data-stop="${st}"]`).disabled=false;
+  status(st,'Get ready…');run.phase='wait';
+  run.timer=setTimeout(()=>nextTrial(),700);
+}
+function nextTrial(){
+  const r=run;if(!r)return;
+  if(r.idx>=r.plan.length){finishRun();return}
+  r.phase='wait';lamp(r.st,null);
+  status(r.st,`Trial ${r.idx+1} of ${r.plan.length} · wait for the lamp…`);
+  const d=1000+Math.random()*2000;
+  r.timer=setTimeout(()=>{
+    r.rafId=requestAnimationFrame(()=>{
+      if(run!==r)return;
+      const c=r.plan[r.idx];lamp(r.st,c);r.phase='stim';r.t0=performance.now();status(r.st,`Trial ${r.idx+1} of ${r.plan.length} · now!`);
+      const lim=(r.st==='C'&&c==='green')?1000:(r.st==='C'?1500:2000);
+      r.timer=setTimeout(()=>timeout(),lim);
+    });
+  },d);
+}
+function timeout(){
+  const r=run;if(!r||r.phase!=='stim')return;
+  const c=r.plan[r.idx];
+  lamp(r.st,null);r.phase='iti';
+  if(r.st==='C'&&c==='green'){r.trials.push({stim:c,kind:'cr'});status(r.st,'Correctly withheld on green ✓','good');r.idx++}
+  else if(r.st==='A'){r.trials.push({stim:c,kind:'miss'});status(r.st,'Missed. Trial repeats.','bad')}
+  else{r.trials.push({stim:c,kind:'miss'});status(r.st,'Too slow: counted as a miss.','bad');r.idx++}
+  plot(r.st);r.timer=setTimeout(nextTrial,700);
+}
+function respond(st,key){
+  const r=run;if(!r||r.st!==st)return;
+  const now=performance.now();
+  if(r.phase==='wait'){
+    clearTimeout(r.timer);cancelAnimationFrame(r.rafId);
+    r.trials.push({stim:r.plan[r.idx],kind:'antic',rt:null});
+    status(st,'Too early! Anticipation flagged. Trial repeats.','bad');plot(st);
+    r.phase='iti';r.timer=setTimeout(nextTrial,900);return;
+  }
+  if(r.phase!=='stim')return;
+  clearTimeout(r.timer);
+  const rt=now-r.t0,c=r.plan[r.idx];
+  lamp(st,null);r.phase='iti';
+  if(rt<100){r.trials.push({stim:c,kind:'antic',rt});status(st,`${Math.round(rt)} ms: faster than 100 ms, so flagged as an anticipation. Trial repeats.`,'bad');plot(st);r.timer=setTimeout(nextTrial,900);return}
+  let kind='ok';
+  if(st==='B'&&key!==c)kind='err';
+  if(st==='C'&&c==='green')kind='err';
+  r.trials.push({stim:c,kind,rt});setDial(st,rt);
+  if(kind==='ok')status(st,`${Math.round(rt)} ms`,'good');
+  else status(st,st==='C'?'False alarm: that was green. Counted as an error.':`Wrong key: that was ${c}. Counted as an error.`,'bad');
+  r.idx++;plot(st);renderStats(st,r.trials);
+  r.timer=setTimeout(nextTrial,650);
+}
+function finishRun(){
+  const r=run;const st=r.st;
+  const ok=r.trials.filter(t=>t.kind==='ok').map(t=>t.rt);
+  const res={st,trials:r.trials,rts:ok,mean:mean(ok),median:median(ok),n:ok.length,
+    antic:r.trials.filter(t=>t.kind==='antic').length,err:r.trials.filter(t=>t.kind==='err').length,miss:r.trials.filter(t=>t.kind==='miss').length};
+  S.res[st]=res;run=null;lamp(st,null);
+  status(st,`Done. Mean ${r0(res.mean)} ms · median ${r0(res.median)} ms.`,'good');
+  $(`[data-start="${st}"]`).disabled=false;$(`[data-start="${st}"]`).textContent='Run again';$(`[data-stop="${st}"]`).disabled=true;
+  renderStats(st);plot(st);notebook();
+}
+function stopRun(silent){
+  const r=run;if(!r)return;clearTimeout(r.timer);cancelAnimationFrame(r.rafId);lamp(r.st,null);
+  $(`[data-start="${r.st}"]`).disabled=false;$(`[data-stop="${r.st}"]`).disabled=true;
+  status(r.st,'Stopped. Press Start to begin a fresh run.');run=null;
+}
+$$('[data-start]').forEach(b=>b.addEventListener('click',()=>startRun(b.dataset.start)));
+$$('[data-stop]').forEach(b=>b.addEventListener('click',()=>stopRun()));
+$$('[data-press]').forEach(el=>el.addEventListener('pointerdown',e=>{e.preventDefault();const st=el.dataset.press;respond(st,el.dataset.key||'go')}));
+document.addEventListener('keydown',e=>{
+  if(e.target.closest&&e.target.closest('textarea,input,select'))return;
+  if(e.repeat)return;
+  const t=S.tab;
+  if((t==='A'||t==='C')&&e.code==='Space'){e.preventDefault();if(run)respond(t,'go');else if(document.activeElement===document.body){}}
+  if(t==='B'&&(e.code==='KeyF'||e.code==='KeyJ')){e.preventDefault();respond('B',e.code==='KeyF'?'red':'green')}
+});
+// keep space on a focused button from re-triggering Start during a run
+document.addEventListener('keyup',e=>{if(run&&e.code==='Space')e.preventDefault()},true);
+
+/* ---------- stats + plot ---------- */
+function renderStats(st,live){
+  const res=S.res[st];let tr=live||(res&&res.trials)||[];
+  const ok=tr.filter(t=>t.kind==='ok').map(t=>t.rt);
+  const antic=tr.filter(t=>t.kind==='antic').length,err=tr.filter(t=>t.kind==='err').length;
+  const third=st==='A'?['Anticipations',antic,'flagged']:[st==='B'?'Wrong key':'False alarms',err,'errors'];
+  $('#stats'+st).innerHTML=
+    `<div class="stat"><div class="l">Mean</div><div class="v">${r0(mean(ok))}<small> ms</small></div></div>`+
+    `<div class="stat"><div class="l">Median</div><div class="v">${r0(median(ok))}<small> ms</small></div></div>`+
+    `<div class="stat"><div class="l">Valid trials</div><div class="v">${ok.length}<small> used</small></div></div>`+
+    `<div class="stat"><div class="l">${third[0]}</div><div class="v">${third[1]}<small> ${st==='A'?'':'· '+antic+' early'}</small></div></div>`;
+}
+function plot(st){
+  const svg=$('#plot'+st);const tr=(run&&run.st===st?run.trials:(S.res[st]&&S.res[st].trials))||[];
+  const nar=svg.parentElement.clientWidth<520;const W=nar?360:640,H=nar?250:220,L=nar?40:48,R=nar?8:14,T=12,B=40;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const ok=tr.filter(t=>t.kind==='ok'||t.kind==='err').map(t=>t.rt);
+  const ymax=Math.max(600,Math.ceil((Math.max(0,...ok)+60)/100)*100);
+  const nx=Math.max(tr.length,st==='A'?12:16);
+  const X=i=>L+(i+.5)*(W-L-R)/nx, Y=v=>T+(1-v/ymax)*(H-T-B);
+  let h='';
+  for(let v=0;v<=ymax;v+=100){h+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L-6}" y="${Y(v)+4}" font-size="11" text-anchor="end" fill="var(--muted)" font-family="IBM Plex Mono,monospace">${v}</text>`}
+  h+=`<text x="12" y="${T+(H-T-B)/2}" font-size="11" fill="var(--muted)" transform="rotate(-90 12 ${T+(H-T-B)/2})" text-anchor="middle">RT (ms)</text>`;
+  h+=`<text x="${(L+W-R)/2}" y="${H-4}" font-size="11" fill="var(--muted)" text-anchor="middle">${nar?'trial, in order':'trial, in order (early presses and withheld greens included)'}</text>`;
+  const baseY=H-B+14;
+  const okr=tr.filter(t=>t.kind==='ok').map(t=>t.rt);let labs='';
+  if(okr.length){const m=mean(okr),md=median(okr);
+    h+=`<line x1="${L}" x2="${W-R}" y1="${Y(m)}" y2="${Y(m)}" stroke="var(--ink)" stroke-width="2"/>`;
+    h+=`<line x1="${L}" x2="${W-R}" y1="${Y(md)}" y2="${Y(md)}" stroke="var(--seg2)" stroke-width="2" stroke-dasharray="6 5"/>`;labs=`<text x="${W-R-2}" y="${Y(m)-5}" font-size="11.5" text-anchor="end" fill="var(--ink)" font-weight="700" stroke="var(--paper2)" stroke-width="4" paint-order="stroke">mean ${Math.round(m)}</text><text x="${L+4}" y="${Y(md)+(md>m?-5:14)}" font-size="11.5" fill="var(--seg2)" font-weight="700" stroke="var(--paper2)" stroke-width="4" paint-order="stroke">median ${Math.round(md)}</text>`;}
+  tr.forEach((t,i)=>{const x=X(i);
+    const col=t.stim==='red'?'var(--red)':t.stim==='green'?'var(--green)':'var(--brass)';
+    if(t.kind==='ok')h+=`<circle cx="${x}" cy="${Y(t.rt)}" r="6" fill="${col}" stroke="var(--paper)" stroke-width="1.5" style="animation:fin .3s both"/>`;
+    else if(t.kind==='err')h+=`<circle cx="${x}" cy="${Y(Math.min(t.rt,ymax))}" r="6" fill="none" stroke="var(--bad)" stroke-width="2.5"/>`;
+    else if(t.kind==='antic')h+=`<text x="${x}" y="${baseY}" font-size="16" text-anchor="middle" fill="var(--bad)" font-weight="700">×</text>`;
+    else if(t.kind==='cr')h+=`<text x="${x}" y="${baseY}" font-size="11" text-anchor="middle" fill="var(--green)">✓</text>`;
+    else if(t.kind==='miss')h+=`<text x="${x}" y="${baseY}" font-size="10" text-anchor="middle" fill="var(--muted)">miss</text>`;
+  });
+  svg.innerHTML=h+labs;
+}
+
+/* ---------- station 4 ---------- */
+let anim4=0;
+function draw4(animate){
+  const box=$('#chart4');const A=S.res.A,B=S.res.B,C=S.res.C;
+  if(!(A&&B&&C)){const miss=[['A','I'],['C','III'],['B','II']].filter(([k])=>!S.res[k]).map(([,n])=>'Station '+n);
+    box.innerHTML=`<div class="empty">Finish ${miss.join(', ').replace(/, ([^,]*)$/,' and $1')} to build your chart.<br>The bars will use your own means.</div>`;return}
+  const a=A.mean,b=B.mean,c=C.mean;const disc=c-a,cho=b-c;
+  const nar=box.clientWidth<520;const W=nar?370:640,H=300,L=nar?100:112,R=nar?12:24;const mx=Math.max(a,b,c)*1.08;const X=v=>L+v/mx*(W-L-R);
+  const rows=[['A · simple',[['base',a]] ,58],['C · go/no-go',[['base',a],['disc',disc]],128],['B · choice',[['base',a],['disc',disc],['cho',cho]],198]];
+  const col={base:'var(--seg1)',disc:'var(--seg2)',cho:'var(--seg3)'};
+  let h=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Stacked bars of your simple, go/no-go and choice reaction times">`;
+  for(let v=0;v<=mx;v+=100)h+=`<line x1="${X(v)}" x2="${X(v)}" y1="30" y2="236" stroke="rgba(255,240,210,.14)"/><text x="${X(v)}" y="252" font-size="11" fill="#e9d7b5" text-anchor="middle" font-family="IBM Plex Mono,monospace">${v}</text>`;
+  h+=`<text x="${(L+W-R)/2}" y="270" font-size="11.5" fill="#e9d7b5" text-anchor="middle">milliseconds (your means)</text>`;
+  rows.forEach(([lab,segs,y],ri)=>{
+    h+=`<text x="${L-8}" y="${y+22}" font-size="${nar?12:13.5}" font-weight="700" fill="#f6ead2" text-anchor="end">${lab}</text>`;
+    let acc=0;segs.forEach(([k,v],si)=>{const x0=X(Math.max(0,acc));const w=Math.max(0,X(Math.max(0,acc+v))-x0);
+      h+=`<rect class="bar" data-w="${w}" x="${x0}" y="${y}" width="${animate?0:w}" height="34" rx="3" fill="${col[k]}" stroke="rgba(0,0,0,.35)"/>`;acc+=v});
+    const tot=[a,c,b][ri];h+=`<text class="bl" x="${X(Math.max(tot,0))+6}" y="${y+22}" font-size="13" fill="#f6ead2" font-family="IBM Plex Mono,monospace" font-weight="600" style="opacity:${animate?0:1};transition:opacity .4s">${Math.round(tot)}</text>`;
+  });
+  // brackets above C and B rows for the extra segments
+  const br=(x1,x2,y,txt,colr)=>{if(x2-x1<2)return '';const mid=(x1+x2)/2;const anc=mid>W-150?'end':mid<L+80?'start':'middle';const tx=anc==='end'?x2:anc==='start'?x1:mid;return `<g class="bk" style="opacity:${animate?0:1};transition:opacity .4s"><path d="M${x1} ${y+8} V${y} H${x2} V${y+8}" fill="none" stroke="${colr}" stroke-width="2.2"/><text x="${tx}" y="${y-5}" font-size="12.5" font-weight="700" fill="${colr}" text-anchor="${anc}">${txt}</text></g>`};
+  h+=br(X(a),X(c),120,`${nar?'':'C − A = '}discriminate · ${Math.round(disc)} ms`,'#8fe0e6')+br(X(c),X(b),190,`${nar?'':'B − C = '}choose · ${Math.round(cho)} ms`,'#ffb3cb');
+  h+=`<text x="${nar?4:L}" y="20" font-size="12.5" fill="#e9d7b5">Each bar = the previous task + one "inserted" stage</text>`;
+  h+='</svg>';
+  const note=(disc<0||cho<0)?`<p class="empty" style="padding:6px 8px 0;text-align:left">One of your differences is negative${disc<0?' (C came out faster than A)':''}${cho<0?' (B came out faster than C)':''}. With a dozen trials, noise alone can do this, and it is also what you would see if inserting a stage changed the other stages. Try rerunning a station.</p>`:'';
+  box.innerHTML=h+`<div class="stats" style="margin-top:6px">
+   <div class="stat" style="border-left:5px solid var(--seg2)"><div class="l">C − A = discriminate</div><div class="v">${Math.round(disc)}<small> ms</small></div></div>
+   <div class="stat" style="border-left:5px solid var(--seg3)"><div class="l">B − C = choose</div><div class="v">${Math.round(cho)}<small> ms</small></div></div>
+   <div class="stat" style="border-left:5px solid var(--seg1)"><div class="l">A = baseline</div><div class="v">${Math.round(a)}<small> ms</small></div></div>
+   <div class="stat"><div class="l">B − A = both</div><div class="v">${Math.round(b-a)}<small> ms</small></div></div></div>`+note;
+  if(animate){cancelAnimationFrame(anim4);const bars=[...box.querySelectorAll('.bar')];const t0=performance.now();
+    const step=now=>{const p=Math.min(1,(now-t0)/1100);bars.forEach((r,i)=>{const q=Math.min(1,Math.max(0,p*1.6-i*.12));const e=1-Math.pow(1-q,3);r.setAttribute('width',r.dataset.w*e)});if(p<1)anim4=requestAnimationFrame(step);else box.querySelectorAll('.bl,.bk').forEach(e=>e.style.opacity=1)};
+    anim4=requestAnimationFrame(step);}
+}
+$('#critBtn').addEventListener('click',e=>{const o=$('#crit').classList.toggle('open');e.target.setAttribute('aria-expanded',o);e.target.textContent=o?'Hide the critique':'Show the critique'});
+
+/* ---------- station 5: metronome ---------- */
+let group=2,tempo=60,met=null,sound=true,actx=null,pendAng=0;
+const pend=$('#pend');
+pend.innerHTML=`<defs><linearGradient id="mw" x1="0" x2="1"><stop offset="0" stop-color="#4e2f19"/><stop offset=".5" stop-color="#83552f"/><stop offset="1" stop-color="#4e2f19"/></linearGradient><linearGradient id="mb" x1="0" x2="1"><stop offset="0" stop-color="#8c6320"/><stop offset=".5" stop-color="#ecc676"/><stop offset="1" stop-color="#8c6320"/></linearGradient></defs>
+<path d="M70 20 L130 20 L168 236 L32 236 Z" fill="url(#mw)" stroke="#2c1a0c" stroke-width="2"/>
+<path d="M84 34 L116 34 L130 180 L70 180 Z" fill="#f4e8cc" stroke="#2c1a0c" stroke-width="1"/>
+${Array.from({length:9},(_,i)=>`<line x1="${86+i*0.2}" x2="${96}" y1="${46+i*14}" y2="${46+i*14}" stroke="#6b4a18" stroke-width="1"/>`).join('')}
+<rect x="26" y="232" width="148" height="12" rx="3" fill="#3a2210"/>
+<g id="arm" style="transform-origin:100px 190px"><line x1="100" y1="190" x2="100" y2="30" stroke="url(#mb)" stroke-width="5" stroke-linecap="round"/><rect id="bob" x="89" y="80" width="22" height="22" rx="3" fill="url(#mb)" stroke="#5a3e10"/></g>
+<circle cx="100" cy="190" r="7" fill="url(#mb)" stroke="#5a3e10"/>
+<text x="100" y="214" text-anchor="middle" font-size="11" font-family="Georgia,serif" font-style="italic" fill="#f4e8cc">Leipzig</text>`;
+function setBob(){const y=40+(tempo-40)/(208-40)*110;$('#bob').setAttribute('y',y)} // higher bob = slower
+function drawBeats(active){const b=$('#beats');let h='';for(let i=0;i<16;i++){const acc=group>1&&i%group===0;h+=`<span class="${acc?'acc':''}${i===active?' on':''}"></span>`}b.innerHTML=h}
+$('#tempo').addEventListener('input',e=>{tempo=+e.target.value;$('#tempoOut').textContent=tempo+' beats / min';setBob()});
+$$('#groupSeg button').forEach(b=>b.addEventListener('click',()=>{group=+b.dataset.g;$$('#groupSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));drawBeats(-1)}));
+$('#soundBtn').addEventListener('click',e=>{sound=!sound;e.target.setAttribute('aria-pressed',sound);e.target.textContent=sound?'Sound on':'Sound off'});
+function click(acc){if(!sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();const t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();o.type='square';o.frequency.value=acc?1500:1000;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(acc?.35:.2,t+.002);g.gain.exponentialRampToValueAtTime(0.0001,t+.05);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.06)}catch(e){}}
+function metStart(){
+  metStop();try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}
+  const period=60000/tempo,t0=performance.now()+120;met={t0,period,last:-1,raf:0,tempo,group};
+  $('#metGo').disabled=true;$('#metStop').disabled=false;$('#logRate').disabled=true;$('#rateHint').textContent='Listen…';
+  const loop=now=>{if(!met)return;const el=now-met.t0;const k=Math.floor(el/period);
+    if(el>=0){const ang=18*Math.cos(Math.PI*el/period);$('#arm').style.transform=`rotate(${ang}deg)`}
+    if(k>met.last&&el>=0){met.last=k;if(k>=16){metEnd();return}click(group>1&&k%group===0);drawBeats(k)}
+    met.raf=requestAnimationFrame(loop)};
+  met.raf=requestAnimationFrame(loop);
+}
+function metEnd(){const m=met;cancelAnimationFrame(m.raf);met=null;drawBeats(-1);$('#arm').style.transform='rotate(18deg)';
+  $('#metGo').disabled=false;$('#metStop').disabled=true;$('#logRate').disabled=false;
+  S.pending={tempo:m.tempo,group:m.group};$('#rateHint').textContent=`Run finished (${m.tempo} bpm, grouping ${m.group>1?m.group:'none'}). Rate your immediate experience, then log it.`}
+function metStop(){if(!met)return;cancelAnimationFrame(met.raf);met=null;drawBeats(-1);$('#metGo').disabled=false;$('#metStop').disabled=true;$('#rateHint').textContent='Stopped. Run all 16 beats to unlock ratings.'}
+$('#metGo').addEventListener('click',metStart);$('#metStop').addEventListener('click',metStop);
+$('#logRate').addEventListener('click',()=>{if(!S.pending)return;const r={...S.pending,p:+$('#rP').value,t:+$('#rT').value,e:+$('#rE').value};S.feel.push(r);S.pending=null;$('#logRate').disabled=true;$('#rateHint').textContent='Logged. Change the tempo or grouping and run again to compare.';renderRuns();drawCube(true);notebook()});
+function renderRuns(){$('#runs').innerHTML=S.feel.map((r,i)=>`<li><b>Run ${i+1}</b> · ${r.tempo} bpm, grp ${r.group>1?r.group:'–'} → P ${sg(r.p)}, T ${sg(r.t)}, E ${sg(r.e)}</li>`).join('')}
+const sg=v=>(v>0?'+':'')+v;
+
+/* cube: oblique projection. x=pleasure, y(depth)=tension, z(up)=excitement */
+let cubeAnim=0,dotPos={p:0,t:0,e:0};
+function P3(p,t,e){const cx=185,cy=175,s=29;return [cx+p*s+t*s*0.6, cy-e*s-t*s*0.42]}
+function drawCube(animate){
+  const svg=$('#cube');const pts=S.feel;const last=pts[pts.length-1];
+  const target=last?{p:last.p,t:last.t,e:last.e}:{p:0,t:0,e:0};
+  const frame=q=>{
+    let h='';const C=[-3,3];
+    const edge=(a,b,dash)=>{const A=P3(...a),B=P3(...b);return `<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="var(--line2)" stroke-width="1.4" ${dash?'stroke-dasharray="4 4"':''}/>`};
+    // back edges dashed
+    const V=[];for(const p of C)for(const t of C)for(const e of C)V.push([p,t,e]);
+    const edges=[];for(let i=0;i<8;i++)for(let j=i+1;j<8;j++){const d=V[i].reduce((s,v,k)=>s+(v!==V[j][k]),0);if(d===1)edges.push([V[i],V[j]])}
+    const hid=v=>v[0]===-3&&v[1]===3&&v[2]===-3;
+    edges.forEach(([a,b])=>{h+=edge(a,b,hid(a)||hid(b))});
+    // axes through center
+    const ax=(a,b,col)=>{const A=P3(...a),B=P3(...b);return `<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" stroke="${col}" stroke-width="2" opacity=".75"/>`};
+    h+=ax([-3,0,0],[3,0,0],'var(--seg1)')+ax([0,-3,0],[0,3,0],'var(--seg2)')+ax([0,0,-3],[0,0,3],'var(--seg3)');
+    const lab=(pt,txt,col,anc,dy=0)=>{const A=P3(...pt);return `<text x="${A[0]}" y="${A[1]+dy}" font-size="12.5" font-weight="700" fill="${col}" text-anchor="${anc}">${txt}</text>`};
+    h+=lab([3.15,0,0],'Pleasure','var(--seg1)','start',4)+lab([-3.15,0,0],'Displeasure','var(--seg1)','end',4);
+    h+=lab([0,3,0],'Tension','var(--seg2)','start',-6)+lab([0,-3,0],'Relaxation','var(--seg2)','end',16);
+    h+=lab([0,0,3.25],'Excitement','var(--seg3)','middle',-2)+lab([0,0,-3.25],'Calm','var(--seg3)','middle',12);
+    // past runs
+    pts.slice(0,-1).forEach((r,i)=>{const A=P3(r.p,r.t,r.e);h+=`<circle cx="${A[0]}" cy="${A[1]}" r="5" fill="var(--faint)" opacity=".7"/><text x="${A[0]+7}" y="${A[1]-5}" font-size="10.5" fill="var(--muted)">${i+1}</text>`});
+    if(pts.length>1){h+=`<polyline points="${pts.map(r=>P3(r.p,r.t,r.e).join(',')).join(' ')}" fill="none" stroke="var(--faint)" stroke-width="1" stroke-dasharray="3 4"/>`}
+    // moving dot with drop line to floor
+    const d=q;const A=P3(d.p,d.t,d.e),F=P3(d.p,d.t,-3);
+    if(pts.length){h+=`<line x1="${A[0]}" y1="${A[1]}" x2="${F[0]}" y2="${F[1]}" stroke="var(--brass)" stroke-dasharray="2 3"/><ellipse cx="${F[0]}" cy="${F[1]}" rx="6" ry="2.5" fill="var(--brass)" opacity=".5"/>`;
+      h+=`<circle cx="${A[0]}" cy="${A[1]}" r="10" fill="var(--brass)" stroke="var(--ink)" stroke-width="1.5"/><text x="${A[0]}" y="${A[1]+4}" font-size="10.5" text-anchor="middle" font-weight="700" fill="var(--brassink)">${pts.length}</text>`}
+    else h+=`<text x="190" y="318" font-size="12.5" text-anchor="middle" fill="var(--muted)">Your logged ratings will appear here.</text>`;
+    svg.innerHTML=h;
+  };
+  cancelAnimationFrame(cubeAnim);
+  if(!animate){dotPos={...target};frame(dotPos);return}
+  const from={...dotPos},t0=performance.now();
+  const step=now=>{const k=Math.min(1,(now-t0)/800),e=1-Math.pow(1-k,3);dotPos={p:from.p+(target.p-from.p)*e,t:from.t+(target.t-from.t)*e,e:from.e+(target.e-from.e)*e};frame(dotPos);if(k<1)cubeAnim=requestAnimationFrame(step)};
+  cubeAnim=requestAnimationFrame(step);
+}
+
+/* ---------- bonus sort ---------- */
+const CARDS=[
+ ['W','Voluntarism: the mind actively organizes experience through will and attention.','Wundt named his own system voluntarism.'],
+ ['W','Apperception and creative synthesis: the whole is more than the sum of its elements.','Wundt: combining elements creates something new.'],
+ ['W','Higher processes (language, myth, custom) must be studied with cultural and historical methods.','This is the program of the 10-volume Völkerpsychologie.'],
+ ['W','Laboratory experiments are suitable only for simple processes like sensation and reaction time.','Wundt kept experiments to simple processes.'],
+ ['T','Called his own system "structuralism."','Titchener named and led structuralism at Cornell.'],
+ ['T','The mind has three kinds of elements: sensations, images and affections.','Titchener\'s three elements.'],
+ ['T','A catalog of more than 44,000 distinct sensory qualities.','Titchener\'s inventory of sensation elements.'],
+ ['T','The stimulus error: reporting "an apple" instead of the raw sensations of color, shape and brightness.','Titchener trained observers to avoid it.'],
+ ['T','Introspection by trained observers is psychology\'s main method, even for complex experience.','Wundt disagreed: lab methods for simple processes only.'],
+ ['T','Everything in consciousness can be reduced to elements; no creative synthesis is needed.','Titchener\'s elementism; Wundt stressed synthesis.']
+];
+let selCard=null;
+function dealSort(){
+  const pool=$('#pool');pool.innerHTML='';$$('.bin .card').forEach(c=>c.remove());$('#sortScore').textContent='';
+  shuffle(CARDS.map((c,i)=>i)).forEach(i=>{const [ans,txt,fb]=CARDS[i];const d=document.createElement('div');d.className='card';d.tabIndex=0;d.dataset.ans=ans;d.dataset.i=i;d.innerHTML=`${esc(txt)}<div class="fb">${esc(fb)}</div>`;pool.appendChild(d);bindCard(d)});
+  S.sort=null;
+}
+function place(card,bin){card.classList.remove('right','wrong','sel');(bin?$(`.bin[data-bin="${bin}"]`):$('#pool')).appendChild(card);selCard=null;$$('.bin').forEach(b=>b.classList.remove('target'))}
+function bindCard(d){
+  let drag=null;
+  d.addEventListener('pointerdown',e=>{if(e.button>0)return;e.preventDefault();d.setPointerCapture(e.pointerId);
+    const r=d.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,ox:e.clientX-r.left,oy:e.clientY-r.top,moved:false,w:r.width,clone:null}});
+  d.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    if(!drag.moved&&Math.hypot(dx,dy)>6){drag.moved=true;const c=d.cloneNode(true);c.classList.add('drag');c.style.width=drag.w+'px';document.body.appendChild(c);drag.clone=c;d.classList.add('ghost')}
+    if(drag.moved){drag.clone.style.left=(e.clientX-drag.ox)+'px';drag.clone.style.top=(e.clientY-drag.oy)+'px';const b=binAt(e.clientX,e.clientY);$$('.bin').forEach(x=>x.classList.toggle('over',x===b))}});
+  const end=e=>{if(!drag)return;const dd=drag;drag=null;d.classList.remove('ghost');$$('.bin').forEach(x=>x.classList.remove('over'));
+    if(dd.moved){dd.clone.remove();const b=binAt(e.clientX,e.clientY);if(b)place(d,b.dataset.bin);else if(poolAt(e.clientX,e.clientY))place(d,null)}
+    else toggleSel(d)};
+  d.addEventListener('pointerup',end);d.addEventListener('pointercancel',e=>{if(drag&&drag.clone)drag.clone.remove();drag=null;d.classList.remove('ghost')});
+  d.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleSel(d)}});
+}
+function toggleSel(d){if(selCard===d){d.classList.remove('sel');selCard=null;$$('.bin').forEach(b=>b.classList.remove('target'));return}
+  if(selCard)selCard.classList.remove('sel');selCard=d;d.classList.add('sel');$$('.bin').forEach(b=>b.classList.add('target'))}
+function binAt(x,y){return $$('.bin').find(b=>{const r=b.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom})}
+function poolAt(x,y){const r=$('#pool').getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom}
+$$('.bin').forEach(b=>{const act=()=>{if(selCard)place(selCard,b.dataset.bin)};b.addEventListener('click',e=>{if(e.target.closest('.card'))return;act()});b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();act()}})});
+$('#checkSort').addEventListener('click',()=>{
+  const placed=$$('.bin .card');let right=0;placed.forEach(c=>{const ok=c.parentElement.dataset.bin===c.dataset.ans;c.classList.toggle('right',ok);c.classList.toggle('wrong',!ok);if(ok)right++});
+  const left=$$('#pool .card').length;
+  $('#sortScore').textContent=`${right} of ${CARDS.length} correct`+(left?` · ${left} still unsorted`:'')+(right===CARDS.length?' · Now open Reveal above.':'');
+  S.sort={right,total:CARDS.length,left};
+  const wrongW=placed.filter(c=>c.dataset.ans==='T'&&c.parentElement.dataset.bin==='W').length;S.sort.wrongW=wrongW;notebook();
+});
+$('#resetSort').addEventListener('click',dealSort);
+
+/* ---------- notebook ---------- */
+function notebook(){
+  const A=S.res.A,B=S.res.B,C=S.res.C;
+  const row=(k,t,d)=>`<div class="nbrow"><div class="k">${k}</div><div><div class="t">${t}</div><div class="d${d?'':' pending'}">${d||'not yet run'}</div></div></div>`;
+  const rr=x=>x?`mean ${r0(x.mean)} ms · median ${r0(x.median)} ms · n=${x.n}`:'';
+  let h=row('I','Simple reaction (A)',A&&`${rr(A)} · ${A.antic} anticipation${A.antic===1?'':'s'} flagged`);
+  h+=row('II','Choice reaction (B)',B&&`${rr(B)} · ${B.err} wrong key${B.err===1?'':'s'}`);
+  h+=row('III','Go / no-go (C)',C&&`${rr(C)} · ${C.err} false alarm${C.err===1?'':'s'}`);
+  h+=row('IV','Subtraction',A&&B&&C&&`discriminate (C−A) ${Math.round(C.mean-A.mean)} ms · choose (B−C) ${Math.round(B.mean-C.mean)} ms`);
+  h+=row('V','Feeling ratings',S.feel.length&&S.feel.map((r,i)=>`#${i+1} ${r.tempo}bpm: P${sg(r.p)} T${sg(r.t)} E${sg(r.e)}`).join(' | '));
+  h+=row('✦','Wundt vs. Titchener',S.sort&&`${S.sort.right}/${S.sort.total} correct${S.sort.wrongW?` · ${S.sort.wrongW} Titchener idea${S.sort.wrongW===1?'':'s'} given to Wundt`:''}`);
+  $('#nbRows').innerHTML=h;
+  $('#r1v').textContent=(A&&B&&C)?Math.round(B.mean-C.mean)+' ms':'(finish I–III)';
+  const done={A:!!A,B:!!B,C:!!C,S:!!(A&&B&&C),M:S.feel.length>0,W:!!(S.sort&&S.sort.left===0)};
+  $$('.tab').forEach(t=>t.classList.toggle('isdone',!!done[t.dataset.tab]));
+  if(S.tab==='S')draw4(false);
+}
+// reflections: per-viewer convenience only
+['r1','r2','r3'].forEach(id=>{const el=$('#'+id);try{el.value=localStorage.getItem('wundtlab_'+id)||''}catch(e){}el.addEventListener('input',()=>{try{localStorage.setItem('wundtlab_'+id,el.value)}catch(e){}})});
+
+/* ---------- presenter + reset ---------- */
+$('#presBtn').addEventListener('click',e=>{const on=document.body.classList.toggle('presenter');e.target.setAttribute('aria-pressed',on)});
+let resetArm=0;
+$('#resetBtn').addEventListener('click',e=>{
+  const b=e.currentTarget;
+  if(!resetArm){resetArm=setTimeout(()=>{resetArm=0;b.textContent='Reset for class demo'},3000);b.textContent='Tap again to erase all results';return}
+  clearTimeout(resetArm);resetArm=0;b.textContent='Reset for class demo';resetAll();
+});
+function resetAll(){
+  stopRun(true);metStop();S.res={A:null,B:null,C:null};S.feel=[];S.sort=null;S.pending=null;
+  ['A','B','C'].forEach(k=>{renderStats(k);plot(k);setDial(k,null);status(k,{A:'Press Start. When the lamp lights, hit <kbd>Space</kbd> (or tap the lamp).',B:'Press Start. Red → <kbd>F</kbd> &nbsp; Green → <kbd>J</kbd>',C:'Press Start. Red → <kbd>Space</kbd> or tap. Green → do nothing.'}[k]);const sb=$(`[data-start="${k}"]`);sb.textContent=k==='A'?'Start 12 trials':'Start 16 trials'});
+  ['r1','r2','r3'].forEach(id=>{$('#'+id).value='';try{localStorage.removeItem('wundtlab_'+id)}catch(e){}});
+  $$('.q').forEach(q=>{q.classList.remove('open');q.querySelector('.reveal').textContent='Reveal'});
+  $('#crit').classList.remove('open');$('#critBtn').textContent='Show the critique';$('#critBtn').setAttribute('aria-expanded','false');
+  ['rP','rT','rE'].forEach(id=>$('#'+id).value=0);$('#logRate').disabled=true;$('#rateHint').textContent='Run the metronome first; ratings unlock when a run finishes.';
+  renderRuns();dotPos={p:0,t:0,e:0};drawCube(false);dealSort();notebook();go('A');
+}
+
+let rsz=0;window.addEventListener('resize',()=>{clearTimeout(rsz);rsz=setTimeout(()=>{['A','B','C'].forEach(plot);if(S.tab==='S')draw4(false)},150)});
+/* ---------- init ---------- */
+['A','B','C'].forEach(k=>{renderStats(k);plot(k)});setBob();drawBeats(-1);$('#arm').style.transform='rotate(18deg)';drawCube(false);dealSort();notebook();
+
+/* ---------- test hook ---------- */
+window.__lab={
+  go,state:()=>({tab:S.tab,res:Object.fromEntries(Object.entries(S.res).map(([k,v])=>[k,v&&{mean:v.mean,median:v.median,n:v.n}])),feel:S.feel.length,sort:S.sort}),
+  sim(st,rts,extra){const trials=rts.map((rt,i)=>({stim:st==='A'?'white':(i%2?'green':'red'),kind:'ok',rt}));(extra||[]).forEach(x=>trials.splice(x.at,0,x.t));
+    const ok=trials.filter(t=>t.kind==='ok').map(t=>t.rt);S.res[st]={st,trials,rts:ok,mean:mean(ok),median:median(ok),n:ok.length,antic:trials.filter(t=>t.kind==='antic').length,err:trials.filter(t=>t.kind==='err').length,miss:0};renderStats(st);plot(st);setDial(st,ok[ok.length-1]);notebook()},
+  feel(r){S.feel.push(r);renderRuns();drawCube(false);notebook()},
+  startRun,respond,resetAll,
+  sortAll(correct){$$('#pool .card').forEach((c,i)=>place(c,correct?c.dataset.ans:(i%3?c.dataset.ans:(c.dataset.ans==='W'?'T':'W'))));$('#checkSort').click()}
+};
+})();
+</script>
+
+</body></html>

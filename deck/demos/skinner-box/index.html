@@ -1,0 +1,395 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>The Skinner Box</title>
+<style>
+/* Layout: the box and its cumulative recorder stacked like a bench rig, schedule picker between them, then two sorting benches and a check */
+:root{
+  --bg:#eef4f2; --panel:#ffffff; --ink:#14201c; --muted:#56675f; --line:#d3ddd9;
+  --boxwall:#dfe8e4; --boxfloor:#b9c8c1; --rat:#8d8d99; --rat2:#6d6d78; --pink:#f0a3b0; --lever:#4f5a66; --pellet:#b5722e;
+  --press:#1c9c8a; --rf:#e0457b; --acc:#6b5bd6; --warn:#e38b1b;
+  --display:"Bricolage Grotesque", "Trebuchet MS", sans-serif; --body:"Atkinson Hyperlegible", Verdana, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1614; --panel:#182220; --ink:#e6efeb; --muted:#97a8a1; --line:#2b3a35; --boxwall:#233230; --boxfloor:#33463f; --rat:#b9b9c6; --rat2:#8e8e9c; --pink:#f0a3b0; --lever:#aab4bf; --pellet:#d9924a;
+  --press:#3fd1bb; --rf:#ff6b9a; --acc:#9c8fff; --warn:#f4a640; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1614; --panel:#182220; --ink:#e6efeb; --muted:#97a8a1; --line:#2b3a35; --boxwall:#233230; --boxfloor:#33463f; --rat:#b9b9c6; --rat2:#8e8e9c; --pink:#f0a3b0; --lever:#aab4bf; --pellet:#d9924a;
+  --press:#3fd1bb; --rf:#ff6b9a; --acc:#9c8fff; --warn:#f4a640; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.55}
+.wrap{max-width:1000px;margin:0 auto;padding-inline:16px;padding-block:28px 60px;display:grid;gap:26px}
+.kicker{font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--rf)}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(32px,6vw,56px);line-height:1.02;margin:.1em 0 .25em;letter-spacing:-.02em;text-wrap:balance}
+h2{font-family:var(--display);font-weight:800;font-size:26px;margin:0}
+h3{font-family:var(--display);font-weight:800;font-size:18px;margin:0}
+.lede{color:var(--muted);max-width:62ch;margin:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:14px}
+canvas{width:100%;height:auto;display:block;border-radius:12px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.controls .lbl{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-right:4px}
+button{font:700 15px var(--body);border:0;border-radius:10px;padding:11px 16px;cursor:pointer;background:var(--acc);color:#fff}
+button.sched{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button.sched[aria-pressed="true"]{background:var(--press);border-color:var(--press);color:#fff}
+button.sched.ext[aria-pressed="true"]{background:var(--rf);border-color:var(--rf)}
+button.plain{background:transparent;color:var(--muted);border:1px solid var(--line)}
+button.plain[aria-pressed="true"]{color:var(--ink);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.meters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:620px){.meters{grid-template-columns:1fr 1fr}}
+.meter{background:var(--bg);border-radius:12px;padding:12px}
+.meter b{font-family:var(--display);font-size:30px;display:block;line-height:1.1;font-variant-numeric:tabular-nums}
+.meter span{font-size:13px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.story{font-size:15px;color:var(--muted);max-width:70ch;margin:0}
+.story b{color:var(--ink)}
+.sched-desc{font-size:15px;background:var(--bg);border-radius:12px;padding:12px 14px;min-height:2.6em}
+.sorter{display:grid;gap:10px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;padding:10px 12px;background:var(--bg);border-radius:12px}
+@media (max-width:760px){.item{grid-template-columns:1fr}}
+.item .ex{font-size:15px}
+.item .opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts button{background:var(--panel);color:var(--ink);font-weight:400;padding:8px 12px;font-size:14px;border:1px solid var(--line)}
+.opts button.right{background:var(--press);color:#fff;border-color:var(--press)}.opts button.wrong{background:var(--rf);color:#fff;border-color:var(--rf)}
+.item .fb{grid-column:1/-1;font-size:14px;color:var(--muted);min-height:1.2em}
+.item .fb:empty{display:none}
+.score{font-family:var(--display);font-size:20px}
+.q{display:grid;gap:8px}.q .opts{display:flex;flex-wrap:wrap;gap:8px}
+.fb{font-size:14px;color:var(--muted);min-height:1.3em}
+.post{border-left:4px solid var(--warn);padding-left:12px;font-size:15px}
+footer{font-size:13px;color:var(--muted)}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="kicker">PSYN 101 · Ch. 6 Learning · PSYN 316 · Ch. 13 Skinner</div>
+  <h1>The Skinner Box</h1>
+  <p class="lede">A rat, a lever, and a pellet dispenser. Pick how the pellets are handed out and watch the rat's pressing pattern change on the cumulative record.</p>
+</header>
+
+<section class="card" aria-labelledby="s1">
+  <h2 id="s1">Run the box</h2>
+  <canvas id="box" width="900" height="360" aria-label="Animated rat in an operant chamber pressing a lever and eating pellets"></canvas>
+  <div class="controls" role="group" aria-label="Reinforcement schedule">
+    <span class="lbl">Schedule</span>
+    <button class="sched" id="sCRF" data-s="CRF" aria-pressed="false">Continuous</button>
+    <button class="sched" id="sFR" data-s="FR" aria-pressed="false">Fixed ratio 10</button>
+    <button class="sched" id="sVR" data-s="VR" aria-pressed="true">Variable ratio 10</button>
+    <button class="sched" id="sFI" data-s="FI" aria-pressed="false">Fixed interval 10 s</button>
+    <button class="sched" id="sVI" data-s="VI" aria-pressed="false">Variable interval 10 s</button>
+    <button class="sched ext" id="sEXT" data-s="EXT" aria-pressed="false">Extinction</button>
+  </div>
+  <div class="sched-desc" id="desc" aria-live="polite"></div>
+  <div class="controls">
+    <span class="lbl">Speed</span>
+    <button class="plain" id="sp1" data-v="1" aria-pressed="false">1×</button>
+    <button class="plain" id="sp6" data-v="6" aria-pressed="true">6×</button>
+    <button class="plain" id="sp20" data-v="20" aria-pressed="false">20×</button>
+    <button class="plain" id="pause" aria-pressed="false">Pause</button>
+    <button class="plain" id="clear">Clear record</button>
+  </div>
+  <div class="meters">
+    <div class="meter"><b id="mP">0</b><span>lever presses</span></div>
+    <div class="meter"><b id="mR">0</b><span>pellets earned</span></div>
+    <div class="meter"><b id="mRate">0</b><span>presses per minute (last minute)</span></div>
+    <div class="meter"><b id="mT">0:00</b><span>time in the box (sim clock)</span></div>
+  </div>
+  <canvas id="rec" width="900" height="340" aria-label="Cumulative record: a step curve of total presses over time with a tick mark at each pellet"></canvas>
+  <div class="legend"><span><i style="background:var(--press)"></i>cumulative presses (pen resets at 120)</span><span><i style="background:var(--rf)"></i>tick = pellet delivered</span><span><i style="background:var(--warn)"></i>schedule change</span></div>
+  <p class="story"><b>What happened:</b> The recorder's paper rolls at a steady speed and the pen jumps up one notch per press. A steep line means fast pressing. A flat line means the rat is doing nothing. <b>Fixed ratio</b> gives a stair-step: a pause after each pellet, then a fast run to the next one. <b>Variable ratio</b> is the steepest and steadiest line, with almost no pauses, since the next pellet could come at any press. <b>Fixed interval</b> gives a scallop: the rat slows down right after a pellet, then speeds up as the time is nearly up. <b>Variable interval</b> is a moderate, even slope. Switch to <b>extinction</b> after any schedule and you get a burst of pressing, then the line flattens out. Rats trained on variable schedules keep going the longest.</p>
+</section>
+
+<section class="card" aria-labelledby="s2">
+  <h2 id="s2">Which schedule is it?</h2>
+  <p class="story" style="margin:0">Real life runs on these schedules too. Sort each example. Ask two questions: does the reward depend on how many times you act (ratio) or on time passing (interval)? Is the amount fixed or does it vary?</p>
+  <div class="sorter" id="sortA"></div>
+  <div class="score" id="scoreA" aria-live="polite">0 of 6 sorted</div>
+  <p class="story"><b>What happened:</b> The examples that grab people hardest, like slot machines and phones, are variable schedules. You never know which try will pay off, so you keep trying.</p>
+</section>
+
+<section class="card" aria-labelledby="s3">
+  <h2 id="s3">Reinforcement or punishment?</h2>
+  <p class="story" style="margin:0">Reinforcement makes a behavior more likely. Punishment makes it less likely. "Positive" means something is added. "Negative" means something is taken away. Nothing here means good or bad.</p>
+  <div class="sorter" id="sortB"></div>
+  <div class="score" id="scoreB" aria-live="polite">0 of 6 sorted</div>
+  <p class="story"><b>What happened:</b> The trick is to look at two things only: did the behavior go up or down, and was something added or removed. Ignore whether it felt pleasant.</p>
+</section>
+
+<section class="card" aria-labelledby="s4">
+  <h2 id="s4">Check yourself</h2>
+  <p class="story" style="margin:0">Not graded. Look back at the record if you need to.</p>
+  <div class="q" data-a="1"><b>1. Which schedule produces a pause right after each pellet, then a fast run?</b><div class="opts"><button>variable ratio</button><button>fixed ratio</button><button>variable interval</button></div><div class="fb"></div></div>
+  <div class="q" data-a="0"><b>2. When reinforcement stops, which schedule keeps the rat pressing the longest?</b><div class="opts"><button>variable ratio</button><button>continuous</button><button>fixed interval</button></div><div class="fb"></div></div>
+  <div class="q" data-a="2"><b>3. The short spike in pressing right after reinforcement stops is called:</b><div class="opts"><button>spontaneous recovery</button><button>shaping</button><button>an extinction burst</button></div><div class="fb"></div></div>
+  <p class="post"><b>For your post:</b> pick one habit of yours that you would like to understand better. Name the behavior, the reinforcer, and the schedule it runs on. Say what on the cumulative record made you decide.</p>
+</section>
+<footer>Built for PSYN 101 and PSYN 316, Dr. Kulic. The rat is a model. Rates and pauses are set to match the textbook patterns, not a real animal.</footer>
+</div>
+
+<script>
+(function(){
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const bc=document.getElementById('box'),x=bc.getContext('2d'),W=bc.width,H=bc.height;
+const rc=document.getElementById('rec'),c=rc.getContext('2d');
+const DESC={CRF:'Continuous reinforcement: every press earns a pellet. Fast to learn, fast to give up.',
+  FR:'Fixed ratio 10: every 10th press earns a pellet. Look for the pause after each pellet, then a run.',
+  VR:'Variable ratio 10: a pellet after a changing number of presses, 10 on average. Steady, fast pressing with almost no pauses.',
+  FI:'Fixed interval 10 s: the first press after 10 seconds earns a pellet. Look for the scallop: slow right after a pellet, faster as time runs out.',
+  VI:'Variable interval 10 s: the first press after a changing wait, 10 seconds on average. Even, moderate pressing.',
+  EXT:'Extinction: pressing earns nothing. Expect a burst first, then the line goes flat.'};
+// simulation state
+let sched='VR',speed=6,paused=false,simT=0,presses=0,pellets=0;
+let sinceRf=0,lastRf=0,nextRatio=10,nextInt=10,prp=0,eatUntil=-1,lastPress=-1,pressTimes=[];
+let extStart=0,extBase=100;
+let pts=[],ticks=[],marks=[]; // pts:{t,pen} presses; ticks:{t,pen}; marks:{t,name}
+const SHORT={CRF:'CRF',FR:'FR 10',VR:'VR 10',FI:'FI 10 s',VI:'VI 10 s',EXT:'EXT'};
+function rnd(a,b){return a+Math.random()*(b-a)}
+function drawRatio(){return Math.max(1,Math.round(rnd(1,19)))}
+function drawInt(){return Math.max(1.5,-10*Math.log(1-Math.random()*.9))}
+function setSched(s){
+  if(s!==sched){marks.push({t:simT,name:SHORT[s]})}
+  sched=s;sinceRf=0;lastRf=simT;nextRatio=drawRatio();nextInt=drawInt();prp=rnd(3,8);
+  if(s==='EXT'){extStart=simT;extBase=Math.max(60,rateLastMin()*1.2)}
+  document.querySelectorAll('button.sched').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===s));
+  document.getElementById('desc').textContent=DESC[s];
+}
+function rateLastMin(){return pressTimes.filter(t=>t>simT-60).length}
+function targetRate(){ // presses per minute
+  if(simT<eatUntil)return 0;
+  const el=simT-lastRf;
+  switch(sched){
+    case 'CRF':return 70;
+    case 'FR':return el<prp?0.5:200;
+    case 'VR':return 180;
+    case 'FI':{const f=Math.min(1.2,el/10);return f>=1?200:1+180*Math.pow(f,4)}
+    case 'VI':return 45;
+    case 'EXT':{const te=simT-extStart;return extBase*(te<15?1.2:1.2*Math.exp(-(te-15)/30))+.4}
+  }
+}
+function reinforced(){
+  sinceRf++;const el=simT-lastRf;
+  switch(sched){
+    case 'CRF':return true;
+    case 'FR':return sinceRf>=10;
+    case 'VR':return sinceRf>=nextRatio;
+    case 'FI':return el>=10;
+    case 'VI':return el>=nextInt;
+    default:return false;
+  }
+}
+let leverT=0,pelletY=-1,light=0;
+function doPress(){
+  presses++;lastPress=simT;pressTimes.push(simT);if(pressTimes.length>800)pressTimes.splice(0,400);
+  pts.push({t:simT,pen:presses%120});leverT=simT;
+  if(reinforced()){pellets++;ticks.push({t:simT,pen:presses%120});sinceRf=0;lastRf=simT;
+    const eat=sched==='VR'?.6:(sched==='VI'?.8:1.4);eatUntil=simT+eat;nextRatio=drawRatio();nextInt=drawInt();prp=rnd(3,8);pelletY=0;light=simT}
+}
+function simStep(dt){ // dt in sim seconds
+  const r=targetRate();
+  if(simT-lastPress>.22&&Math.random()<r*dt/60)doPress();
+  simT+=dt;
+}
+// rat animation
+let ratX=285,rear=0,eat=0,tailPh=0,frame=0,lastNow=performance.now();
+function animStep(rdt){
+  frame++;tailPh+=rdt*4;
+  const eating=simT<eatUntil;
+  const tx=eating?215:285;ratX+=(tx-ratX)*(reduce?1:Math.min(1,rdt*10));
+  const rearT=(simT-leverT<.25&&!eating)?1:0;rear+=(rearT-rear)*(reduce?1:Math.min(1,rdt*(rearT?25:10)));
+  eat+=((eating?1:0)-eat)*(reduce?1:Math.min(1,rdt*10));
+  if(pelletY>=0){pelletY+=rdt*600;if(pelletY>110)pelletY=-1}
+}
+function drawBox(){
+  x.clearRect(0,0,W,H);
+  const FL=300;
+  // chamber
+  x.fillStyle=css('--boxwall');x.fillRect(40,20,W-80,FL-20);
+  x.fillStyle=css('--boxfloor');x.fillRect(40,FL,W-80,H-FL-20);
+  // grid floor
+  x.strokeStyle=css('--line');x.lineWidth=2;for(let k=60;k<W-40;k+=24){x.beginPath();x.moveTo(k,FL+4);x.lineTo(k,H-24);x.stroke()}
+  x.strokeStyle=css('--lever');x.lineWidth=4;x.strokeRect(40,20,W-80,H-40);
+  // left wall panel: light, lever, dispenser + tray
+  const lx=70,ly=190;
+  const lit=simT-light<.6&&simT>0;
+  x.fillStyle=lit?css('--warn'):css('--line');x.beginPath();x.arc(lx+80,60,14,0,7);x.fill();
+  x.fillStyle=css('--muted');x.font='700 12px '+css('--body');x.textAlign='left';x.fillText('light',lx+102,65);
+  // lever
+  const pressing=simT-leverT<.2&&simT>0;
+  x.save();x.translate(lx+30,ly);x.rotate(pressing?.35:0);x.fillStyle=css('--lever');x.fillRect(0,-6,95,12);x.restore();
+  x.fillStyle=css('--muted');x.fillText('lever',lx+32,ly-16);
+  // dispenser chute + tray (under the lever, on the same wall)
+  x.fillStyle=css('--lever');x.fillRect(lx+10,20,26,60);
+  x.fillStyle=css('--line');x.fillRect(lx-10,FL-40,66,10);x.fillStyle=css('--lever');x.fillRect(lx-10,FL-30,66,6);
+  x.fillStyle=css('--boxfloor');x.fillRect(lx-14,FL+4,76,20);x.fillStyle=css('--muted');x.fillText('food tray',lx-8,FL+18);
+  if(pelletY>=0){x.fillStyle=css('--pellet');x.beginPath();x.arc(lx+23,80+Math.min(pelletY,FL-130),7,0,7);x.fill()}
+  if(eat>.5){x.fillStyle=css('--pellet');x.beginPath();x.arc(lx+23,FL-44,6,0,7);x.fill()}
+  // rat
+  drawRat(ratX,FL);
+  // labels
+  x.fillStyle=css('--muted');x.font='700 13px '+css('--body');x.textAlign='right';
+  x.fillText(SHORT[sched]+' · '+(paused?'paused':speed+'× time'),W-56,44);
+}
+function drawRat(px,FL){
+  x.save();x.translate(px,FL-2);
+  // rear rotates around the hind end
+  x.rotate(rear*.5-eat*.1);
+  // tail
+  x.strokeStyle=css('--pink');x.lineWidth=6;x.lineCap='round';x.beginPath();x.moveTo(60,-18);x.quadraticCurveTo(110,-30+Math.sin(tailPh)*10,150,-10+Math.sin(tailPh*1.3)*14);x.stroke();
+  // body
+  x.fillStyle=css('--rat');x.beginPath();x.ellipse(20,-34,78,36,0,0,7);x.fill();
+  // hind leg + fore leg
+  x.fillStyle=css('--rat2');x.beginPath();x.ellipse(50,-14,16,12,0,0,7);x.fill();
+  x.beginPath();x.ellipse(-30,-12,12,9,0,0,7);x.fill();
+  // head
+  x.fillStyle=css('--rat');x.beginPath();x.ellipse(-70,-48+eat*18,40,28,-.2-eat*.5,0,7);x.fill();
+  // ear
+  x.fillStyle=css('--pink');x.beginPath();x.arc(-48,-72+eat*18,12,0,7);x.fill();
+  x.fillStyle=css('--rat2');x.beginPath();x.arc(-48,-72+eat*18,7,0,7);x.fill();
+  // eye, nose, whiskers
+  x.fillStyle='#1b1b22';x.beginPath();x.arc(-84,-54+eat*20,4,0,7);x.fill();
+  x.fillStyle=css('--pink');x.beginPath();x.arc(-108,-44+eat*24,5,0,7);x.fill();
+  x.strokeStyle=css('--rat2');x.lineWidth=1.5;for(let k=-1;k<=1;k++){x.beginPath();x.moveTo(-104,-44+eat*24+k*4);x.lineTo(-130,-48+eat*24+k*9);x.stroke()}
+  // forepaw reaching when rearing
+  if(rear>.2){x.fillStyle=css('--pink');x.beginPath();x.arc(-96+rear*4,-30,7,0,7);x.fill()}
+  x.restore();
+}
+// cumulative record
+function drawRec(){
+  const w=rc.width,h=rc.height,l=52,r=14,t=26,b=40,WIN=150,YMAX=120;
+  c.clearRect(0,0,w,h);
+  const t0=Math.max(0,simT-WIN);
+  const X=tt=>l+(tt-t0)/WIN*(w-l-r),Y=v=>h-b-v/YMAX*(h-b-t);
+  c.strokeStyle=css('--line');c.fillStyle=css('--muted');c.font='12px '+css('--body');c.lineWidth=1;
+  for(let v=0;v<=YMAX;v+=30){const y=Y(v);c.beginPath();c.moveTo(l,y);c.lineTo(w-r,y);c.stroke();c.textAlign='right';c.fillText(v,l-8,y+4)}
+  const m0=Math.ceil(t0/60);c.textAlign='center';
+  const m0h=Math.ceil(t0/30);for(let q=m0h;q*30<=t0+WIN;q++){const xx=X(q*30);c.beginPath();c.moveTo(xx,h-b);c.lineTo(xx,h-b+3);c.stroke()}
+  for(let m=m0;m*60<=t0+WIN;m++){const xx=X(m*60);c.beginPath();c.moveTo(xx,h-b);c.lineTo(xx,h-b+5);c.stroke();c.fillText(m+' min',xx,h-b+18)}
+  c.fillText('sim time (last 2.5 minutes)',(l+w-r)/2,h-6);
+  c.save();c.translate(14,(t+h-b)/2);c.rotate(-Math.PI/2);c.fillText('presses (pen resets at 120)',0,0);c.restore();
+  // schedule marks
+  marks.forEach(mk=>{if(mk.t<t0)return;const xx=X(mk.t);c.strokeStyle=css('--warn');c.setLineDash([5,4]);c.lineWidth=2;c.beginPath();c.moveTo(xx,t);c.lineTo(xx,h-b);c.stroke();c.setLineDash([]);c.fillStyle=css('--warn');c.textAlign='left';c.font='700 12px '+css('--body');c.fillText(mk.name,xx+4,t-8)});
+  // step curve
+  c.strokeStyle=css('--press');c.lineWidth=2.2;c.lineJoin='round';
+  let vis=pts.filter(p=>p.t>=t0);
+  // find pen value at t0
+  let prev={t:t0,pen:(()=>{const before=pts.filter(p=>p.t<t0);return before.length?before[before.length-1].pen:0})()};
+  c.beginPath();c.moveTo(X(prev.t),Y(prev.pen));
+  vis.forEach(p=>{c.lineTo(X(p.t),Y(prev.pen));if(p.pen<prev.pen){c.stroke();c.strokeStyle=css('--line');c.lineWidth=1;c.beginPath();c.moveTo(X(p.t),Y(prev.pen));c.lineTo(X(p.t),Y(0));c.stroke();c.strokeStyle=css('--press');c.lineWidth=2.2;c.beginPath();c.moveTo(X(p.t),Y(0))}c.lineTo(X(p.t),Y(p.pen));prev=p});
+  c.lineTo(X(simT),Y(prev.pen));c.stroke();
+  // pellet ticks
+  c.strokeStyle=css('--rf');c.lineWidth=2;ticks.forEach(k=>{if(k.t<t0)return;const xx=X(k.t),yy=Y(k.pen);c.beginPath();c.moveTo(xx,yy);c.lineTo(xx+5,yy+9);c.stroke()});
+  // pen head
+  c.fillStyle=css('--press');c.beginPath();c.arc(X(simT),Y(prev.pen),4,0,7);c.fill();
+  // prune
+  if(pts.length>3000)pts=pts.filter(p=>p.t>=t0-10);
+  if(ticks.length>600)ticks=ticks.filter(k=>k.t>=t0-10);
+}
+function meters(){
+  document.getElementById('mP').textContent=presses;document.getElementById('mR').textContent=pellets;
+  document.getElementById('mRate').textContent=rateLastMin();
+  const m=Math.floor(simT/60),s=Math.floor(simT%60);document.getElementById('mT').textContent=m+':'+(s<10?'0':'')+s;
+}
+// controls
+document.querySelectorAll('button.sched').forEach(b=>b.onclick=()=>setSched(b.dataset.s));
+document.querySelectorAll('#sp1,#sp6,#sp20').forEach(b=>b.onclick=()=>{speed=+b.dataset.v;document.querySelectorAll('#sp1,#sp6,#sp20').forEach(z=>z.setAttribute('aria-pressed',z===b))});
+const pb=document.getElementById('pause');pb.onclick=()=>{paused=!paused;pb.setAttribute('aria-pressed',paused);pb.textContent=paused?'Resume':'Pause'};
+document.getElementById('clear').onclick=()=>{simT=0;presses=0;pellets=0;pts=[];ticks=[];marks=[];pressTimes=[];lastRf=0;sinceRf=0;lastPress=-1;eatUntil=-1;leverT=-9;light=-9;if(sched==='EXT'){extStart=0;extBase=100}meters();drawRec()};
+setSched('VR');
+// warm start: 80 s of FR then switch to VR so the first frame already tells a story
+sched='FR';for(let i=0;i<1600;i++)simStep(.05);marks.push({t:simT,name:'VR 10'});sched='VR';lastRf=simT;sinceRf=0;for(let i=0;i<800;i++)simStep(.05);
+document.querySelectorAll('button.sched').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s==='VR'));
+meters();
+(function loop(now){const rdt=Math.min(.05,(now-lastNow)/1000)||0;lastNow=now;
+  if(!paused){let sdt=rdt*speed;while(sdt>0){const d=Math.min(.05,sdt);simStep(d);sdt-=d}}
+  animStep(rdt);drawBox();if(frame%2===0)drawRec();if(frame%10===0)meters();
+  requestAnimationFrame(loop)})(performance.now());
+
+/* sorters */
+function buildSorter(id,scoreId,items,opts,total){
+  const root=document.getElementById(id);let got=new Set();
+  items.forEach((it,i)=>{const d=document.createElement('div');d.className='item';d.innerHTML=`<div class="ex">${it.ex}</div><div class="opts"></div><div class="fb"></div>`;
+    const o=d.querySelector('.opts'),fb=d.querySelector('.fb');
+    opts.forEach((op,k)=>{const b=document.createElement('button');b.textContent=op;b.id=id+'-'+i+'-'+k;b.setAttribute('aria-label',op+' for example '+(i+1));
+      b.onclick=()=>{[...o.children].forEach(z=>z.className='');if(k===it.a){b.className='right';fb.textContent=it.why;got.add(i)}else{b.className='wrong';fb.textContent=it.no||'Not quite. Try again.';got.delete(i)}
+        document.getElementById(scoreId).textContent=got.size===total?total+' of '+total+'. Nice.':got.size+' of '+total+' sorted'};
+      o.appendChild(b)});
+    root.appendChild(d)});
+}
+buildSorter('sortA','scoreA',[
+  {ex:'Playing a slot machine. It pays out after a changing number of pulls.',a:1,why:'Variable ratio. Payoff depends on pulls, and the count changes. This is the hardest schedule to walk away from.',no:'Ask: does the payoff depend on the number of pulls, or on time? Does that number change?'},
+  {ex:'Getting a paycheck every two weeks.',a:2,why:'Fixed interval. The pay comes after a set amount of time, no matter how many extra hours you put in that day.',no:'Does working harder on Tuesday bring the paycheck sooner?'},
+  {ex:'Checking your phone for new texts. A text could arrive at any moment.',a:3,why:'Variable interval. Texts show up after unpredictable waits. Checking more often does not make them come faster, but the first check after one arrives pays off.',no:'Does checking more often produce more texts? Is the wait between texts fixed?'},
+  {ex:'Getting paid five dollars for every ten shirts you sew.',a:0,why:'Fixed ratio. A set number of responses earns each payment. Expect a short break after each ten.',no:'The pay depends on a count, and that count never changes.'},
+  {ex:'A coffee shop card: buy 10 drinks, the next one is free.',a:0,why:'Fixed ratio. Every 10th purchase earns the reward.',no:'Count the purchases. Does the number needed ever change?'},
+  {ex:'Fishing at a lake where a fish bites now and then. You have to have your line in the water when it does.',a:3,why:'Variable interval. Bites come after unpredictable waits, and you only get one if you are there.',no:'Does casting more often produce more bites? Is the wait between bites fixed?'}
+],['fixed ratio','variable ratio','fixed interval','variable interval'],6);
+buildSorter('sortB','scoreB',[
+  {ex:'A dog gets a treat for sitting, and starts sitting on command more often.',a:0,why:'Positive reinforcement. Something was added (treat), the behavior went up.'},
+  {ex:'You take a pain reliever and the headache goes away, so you reach for it faster next time.',a:1,why:'Negative reinforcement. Something was removed (the headache), the behavior went up.'},
+  {ex:'A teen loses phone privileges for missing curfew, and starts coming home on time.',a:3,why:'Negative punishment. Something was taken away (phone), the behavior went down.'},
+  {ex:'You touch a hot pan, get burned, and stop grabbing pans without a mitt.',a:2,why:'Positive punishment. Something was added (a burn), the behavior went down.'},
+  {ex:'The car beeps until you buckle your seatbelt, so you buckle it right away every time.',a:1,why:'Negative reinforcement. Buckling removes the beeping, so buckling went up.'},
+  {ex:'A student gets praised for asking questions in class and asks more of them.',a:0,why:'Positive reinforcement. Praise was added, the behavior went up.'}
+],['positive reinforcement','negative reinforcement','positive punishment','negative punishment'],6);
+/* quiz */
+const why=['Right. That pause-then-run stair-step is the fixed ratio signature.','Right. On a variable ratio the rat never knows which press will pay, so it keeps going long after the pellets stop.','Right. The burst is a short surge of pressing before the behavior fades.'];
+document.querySelectorAll('.q').forEach((q,qi)=>{const a=+q.dataset.a,bs=[...q.querySelectorAll('.opts button')],fb=q.querySelector('.fb');
+  bs.forEach((b,i)=>{b.id='q'+(qi+1)+'o'+i;b.onclick=()=>{bs.forEach(z=>z.className='');b.className=i===a?'right':'wrong';fb.textContent=i===a?why[qi]:'Not quite. Run that schedule in the box and look at the shape of the line.'}})});
+})();
+</script>
+
+</body></html>

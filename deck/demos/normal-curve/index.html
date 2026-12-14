@@ -1,0 +1,1136 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Normal Curve Explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one-screen instrument. Chart stage on the left, live statistics and controls on the right, tour caption bar along the bottom. Stacks to one column on phones. Quiet neutral UI so the three statistic colors carry the meaning. */
+:root{
+  --bg:#EEF1F5; --surface:#FFFFFF; --ink:#17202C; --muted:#4F5D70; --line:#D3DAE3; --grid:#E7EBF1; --chip:#E2E7EE;
+  --curve:#1B2440; --fill:rgba(76,90,214,.15); --band:#4655C8; --ref:#5F6C80;
+  --fillA:rgba(76,90,214,.34); --fillB:rgba(76,90,214,.03); --tail:#A3307C; --tailA:rgba(196,64,150,.42); --tailB:rgba(196,64,150,.07); --glow:rgba(76,90,214,.38); --bg2:#E2E8F2; --stageGlow:rgba(110,124,240,.10);
+  --mean:#C24A00; --median:#0066A8; --mode:#007F63; --added:#A8327E;
+  --btn:#17202C; --on-btn:#FFFFFF; --focus:#0066A8;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --num:ui-monospace,"SF Mono","Cascadia Mono","Segoe UI Mono",Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0D131C; --surface:#151E2B; --ink:#E9EEF5; --muted:#A9B6C7; --line:#2A374A; --grid:#1E2938; --chip:#1F2A3B;
+    --curve:#EEF2FF; --fill:rgba(140,152,255,.16); --band:#8E9BFF; --ref:#9AA7BA;
+    --fillA:rgba(140,152,255,.40); --fillB:rgba(140,152,255,.03); --tail:#F39BD0; --tailA:rgba(240,120,200,.46); --tailB:rgba(240,120,200,.07); --glow:rgba(150,165,255,.5); --bg2:#090D14; --stageGlow:rgba(120,135,255,.13);
+    --mean:#FF9152; --median:#62B9F5; --mode:#3FD5A6; --added:#F28CCB;
+    --btn:#E9EEF5; --on-btn:#0D131C; --focus:#62B9F5;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0D131C; --surface:#151E2B; --ink:#E9EEF5; --muted:#A9B6C7; --line:#2A374A; --grid:#1E2938; --chip:#1F2A3B;
+  --curve:#EEF2FF; --fill:rgba(140,152,255,.16); --band:#8E9BFF; --ref:#9AA7BA;
+    --fillA:rgba(140,152,255,.40); --fillB:rgba(140,152,255,.03); --tail:#F39BD0; --tailA:rgba(240,120,200,.46); --tailB:rgba(240,120,200,.07); --glow:rgba(150,165,255,.5); --bg2:#090D14; --stageGlow:rgba(120,135,255,.13);
+  --mean:#FF9152; --median:#62B9F5; --mode:#3FD5A6; --added:#F28CCB;
+  --btn:#E9EEF5; --on-btn:#0D131C; --focus:#62B9F5;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);background-image:linear-gradient(180deg,var(--bg),var(--bg2));background-attachment:fixed;color:var(--ink);font-family:var(--font);font-size:20px;line-height:1.4;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit}
+.app{height:100%;display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,27vw,520px);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top top" "stage panel" "tour tour";gap:14px;padding-block:14px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* header */
+.top{grid-area:top;display:flex;align-items:center;flex-wrap:wrap;gap:12px 22px;min-width:0}
+.brand{display:flex;align-items:center;gap:12px;margin-right:auto}
+.brand svg{flex:none}
+.brand h1{margin:0;font-size:clamp(24px,1.55vw,32px);font-weight:750;letter-spacing:-.01em;line-height:1.1}
+.brand .sub{display:block;font-size:20px;color:var(--muted);font-weight:500;letter-spacing:0}
+.tabs{display:flex;gap:4px;background:var(--chip);padding:4px;border-radius:12px;overflow-x:auto;max-width:100%;scrollbar-width:none}
+.tab{border:0;background:transparent;color:var(--muted);padding:8px 15px;border-radius:9px;cursor:pointer;white-space:nowrap;font-size:20px;font-weight:550}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{background:var(--surface);color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.tools{display:flex;gap:8px}
+.ghost{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;border-radius:10px;cursor:pointer;font-size:20px;white-space:nowrap}
+.ghost:hover{border-color:var(--muted)}
+:is(.tab,.ghost,.btn,.navbtn,input):focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
+/* stage */
+.stage{grid-area:stage;background:var(--surface);background-image:radial-gradient(120% 75% at 50% 0%,var(--stageGlow),transparent 70%);box-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 30px rgba(30,40,90,.08);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;min-width:0;min-height:0;padding:14px 18px 10px}
+.shape{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px;min-height:44px}
+.shape-text{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;min-width:0}
+.helpbtn{white-space:nowrap;display:inline-flex;align-items:center;gap:10px;border:0;background:var(--btn);color:var(--on-btn);font-size:20px;font-weight:700;padding:9px 16px 9px 10px;border-radius:999px;cursor:pointer;box-shadow:0 4px 14px var(--glow)}
+.helpbtn .q{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--on-btn);color:var(--btn);font-weight:800}
+.helpbtn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.shape-name{font-size:clamp(24px,1.65vw,34px);font-weight:750;letter-spacing:-.01em;line-height:1.2;text-wrap:balance}
+.shape-order{font-size:clamp(20px,1.25vw,26px);font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.c-mean{color:var(--mean)} .c-median{color:var(--median)} .c-mode{color:var(--mode)}
+.canvas-wrap{position:relative;flex:1;min-height:0;margin-top:4px}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:crosshair}
+#cv.drag{touch-action:none;cursor:copy}
+#cv.grabbing{cursor:grabbing}
+
+/* panel */
+.panel{grid-area:panel;display:flex;flex-direction:column;gap:14px;min-width:0;min-height:0;overflow-y:auto}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.card h3{margin:0 0 10px;font-size:20px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.stats{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:8px 12px}
+.stats .sw{width:52px;height:22px;display:block}
+.stats .nm{font-weight:700;font-size:22px}
+.stats .val{font-family:var(--num);font-variant-numeric:tabular-nums;font-size:24px;font-weight:700;text-align:right;white-space:nowrap}
+.stats .dl{font-family:var(--num);font-variant-numeric:tabular-nums;font-size:20px;color:var(--muted);text-align:right;white-space:nowrap;min-width:0}
+.stats .what{grid-column:2 / -1;font-size:20px;color:var(--muted);margin-top:-6px;line-height:1.3}
+.extras{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:20px;color:var(--muted)}
+.extras b{color:var(--ink);font-family:var(--num);font-variant-numeric:tabular-nums;font-weight:700}
+.ctl{display:flex;flex-direction:column;gap:12px}
+.ctl p{margin:0;font-size:20px;color:var(--muted);line-height:1.35}
+.ctl label{font-weight:700;font-size:20px}
+.ctl .readout{font-family:var(--num);font-variant-numeric:tabular-nums;font-weight:700;color:var(--ink)}
+input[type=range]{width:100%;height:34px;margin:0;accent-color:var(--ink);cursor:pointer}
+.ends{display:flex;justify-content:space-between;gap:10px;font-size:20px;color:var(--muted);margin-top:-6px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:9px 14px;border-radius:10px;cursor:pointer;font-size:20px;font-weight:600;line-height:1.2}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--btn);color:var(--on-btn);border-color:var(--btn)}
+.btn[aria-pressed="true"]{background:var(--chip);border-color:var(--ink)}
+.score-in{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.score-in input{width:120px;font:inherit;font-size:22px;font-family:var(--num);padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+dl.defs{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:20px}
+dl.defs dt{font-weight:700}
+dl.defs dd{margin:0;color:var(--muted)}
+
+/* tour */
+.tour{grid-area:tour;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"prev cap next";gap:18px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 18px}
+.cap{grid-area:cap;min-width:0}
+.meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;font-size:20px;color:var(--muted)}
+.meta .step{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.prog{display:flex;gap:3px;flex:1;min-width:120px;max-width:520px}
+.prog i{flex:1;height:6px;border-radius:3px;background:var(--chip)}
+.prog i.gap{margin-left:8px}
+.prog i.on{background:var(--ink)}
+.keys{margin-left:auto;white-space:nowrap}
+kbd{font-family:var(--num);font-size:18px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 6px;color:var(--ink);background:var(--bg)}
+.cap h2{margin:4px 0 2px;font-size:clamp(25px,1.75vw,36px);line-height:1.2;letter-spacing:-.01em;text-wrap:balance}
+.cap p{margin:0;font-size:clamp(20px,1.3vw,27px);line-height:1.38;max-width:120ch}
+.navbtn{border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:22px;font-weight:700;padding:16px 22px;border-radius:12px;cursor:pointer;min-width:118px}
+.navbtn.next{background:var(--btn);color:var(--on-btn);border-color:var(--btn)}
+.navbtn:disabled{opacity:.35;cursor:default}
+#prev{grid-area:prev} #next{grid-area:next}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* terms + glossary */
+.term{padding:12px 0;border-top:1px solid var(--line)}
+.term:first-child{border-top:0;padding-top:2px}
+.term .tn{font-size:22px;font-weight:750;line-height:1.25}
+.term p{margin:4px 0 0;font-size:20px;line-height:1.4;color:var(--ink)}
+.term p.ex,.term p.hook{color:var(--muted)}
+.term p b{color:var(--ink);font-weight:650}
+.term.hl{background:linear-gradient(90deg,var(--stageGlow),transparent);border-radius:10px;padding-inline:10px;margin-inline:-10px}
+.c-tail{color:var(--tail)}
+.terms-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.terms-head h3{margin:0}
+.linkbtn{border:0;background:none;color:var(--median);font-size:20px;font-weight:700;cursor:pointer;padding:4px 0;text-decoration:underline;text-underline-offset:3px}
+.gloss{position:fixed;inset:0;z-index:50;display:flex;justify-content:flex-end}
+.gloss .scrim{position:absolute;inset:0;background:rgba(8,12,22,.5)}
+.sheet{position:relative;width:min(640px,100%);height:100%;overflow-y:auto;background:var(--surface);color:var(--ink);box-shadow:-16px 0 50px rgba(0,0,0,.3);padding-block:0 40px;padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px,env(safe-area-inset-right,0px))}
+.sheet-head{position:sticky;top:0;z-index:1;background:var(--surface);display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:max(18px,env(safe-area-inset-top,0px)) 12px;border-bottom:1px solid var(--line)}
+.sheet-head h2{margin:0;font-size:30px;letter-spacing:-.01em}
+.sheet-intro{font-size:20px;color:var(--muted);margin:14px 0 0}
+.gsec h3{margin:26px 0 6px;font-size:20px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+@media (max-width: 900px), (max-height: 600px){
+  html,body{height:auto}
+  .app{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"top" "stage" "tour" "panel"}
+  .tabs{width:100%}
+  .canvas-wrap{flex:none;height:clamp(320px,58vh,520px)}
+  .tour{grid-template-columns:1fr 1fr;grid-template-areas:"cap cap" "prev next"}
+  .keys{display:none}
+  .panel{overflow:visible}
+  .stage{padding:12px 12px 8px}
+}
+@media (max-width: 520px){
+  .stats .dl{grid-column:2 / -1;text-align:left;margin-top:-8px}
+  .stats .dl:empty{display:none}
+  .stats .val{font-size:22px}
+}
+@media (max-width: 1600px){
+  .brand .sub{display:none}
+  .tab{padding:8px 12px}
+}
+@media (max-width: 480px){
+  .helpbtn{font-size:0;padding:6px;gap:0} .helpbtn .q{width:32px;height:32px;font-size:20px}
+  .brand .sub{display:none}
+  .tab{padding:8px 11px}
+  .tools .ghost{padding:8px 11px}
+}
+@media (prefers-reduced-motion: reduce){ *{scroll-behavior:auto!important} }
+</style>
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand">
+      <svg width="46" height="34" viewBox="0 0 46 34" aria-hidden="true"><path d="M2 31 C12 31 15 4 23 4 C31 4 34 31 44 31" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><line x1="23" y1="4" x2="23" y2="31" stroke="var(--mean)" stroke-width="2.5"/><line x1="1" y1="32" x2="45" y2="32" stroke="currentColor" stroke-width="1.5" opacity=".5"/></svg>
+      <div><h1>Normal Curve Explorer</h1><span class="sub">Center, spread and shape of a distribution</span></div>
+    </div>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Topics"></nav>
+    <div class="tools">
+      <button class="ghost" id="themeBtn" type="button" title="Switch light or dark (T)">Theme</button>
+      <button class="ghost" id="fsBtn" type="button" title="Full screen (F)">Full screen</button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="shape"><div class="shape-text"><div class="shape-name" id="shapeName" aria-live="polite">Normal curve</div><div class="shape-order" id="shapeOrder"></div></div><button class="helpbtn" id="helpBtn" type="button" title="Plain-language glossary (G)"><span class="q" aria-hidden="true">?</span>What does this mean?</button></div>
+    <div class="canvas-wrap" id="cwrap"><canvas id="cv" role="img" aria-label="Distribution chart with mean, median and mode marked"></canvas></div>
+  </main>
+
+  <aside class="panel" id="panel">
+    <section class="card" aria-label="Live statistics">
+      <h3 id="statsHead">Live numbers</h3>
+      <div class="stats">
+        <svg class="sw" viewBox="0 0 52 22" aria-hidden="true"><line x1="2" y1="11" x2="36" y2="11" stroke="var(--mean)" stroke-width="5"/><path d="M44 5 L50 17 L38 17 Z" fill="var(--mean)"/></svg>
+        <span class="nm c-mean">Mean</span><span class="val c-mean" id="vMean">100.0</span><span class="dl" id="dMean"></span>
+        <span class="what" id="wMean">the average: add everything up, divide by how many</span>
+        <svg class="sw" viewBox="0 0 52 22" aria-hidden="true"><line x1="2" y1="11" x2="36" y2="11" stroke="var(--median)" stroke-width="5" stroke-dasharray="9 5"/><path d="M44 4 L50 11 L44 18 L38 11 Z" fill="var(--median)"/></svg>
+        <span class="nm c-median">Median</span><span class="val c-median" id="vMedian">100.0</span><span class="dl" id="dMedian"></span>
+        <span class="what">the middle value when everyone is lined up in order</span>
+        <svg class="sw" viewBox="0 0 52 22" aria-hidden="true"><line x1="3" y1="11" x2="36" y2="11" stroke="var(--mode)" stroke-width="5" stroke-dasharray="0.1 8" stroke-linecap="round"/><circle cx="44" cy="11" r="6" fill="var(--mode)"/></svg>
+        <span class="nm c-mode">Mode</span><span class="val c-mode" id="vMode">100.0</span><span class="dl" id="dMode"></span>
+        <span class="what">the most common value: the top of the hump</span>
+      </div>
+      <div class="extras" id="extras"></div>
+    </section>
+
+    <section class="card ctl" data-for="center">
+      <h3>Try it</h3>
+      <p>Hover over or tap anywhere on the curve. The box shows that score, how far it is from the average in SDs (its z-score), and what percent of people scored lower (its percentile).</p>
+    </section>
+
+    <section class="card ctl" data-for="outliers" hidden>
+      <h3>Drop in outliers</h3>
+      <div class="row">
+        <button class="btn primary" type="button" id="bGates">Add a billionaire ($1B)</button>
+        <button class="btn" type="button" id="bHigh">Add a $250k earner</button>
+        <button class="btn" type="button" id="bZero">Add a $0 income</button>
+      </div>
+      <div class="row">
+        <button class="btn" type="button" id="bFit" aria-pressed="false">Zoom out to fit everyone</button>
+        <button class="btn" type="button" id="bUndo">Undo last</button>
+        <button class="btn" type="button" id="bReset">Reset to 25 people</button>
+      </div>
+      <p>Click anywhere on the chart to add a person at that income. Drag a dot to change it.</p>
+    </section>
+
+    <section class="card ctl" data-for="skew" hidden>
+      <h3>Skew</h3>
+      <label for="skewIn">Skewness <span class="readout" id="skewRead"></span></label>
+      <input type="range" id="skewIn" min="-100" max="100" step="1" value="0">
+      <div class="ends"><span>Negative (left)</span><span>Symmetric</span><span>Positive (right)</span></div>
+      <div class="row">
+        <button class="btn" type="button" data-skew="-0.8">Left-skewed</button>
+        <button class="btn" type="button" data-skew="0">Symmetric</button>
+        <button class="btn" type="button" data-skew="0.8">Right-skewed</button>
+      </div>
+      <p>Slide right to stretch a tail to the right, left to stretch it to the left. The peak (mode) stays at 100; watch the median and mean follow the tail.</p>
+    </section>
+
+    <section class="card ctl" data-for="kurt" hidden>
+      <h3>Kurtosis</h3>
+      <label for="kurtIn">Excess kurtosis <span class="readout" id="kurtRead"></span></label>
+      <input type="range" id="kurtIn" min="0" max="1000" step="1" value="613">
+      <div class="ends"><span>Flat</span><span>Normal</span><span>Peaked</span></div>
+      <div class="row">
+        <button class="btn" type="button" data-beta="6">Platykurtic</button>
+        <button class="btn" type="button" data-beta="2">Mesokurtic</button>
+        <button class="btn" type="button" data-beta="1">Leptokurtic</button>
+      </div>
+      <p>Every version keeps the same mean (100) and the same SD (15); only the peak and tails change. The dashed line is the normal bell for comparison.</p>
+    </section>
+
+    <section class="card ctl" data-for="spread" hidden>
+      <h3>Standard deviation</h3>
+      <label for="sdIn">SD <span class="readout" id="sdRead">15.0</span></label>
+      <input type="range" id="sdIn" min="10" max="25" step="0.5" value="15">
+      <div class="ends"><span>Narrow (10)</span><span>Wide (25)</span></div>
+      <label for="scoreIn">Find a score</label>
+      <div class="score-in"><input type="number" id="scoreIn" value="130" step="1" inputmode="decimal"><span class="readout" id="scoreRead"></span></div>
+      <p>z = (score − mean) ÷ SD: how many SDs above or below average. Percentile = the percent of people who scored lower.</p>
+    </section>
+
+    <section class="card ctl" data-for="bimodal" hidden>
+      <h3>Two groups mixed</h3>
+      <label for="sepIn">Group centers <span class="readout" id="sepRead"></span></label>
+      <input type="range" id="sepIn" min="0" max="30" step="0.5" value="22">
+      <div class="ends"><span>Together</span><span>Far apart</span></div>
+      <div class="row">
+        <button class="btn" type="button" data-sep="0">One hump</button>
+        <button class="btn" type="button" data-sep="22">Two humps</button>
+      </div>
+      <p>Two groups, each with SD 10. Pull them apart and a valley opens up between two humps, giving two modes.</p>
+    </section>
+    <section class="card terms" aria-label="Words on this screen">
+      <div class="terms-head"><h3>Words on this screen</h3><button class="linkbtn" id="helpBtn2" type="button">Full glossary</button></div>
+      <div id="termList"></div>
+    </section>
+  </aside>
+
+  <footer class="tour" aria-label="Guided tour">
+    <button class="navbtn" id="prev" type="button" aria-label="Previous step">← Prev</button>
+    <div class="cap">
+      <div class="meta"><span class="step" id="stepNo">Step 1 of 17</span><span id="stepMode">Center</span><span class="prog" id="prog" aria-hidden="true"></span><span class="keys"><kbd>←</kbd> <kbd>→</kbd> steps · <kbd>R</kbd> reset · <kbd>F</kbd> full screen</span></div>
+      <h2 id="capTitle"></h2>
+      <p id="capText"></p>
+    </div>
+    <button class="navbtn next" id="next" type="button" aria-label="Next step">Next →</button>
+  </footer>
+</div>
+
+<div class="gloss" id="gloss" hidden>
+  <div class="scrim" id="glossScrim"></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="glossTitle">
+    <div class="sheet-head"><h2 id="glossTitle">What does this mean?</h2><button class="ghost" id="glossClose" type="button">Close</button></div>
+    <p class="sheet-intro">Every term on this screen in plain words, with an everyday example. Press <kbd>G</kbd> to open or close.</p>
+    <div id="glossBody"></div>
+  </section>
+</div>
+
+<script>
+/* SCORM 1.2: mark complete on load, finish on exit. Silent when no LMS. */
+(function(){
+  var api=null, finished=false;
+  function findAPI(w){
+    var n=0;
+    try{
+      while(w && n<=10){
+        try{ if(w.API) return w.API; }catch(e){}
+        if(!w.parent || w.parent===w) break;
+        w=w.parent; n++;
+      }
+    }catch(e){}
+    return null;
+  }
+  try{ api=findAPI(window); }catch(e){}
+  try{ if(!api && window.opener) api=findAPI(window.opener); }catch(e){}
+  if(!api) return;
+  try{ api.LMSInitialize(""); }catch(e){}
+  try{ api.LMSSetValue("cmi.core.lesson_status","completed"); }catch(e){}
+  try{ api.LMSCommit(""); }catch(e){}
+  function finish(){ if(finished) return; finished=true; try{ api.LMSCommit(""); }catch(e){} try{ api.LMSFinish(""); }catch(e){} }
+  try{ window.addEventListener("pagehide",finish); window.addEventListener("beforeunload",finish); }catch(e){}
+})();
+</script>
+
+<script>
+(function(){
+'use strict';
+/* ================= math ================= */
+const SQRT2PI=Math.sqrt(2*Math.PI);
+const MU=100, SIG=15, SIGC=10, SKEWMAX=1.6;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const easeIO=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function erfc(x){const z=Math.abs(x),t=1/(1+0.5*z);const r=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(0.37409196+t*(0.09678418+t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))))));return x>=0?r:2-r;}
+const Phi=z=>0.5*erfc(-z/Math.SQRT2);
+const LG=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+function lgamma(x){if(x<0.5)return Math.log(Math.PI/Math.abs(Math.sin(Math.PI*x)))-lgamma(1-x);x-=1;let a=LG[0];const t=x+7.5;for(let i=1;i<9;i++)a+=LG[i]/(x+i);return 0.5*Math.log(2*Math.PI)+(x+0.5)*Math.log(t)-t+Math.log(a);}
+function invNorm(p){const a=[-39.69683028665376,220.9460984245205,-275.9285104469687,138.357751867269,-30.66479806614716,2.506628277459239],b=[-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771972,-13.28068155288572],c=[-0.007784894002430293,-0.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],d=[0.007784695709041462,0.3224671290700398,2.445134137142996,3.754408661907416],pl=0.02425;let q,r;if(p<pl){q=Math.sqrt(-2*Math.log(p));return(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);}if(p>1-pl){q=Math.sqrt(-2*Math.log(1-p));return-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);}q=p-0.5;r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);}
+const npdf=(x,m,s)=>{const z=(x-m)/s;return Math.exp(-0.5*z*z)/(s*SQRT2PI);};
+
+/* density (unnormalised) for each continuous topic */
+function makeF(mode,p){
+  if(mode==='spread') return x=>npdf(x,MU,p.sigma);
+  if(mode==='bimodal'){const d=p.sep;return x=>0.5*npdf(x,MU-d,SIGC)+0.5*npdf(x,MU+d,SIGC);}
+  if(mode==='kurt'){ // generalised normal, scale chosen so variance = SIG^2 for every shape
+    const b=p.beta,a=SIG*Math.sqrt(Math.exp(lgamma(1/b)-lgamma(3/b)));
+    return x=>Math.exp(-Math.pow(Math.abs(x-MU)/a,b));
+  }
+  if(mode==='skew'){ // standardised gamma (skewness g), shifted so the mode sits at MU
+    const g=SKEWMAX*p.skew; if(Math.abs(g)<1e-4) return x=>npdf(x,MU,SIG);
+    const k=4/(g*g),sk=Math.sqrt(k),sg=g>0?1:-1,half=Math.abs(g)/2;
+    return x=>{const z=sg*(x-MU)/SIG-half,u=z/sk;if(u<=-1)return 0;return Math.exp((k-1)*Math.log1p(u)-k*u);};
+  }
+  return x=>npdf(x,MU,SIG);
+}
+/* numerical analysis on a fine grid: moments, median from the CDF, modes from local maxima */
+const AN_LO=-150, AN_HI=350, AN_N=8001, AN_STEP=(AN_HI-AN_LO)/(AN_N-1);
+const anX=new Float64Array(AN_N); for(let i=0;i<AN_N;i++) anX[i]=AN_LO+i*AN_STEP;
+const anCache=new Map();
+function analyze(mode,p){
+  const key=mode+'|'+(p.skew||0).toFixed(6)+'|'+(p.beta||0).toFixed(6)+'|'+(p.sigma||0).toFixed(6)+'|'+(p.sep||0).toFixed(6);
+  const hit=anCache.get(key); if(hit) return hit;
+  const f=makeF(mode,p), y=new Float64Array(AN_N), cdf=new Float64Array(AN_N);
+  for(let i=0;i<AN_N;i++) y[i]=f(anX[i]);
+  let Z=0,S1=0;
+  for(let i=1;i<AN_N;i++){const a=0.5*(y[i]+y[i-1])*AN_STEP;Z+=a;cdf[i]=Z;S1+=0.5*(y[i]*anX[i]+y[i-1]*anX[i-1])*AN_STEP;}
+  for(let i=0;i<AN_N;i++) cdf[i]/=Z;
+  const mean=S1/Z; let m2=0,m3=0,m4=0;
+  for(let i=1;i<AN_N;i++){const d1=anX[i]-mean,d0=anX[i-1]-mean,w=0.5*AN_STEP;
+    m2+=w*(y[i]*d1*d1+y[i-1]*d0*d0); m3+=w*(y[i]*d1*d1*d1+y[i-1]*d0*d0*d0); m4+=w*(y[i]*d1*d1*d1*d1+y[i-1]*d0*d0*d0*d0);}
+  m2/=Z;m3/=Z;m4/=Z; const sd=Math.sqrt(m2);
+  let j=1; while(j<AN_N-1&&cdf[j]<0.5) j++;
+  const median=anX[j-1]+(0.5-cdf[j-1])/(cdf[j]-cdf[j-1])*AN_STEP;
+  // local maxima
+  let gmax=0; for(let i=0;i<AN_N;i++) if(y[i]>gmax) gmax=y[i];
+  const peaks=[];
+  for(let i=1;i<AN_N-1;i++){
+    if(y[i]>=gmax*0.15 && y[i]>y[i-1] && y[i]>=y[i+1]){
+      let i2=i; while(i2<AN_N-1&&y[i2+1]===y[i]) i2++;
+      let xm=anX[i]; if(i2===i){const den=y[i-1]-2*y[i]+y[i+1]; if(den<0){const off=0.5*(y[i-1]-y[i+1])/den; if(Math.abs(off)<1) xm=anX[i]+off*AN_STEP;}} else xm=0.5*(anX[i]+anX[i2]);
+      peaks.push({x:xm,y:y[i],i:i}); i=i2;
+    }
+  }
+  // drop peaks without a real valley between them (prominence)
+  const modes=[];
+  for(const pk of peaks){
+    const prev=modes[modes.length-1];
+    if(prev){let vmin=Infinity;for(let k=prev.i;k<=pk.i;k++) if(y[k]<vmin) vmin=y[k];
+      if(vmin>0.985*Math.min(prev.y,pk.y)){ if(pk.y>prev.y) modes[modes.length-1]=pk; continue; }}
+    modes.push(pk);
+  }
+  const res={Z,f,mean,median,sd,skew:m3/Math.pow(m2,1.5),exkurt:m4/(m2*m2)-3,modes:modes.map(m=>m.x),cdf,peak:gmax/Z};
+  if(anCache.size>400) anCache.clear();
+  anCache.set(key,res); return res;
+}
+function cdfAt(an,x){const t=(x-AN_LO)/AN_STEP; if(t<=0) return 0; if(t>=AN_N-1) return 1; const i=Math.floor(t),fr=t-i; return an.cdf[i]+(an.cdf[i+1]-an.cdf[i])*fr;}
+
+/* income data (thousands of $) */
+const KDE_H=6;
+const BASE=[]; for(let i=0;i<25;i++) BASE.push(Math.round(60+12*invNorm((i+0.5)/25)));
+function kde(vals,x,h){let s=0;for(const v of vals){const z=(x-v)/h;s+=Math.exp(-0.5*z*z);}return s/(vals.length*h*SQRT2PI);}
+function dataStats(vals){
+  const n=vals.length; if(!n) return {n:0,mean:0,median:0,sd:0,modes:[0]};
+  const s=[...vals].sort((a,b)=>a-b); let sum=0; for(const v of s) sum+=v; const mean=sum/n;
+  const median=n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2;
+  let ss=0; for(const v of s) ss+=(v-mean)*(v-mean); const sd=n>1?Math.sqrt(ss/(n-1)):0;
+  // smoothed mode: highest point of the kernel density curve
+  let best=-1,bx=s[0];
+  for(const v of new Set(s)){for(let x=v-3*KDE_H;x<=v+3*KDE_H+1e-9;x+=0.25){const d=kde(s,x,KDE_H);if(d>best+1e-15){best=d;bx=x;}}}
+  return {n,mean,median,sd,modes:[Math.round(bx*4)/4],sorted:s};
+}
+
+/* ================= formatting ================= */
+const MINUS='−';
+const sgn=(v,d)=>(v>=0?'+':MINUS)+Math.abs(v).toFixed(d);
+const f1=v=>(v<0?MINUS:'')+Math.abs(v).toFixed(1);
+function money(v){const a=Math.abs(v),neg=v<0?MINUS:'';
+  if(a>=1e6) return neg+'$'+(+(a/1e6).toPrecision(3))+'B';
+  if(a>=1e3) return neg+'$'+(a/1e3).toFixed(1)+'M';
+  const r=Math.round(a*10)/10; return neg+'$'+(r%1===0?r.toFixed(0):r.toFixed(1))+'k';}
+function moneyTick(v){const a=Math.abs(v); if(a>=1e6) return '$'+(+(a/1e6).toPrecision(3))+'B'; if(a>=1e3) return '$'+(+(a/1e3).toPrecision(3))+'M'; return '$'+(+a.toPrecision(3))+'k';}
+const pct=p=>(p*100).toFixed(1);
+
+/* ================= tour ================= */
+const MODES=['center','outliers','skew','kurt','spread','bimodal'];
+const MODE_LABEL={center:'Center',outliers:'Outliers',skew:'Skew',kurt:'Kurtosis',spread:'Spread (SD)',bimodal:'Bimodal'};
+const baseData=()=>BASE.map((v,i)=>({id:'b'+i,v,kind:'base'}));
+const HIGH={id:'hi',v:250,kind:'added',name:'$250k earner'};
+const GATES={id:'gates',v:1e6,kind:'gates',name:'Billionaire'};
+const STEPS=[
+ {mode:'center',title:'The normal curve (bell curve)',text:'This bell shows how often each test score happens: the taller the curve, the more people got that score. Most people score near the middle (100), and fewer and fewer score out in the thin tails. Many tests, such as IQ tests, are built so scores follow this shape.',set:{}},
+ {mode:'center',title:'Three ways to find the center',text:'Mean = the average. Median = the middle score when everyone lines up. Mode = the most common score, at the peak. On a perfect bell all three land on 100, so their lines sit on top of each other; watch them split apart next.',set:{}},
+ {mode:'outliers',title:'25 people in a bar',text:'Each dot is one person’s yearly income, and the curve is a smooth outline of the dots. Right now the mean, median and mode are all $60k. Next, watch what one unusual person does to each of them.',set:{data:'base'}},
+ {mode:'outliers',title:'A $250k earner walks in',text:'Someone far from everyone else is an outlier. The mean jumps up about $7k, the median moves only half a step to $60.5k, and the mode stays at $60k. One extreme value moves the mean; the median barely notices.',set:{data:'high'}},
+ {mode:'outliers',title:'Then a billionaire walks in',text:'Now someone earning $1 billion a year sits down. The mean shoots to about $37 million, so the “average person” here looks like a multimillionaire, though nobody’s pay changed. The median ($61k) and mode ($60k) still describe a typical person.',set:{data:'gates'}},
+ {mode:'outliers',title:'Zoom out to see everyone',text:'The axis now stretches far enough to fit the billionaire. Everyone else squeezes into a thin spike near zero, and the mean sits out in empty space where nobody actually is. That is how an average can mislead.',set:{data:'gates',fit:true}},
+ {mode:'outliers',title:'Why news reports use the median',text:'The median only cares who is in the middle of the line, so one extreme person barely moves it. That is why you hear “median income” and “median home price.” Try it: click the chart to add a person, or drag a dot.',set:{data:'gates'}},
+ {mode:'skew',title:'Positive skew (right-skewed)',text:'The curve now has a long tail stretching to the right (shaded): a few people with very high scores. The peak (mode) stays put, the median moves a little toward the tail, and the mean moves the most. Skew is named for where the tail points: right = positive.',set:{skew:0.8}},
+ {mode:'skew',title:'Why the mean chases the tail',text:'The mean adds up every value, so a few huge values in the tail drag it toward them. The median only counts people on each side, so it moves less. Real right-skewed examples: incomes, home prices, reaction times.',set:{skew:1}},
+ {mode:'skew',title:'Negative skew (left-skewed)',text:'Now the long tail points left: a few people scored very low, as on an easy test where most do well. The order flips to mean < median < mode. Again, the mean is pulled furthest toward the tail.',set:{skew:-0.8}},
+ {mode:'kurt',title:'Kurtosis: the peak and the tails',text:'Kurtosis describes how tall the peak is and how heavy the tails (shaded) are. Every curve in this section has the same mean (100) and SD (15), so only the shape changes. This one is the normal bell, called mesokurtic (“meso” = middle).',set:{beta:2}},
+ {mode:'kurt',title:'Leptokurtic: tall peak, fat tails',text:'“Lepto” means slender: a tall, skinny peak with fatter tails than the dashed bell (excess kurtosis +3.0). Most values sit close to the middle, yet extreme values happen more often than the bell predicts. Example: daily stock returns, mostly calm days and a few wild ones.',set:{beta:1}},
+ {mode:'kurt',title:'Platykurtic: flat top, thin tails',text:'“Platy” means flat, as in plateau: a broad flat top and thin tails (excess kurtosis −1.0). Values spread evenly across the middle and extremes are rare. Example: rolling a die, where every number is about equally common.',set:{beta:6}},
+ {mode:'spread',title:'Standard deviation and the 68–95–99.7 rule',text:'The standard deviation (SD) is the typical distance from the average; here 1 SD = 15 points. The shaded bands show 68% of people within 1 SD (85–115), 95% within 2 SD (70–130), and 99.7% within 3 SD (55–145). This holds for every normal curve.',set:{sigma:15}},
+ {mode:'spread',title:'A smaller SD',text:'With SD 10 the scores bunch closer to the average, so the curve gets narrower and taller. The total area is still 100% and the 68–95–99.7 percentages stay the same. Only the width of each band changes: 68% now fall between 90 and 110.',set:{sigma:10}},
+ {mode:'spread',title:'z-scores and percentiles',text:'A z-score says how many SDs a score is from the mean: 130 is 2 SDs above 100, so z = +2. The hatched area is everyone below 130, which is 97.7% of people, so 130 is the 97.7th percentile. Hover or tap anywhere on the curve to read any score.',set:{sigma:15,pin:130}},
+ {mode:'bimodal',title:'Bimodal: two humps',text:'Two different groups mixed together, such as students who studied and students who did not, make two humps, so there are two modes. The mean and median land in the valley between them, where hardly anyone scored. When you see two humps, describe each group separately.',set:{sep:22}},
+];
+
+/* ================= glossary ================= */
+const GLOSS=[
+ {g:'The basics',items:[
+  {id:'dist',t:'Distribution (the curve)',d:'A picture of how often each score happens. Where the curve is tall, many people got that score; where it is low, few did.',ex:'Adult heights: lots of people near average height, very few extremely short or tall.'},
+  {id:'normal',t:'Normal curve (bell curve)',d:'A symmetric bell: most scores near the middle, fewer and fewer toward both ends.',ex:'IQ scores, adult heights, small measurement errors.'},
+  {id:'sym',t:'Symmetric',d:'The left half is a mirror image of the right half.',ex:'Fold the bell down the middle and the two halves match.'},
+ ]},
+ {g:'Finding the center',items:[
+  {id:'mean',k:'mean',t:'Mean',d:'The average: add up all the values and divide by how many there are.',ex:'Incomes of $40k, $50k and $60k: $150k ÷ 3 = $50k.',hook:'The balance point: the curve would balance on it like a seesaw (the ▲ under the axis).'},
+  {id:'median',k:'median',t:'Median',d:'The middle value when everyone is lined up from lowest to highest. Half are below it, half above.',ex:'Nine houses on a street: line up the prices and the 5th one is the median.',hook:'Like the median strip: the middle of the road.'},
+  {id:'mode',k:'mode',t:'Mode',d:'The most common value: the top of the hump.',ex:'The shoe size a store sells most often.',hook:'MOde = MOst.'},
+ ]},
+ {g:'Outliers and tails',items:[
+  {id:'outlier',t:'Outlier',d:'A value far away from all the others.',ex:'A billionaire sitting in a neighborhood bar.'},
+  {id:'tail',t:'Tail',k:'tail',d:'The thin, stretched-out end of a curve, where the rare values live.',ex:'The few people with very high incomes form the right tail of the income curve.'},
+ ]},
+ {g:'Skew (lopsided curves)',items:[
+  {id:'skew',t:'Skew (skewness)',d:'How lopsided a curve is. It is named for the direction the long tail points, not where the hump sits. Skewness 0 = symmetric.',ex:'Skewness +1 = a clear tail to the right; −1 = a clear tail to the left.',hook:'Follow the tail: the tail tells the tale.'},
+  {id:'pos',t:'Positive skew (right-skewed)',d:'The long tail points right, toward big values. The order is mode < median < mean.',ex:'Incomes and home prices: most are moderate, a few are huge.'},
+  {id:'neg',t:'Negative skew (left-skewed)',d:'The long tail points left, toward small values. The order is mean < median < mode.',ex:'Scores on an easy test: most people do well, a few score very low.'},
+ ]},
+ {g:'Kurtosis (peak and tails)',items:[
+  {id:'kurt',t:'Kurtosis',d:'How heavy the tails are (and how sharp the peak is) compared with a bell curve that has the same mean and SD.',ex:'Two classes with the same average and SD can still differ in how often very high or very low scores happen.'},
+  {id:'excess',t:'Excess kurtosis',d:'Kurtosis minus 3, so a normal bell scores 0. Above 0 = heavier tails than a bell; below 0 = lighter tails.',ex:'+3.0 = many more extremes than a bell; −1.0 = fewer.'},
+  {id:'meso',t:'Mesokurtic',d:'The normal bell shape. Excess kurtosis is about 0.',ex:'IQ scores.',hook:'meso = middle (as in Mesopotamia, “between the rivers”).'},
+  {id:'lepto',t:'Leptokurtic',d:'A tall, skinny peak with fat tails. Most values sit close to the middle, but extremes happen more often than in a bell.',ex:'Daily stock returns: most days are quiet, a few are wild.',hook:'lepto = slender. Picture the peak leaping up.'},
+  {id:'platy',t:'Platykurtic',d:'A broad, flat top with thin tails. Values spread evenly and extremes are rare.',ex:'Rolling a die: every number is about equally likely.',hook:'platy = flat, as in plateau.'},
+ ]},
+ {g:'Spread',items:[
+  {id:'sd',t:'Standard deviation (SD)',d:'The typical distance of a score from the mean. Small SD = scores bunched together; large SD = scores spread out.',ex:'IQ has SD 15, so most people score within about 15 points of 100.'},
+  {id:'rule',t:'68–95–99.7 rule',d:'In any normal curve, about 68% of scores fall within 1 SD of the mean, 95% within 2 SD, and 99.7% within 3 SD.',ex:'IQ: 68% between 85 and 115; 95% between 70 and 130; 99.7% between 55 and 145.'},
+  {id:'z',t:'z-score',d:'How many SDs a score is above (+) or below (−) the mean.',ex:'IQ 130 is 2 SDs above 100, so z = +2. IQ 85 is z = −1.'},
+  {id:'pct',t:'Percentile',d:'The percent of people who scored lower than a given score.',ex:'A child at the 90th percentile for height is taller than 90 out of 100 children.'},
+ ]},
+ {g:'Two humps',items:[
+  {id:'bimodal',t:'Bimodal',d:'A curve with two humps, so two modes. Usually two different groups are mixed together.',ex:'Heights in a room full of young children and their parents.'},
+ ]},
+];
+const TERM={}; GLOSS.forEach(g=>g.items.forEach(it=>{TERM[it.id]=it;}));
+const MODE_TERMS={center:['normal','mean','median','mode'],outliers:['outlier','mean','median','mode'],skew:['skew','tail','pos','neg'],kurt:['kurt','excess','lepto','meso','platy'],spread:['sd','rule','z','pct'],bimodal:['bimodal','mode','mean','median']};
+const MODE_GROUP={center:'Finding the center',outliers:'Outliers and tails',skew:'Skew (lopsided curves)',kurt:'Kurtosis (peak and tails)',spread:'Spread',bimodal:'Two humps'};
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const termHTML=(it,hl)=>`<div class="term${hl?' hl':''}" id="g-${it.id}"><div class="tn${it.k?' c-'+it.k:''}">${esc(it.t)}</div><p>${esc(it.d)}</p><p class="ex"><b>Example:</b> ${esc(it.ex)}</p>${it.hook?`<p class="hook"><b>Memory hook:</b> ${esc(it.hook)}</p>`:''}</div>`;
+function renderTerms(m){ document.getElementById('termList').innerHTML=MODE_TERMS[m].map(id=>termHTML(TERM[id])).join(''); }
+function renderGloss(m){ const ids=new Set(MODE_TERMS[m]); document.getElementById('glossBody').innerHTML=GLOSS.map(g=>`<div class="gsec" id="gs-${g.g.replace(/\W+/g,'-')}"><h3>${esc(g.g)}</h3>${g.items.map(it=>termHTML(it,ids.has(it.id))).join('')}</div>`).join(''); }
+let glossOpen=false, glossReturn=null;
+function openGloss(){ const g=document.getElementById('gloss'); renderGloss(T.mode); g.hidden=false; glossOpen=true; glossReturn=document.activeElement;
+  const sec=document.getElementById('gs-'+MODE_GROUP[T.mode].replace(/\W+/g,'-')); const sh=g.querySelector('.sheet'); sh.scrollTop=0; if(sec) sh.scrollTop=Math.max(0,sec.offsetTop-90);
+  document.getElementById('glossClose').focus(); }
+function closeGloss(){ document.getElementById('gloss').hidden=true; glossOpen=false; try{glossReturn&&glossReturn.focus();}catch(e){} }
+
+/* ================= state ================= */
+const T={mode:'center',skew:0,beta:2,sigma:15,sep:22,data:baseData(),fit:false,pin:null};
+const A={skew:0,beta:2,sigma:15,sep:22,lo:25,hi:175,ymax:0.03,lines:{mean:100,median:100,modes:[100]},num:{mean:60,median:60,mode:60},fadeStart:-1e9,snap:null,dotsAlpha:1,extraAlpha:1};
+const P=new Map(); // displayed point state by id
+let step=0, hover=null, drag=null, uid=0;
+const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id);
+const cv=$('cv'), ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1, TK={}, hatch=null;
+const FONT=getComputedStyle(document.documentElement).getPropertyValue('--font').trim()||'system-ui,sans-serif';
+
+function readTokens(){const cs=getComputedStyle(document.documentElement);const g=n=>cs.getPropertyValue(n).trim();
+  TK={fillA:g('--fillA'),fillB:g('--fillB'),tail:g('--tail'),tailA:g('--tailA'),tailB:g('--tailB'),glow:g('--glow'),bg:g('--bg'),surface:g('--surface'),ink:g('--ink'),muted:g('--muted'),line:g('--line'),grid:g('--grid'),curve:g('--curve'),fill:g('--fill'),band:g('--band'),ref:g('--ref'),mean:g('--mean'),median:g('--median'),mode:g('--mode'),added:g('--added')};
+  const pc=document.createElement('canvas');pc.width=pc.height=12;const p=pc.getContext('2d');p.strokeStyle=TK.ink;p.globalAlpha=0.32;p.lineWidth=1.5;p.beginPath();p.moveTo(-2,14);p.lineTo(14,-2);p.moveTo(-2,2);p.lineTo(2,-2);p.moveTo(10,14);p.lineTo(14,10);p.stroke();hatch=ctx.createPattern(pc,'repeat');
+}
+function rgba(hex,a){const h=hex.replace('#','');if(h.length<6)return hex;const n=parseInt(h.slice(0,6),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
+
+/* ================= DOM: tabs, progress ================= */
+const tabs=$('tabs');
+MODES.forEach(m=>{const b=document.createElement('button');b.className='tab';b.type='button';b.setAttribute('role','tab');b.dataset.mode=m;b.textContent=MODE_LABEL[m];b.setAttribute('aria-selected','false');
+  b.addEventListener('click',()=>{goStep(STEPS.findIndex(s=>s.mode===m));});tabs.appendChild(b);});
+const prog=$('prog'); STEPS.forEach((s,i)=>{const e=document.createElement('i');if(i>0&&STEPS[i-1].mode!==s.mode)e.className='gap';prog.appendChild(e);});
+
+function dataFor(name){const d=baseData();if(name==='high'||name==='gates')d.push({...HIGH});if(name==='gates')d.push({...GATES});return d;}
+
+function goStep(i){
+  step=clamp(i,0,STEPS.length-1); const s=STEPS[step];
+  setMode(s.mode);
+  const st=s.set;
+  T.pin=st.pin!=null?st.pin:null;
+  if(s.mode==='skew') T.skew=st.skew!=null?st.skew:0;
+  if(s.mode==='kurt') T.beta=st.beta!=null?st.beta:2;
+  if(s.mode==='spread') T.sigma=st.sigma!=null?st.sigma:15;
+  if(s.mode==='bimodal') T.sep=st.sep!=null?st.sep:22;
+  if(s.mode==='outliers'){ setData(dataFor(st.data||'base')); T.fit=!!st.fit; }
+  $('capTitle').textContent=s.title; $('capText').textContent=s.text;
+  $('stepNo').textContent=`Step ${step+1} of ${STEPS.length}`; $('stepMode').textContent=MODE_LABEL[s.mode];
+  [...prog.children].forEach((e,k)=>e.classList.toggle('on',k<=step));
+  $('prev').disabled=step===0; $('next').disabled=step===STEPS.length-1;
+  syncControls();
+}
+function setData(list){
+  const prevIds=new Set(T.data.map(d=>d.id));
+  T.data=list.map(d=>({...d}));
+  let k=0;
+  for(const d of T.data){ if(!P.has(d.id)||!prevIds.has(d.id)){ P.set(d.id,{dv:d.v,dy:1,delay:(d.kind==='base'&&!prevIds.size?0:0)+ (d.kind==='base'?k++*0.035:0.05)}); } }
+  for(const id of [...P.keys()]) if(!T.data.some(d=>d.id===id)) P.delete(id);
+}
+function setMode(m){
+  if(T.mode===m && A.started) return;
+  // snapshot current drawn curve for the cross-fade
+  A.snap=lastPY?Float64Array.from(lastPY):null; A.fadeStart=performance.now();
+  const was=T.mode; T.mode=m; A.started=true;
+  if(m==='outliers'){ A.lo=0; A.hi=200; if(was!=='outliers'){ P.clear(); T.data=[]; } }
+  else { const d=scoreDomain(); A.lo=d[0]; A.hi=d[1]; }
+  A.ymax=yTarget(m);
+  if(m==='skew') A.skew=T.skew; if(m==='kurt') A.beta=T.beta; if(m==='spread') A.sigma=T.sigma; if(m==='bimodal') A.sep=T.sep;
+  [...tabs.children].forEach(b=>b.setAttribute('aria-selected',String(b.dataset.mode===m)));
+  document.querySelectorAll('.ctl').forEach(c=>c.hidden=c.dataset.for!==m);
+  cv.classList.toggle('drag',m==='outliers');
+  renderTerms(m);
+  $('statsHead').textContent=m==='outliers'?'Live numbers (yearly income)':'Live numbers (scores)';
+  hover=null; drag=null;
+}
+const scoreDomain=()=>W<620?[40,160]:[25,175];
+const YMAX={};
+function yTarget(m){
+  if(YMAX[m]) return YMAX[m];
+  let v;
+  if(m==='center') v=1.14*npdf(0,0,SIG);
+  else if(m==='spread') v=1.08*npdf(0,0,10);
+  else if(m==='bimodal') v=1.12*npdf(0,0,SIGC);
+  else if(m==='kurt') v=1.08*analyze('kurt',{beta:1}).peak;
+  else if(m==='skew') v=1.1*analyze('skew',{skew:1}).peak;
+  else v=0.03;
+  return (YMAX[m]=v);
+}
+
+/* ================= controls ================= */
+const betaToT=b=>Math.log(6/b)/Math.log(6), tToBeta=t=>6*Math.pow(1/6,t);
+function syncControls(){
+  $('skewIn').value=Math.round(T.skew*100);
+  $('kurtIn').value=Math.round(betaToT(T.beta)*1000);
+  $('sdIn').value=T.sigma; $('sepIn').value=T.sep;
+  if(T.mode==='spread' && T.pin!=null) $('scoreIn').value=T.pin;
+  $('bFit').setAttribute('aria-pressed',String(T.fit)); $('bFit').textContent=T.fit?'Zoom back in':'Zoom out to fit everyone';
+}
+$('skewIn').addEventListener('input',e=>{T.skew=e.target.value/100;});
+$('kurtIn').addEventListener('input',e=>{T.beta=tToBeta(e.target.value/1000);});
+$('sdIn').addEventListener('input',e=>{T.sigma=+e.target.value;});
+$('sepIn').addEventListener('input',e=>{T.sep=+e.target.value;});
+document.querySelectorAll('[data-skew]').forEach(b=>b.addEventListener('click',()=>{T.skew=+b.dataset.skew;syncControls();}));
+document.querySelectorAll('[data-beta]').forEach(b=>b.addEventListener('click',()=>{T.beta=+b.dataset.beta;syncControls();}));
+document.querySelectorAll('[data-sep]').forEach(b=>b.addEventListener('click',()=>{T.sep=+b.dataset.sep;syncControls();}));
+// return arrow keys to the tour after a pointer drag on a slider
+document.querySelectorAll('input[type=range]').forEach(r=>r.addEventListener('pointerup',()=>setTimeout(()=>r.blur(),0)));
+function scoreInput(){const v=parseFloat($('scoreIn').value); if(isFinite(v)) T.pin=clamp(v,-1000,1000);}
+$('scoreIn').addEventListener('input',scoreInput);
+function addPoint(v,kind,name){const id=(kind==='gates'?'g':'u')+(++uid); T.data.push({id,v,kind:kind||'added',name}); P.set(id,{dv:v,dy:1,delay:0}); return id;}
+$('bGates').addEventListener('click',()=>{addPoint(1e6,'gates','Billionaire');});
+$('bHigh').addEventListener('click',()=>{addPoint(250,'added');});
+$('bZero').addEventListener('click',()=>{addPoint(0,'added');});
+$('bUndo').addEventListener('click',()=>{for(let i=T.data.length-1;i>=0;i--){if(T.data[i].kind!=='base'){P.delete(T.data[i].id);T.data.splice(i,1);break;}}});
+$('bReset').addEventListener('click',()=>{setData(baseData());T.fit=false;syncControls();});
+$('bFit').addEventListener('click',()=>{T.fit=!T.fit;syncControls();});
+$('prev').addEventListener('click',()=>goStep(step-1));
+$('next').addEventListener('click',()=>goStep(step+1));
+function toggleFS(){try{const d=document;if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d);}else{const el=d.documentElement;const r=(el.requestFullscreen||el.webkitRequestFullscreen);if(r){const p=r.call(el);if(p&&p.catch)p.catch(()=>{});}}}catch(e){}}
+$('fsBtn').addEventListener('click',toggleFS);
+function toggleTheme(){const r=document.documentElement;const dark=getComputedStyle(r).colorScheme.includes('dark');r.setAttribute('data-theme',dark?'light':'dark');readTokens();}
+$('themeBtn').addEventListener('click',toggleTheme);
+$('helpBtn').addEventListener('click',openGloss); $('helpBtn2').addEventListener('click',openGloss);
+$('glossClose').addEventListener('click',closeGloss); $('glossScrim').addEventListener('click',closeGloss);
+try{window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readTokens);}catch(e){}
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey) return;
+  const tg=e.target, typing=tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'||tg.isContentEditable);
+  const k=e.key;
+  if(glossOpen){ if(k==='Escape'||k==='g'||k==='G'){e.preventDefault();closeGloss();} return; }
+  if(!typing&&(k==='g'||k==='G'||k==='?')){e.preventDefault();openGloss();return;}
+  if(typing && (tg.type!=='range' || (k!=='PageDown'&&k!=='PageUp'))) { if(k==='Escape') tg.blur(); return; }
+  if(k==='ArrowRight'||k==='PageDown'){e.preventDefault();goStep(step+1);}
+  else if(k==='ArrowLeft'||k==='PageUp'){e.preventDefault();goStep(step-1);}
+  else if(k==='Home'){e.preventDefault();goStep(0);}
+  else if(k==='End'){e.preventDefault();goStep(STEPS.length-1);}
+  else if(k==='r'||k==='R'){goStep(step);}
+  else if(k==='f'||k==='F'){toggleFS();}
+  else if(k==='t'||k==='T'){toggleTheme();}
+  else if(k>='1'&&k<='6'){goStep(STEPS.findIndex(s=>s.mode===MODES[+k-1]));}
+});
+
+/* ================= layout ================= */
+let L={};
+function resize(){
+  const r=cv.parentElement.getBoundingClientRect(); DPR=Math.min(2.5,window.devicePixelRatio||1);
+  W=Math.max(200,r.width); H=Math.max(160,r.height);
+  cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
+  A.snap=null;
+}
+function computeLayout(){
+  const fs=Math.round(clamp(W/58,16,26));
+  const rowH=Math.round(fs*1.75);
+  const pad=Math.round(fs*1.2);
+  let bottom=Math.round(fs*2.4);
+  if(T.mode==='spread') bottom+=Math.round(fs*1.6)+3*Math.round(fs*1.7);
+  const top=3*rowH+8;
+  L={fs,rowH,top,l:pad,r:W-pad,t:top,b:H-bottom,np:Math.max(120,Math.round((W-2*pad)/2))};
+}
+const X=v=>L.l+(v-A.lo)/(A.hi-A.lo)*(L.r-L.l);
+const V=px=>A.lo+(px-L.l)/(L.r-L.l)*(A.hi-A.lo);
+const Y=d=>L.b-d/A.ymax*(L.b-L.t);
+
+/* ================= update ================= */
+let lastPY=null, cur=null;
+function approach(c,t,k,eps){const d=t-c;return Math.abs(d)<eps?t:c+d*k;}
+function update(dt){
+  const k=reduce?1:1-Math.exp(-dt/0.16), kslow=reduce?1:1-Math.exp(-dt/0.32);
+  A.skew=approach(A.skew,T.skew,k,1e-5); A.beta=approach(A.beta,T.beta,k,1e-5);
+  A.sigma=approach(A.sigma,T.sigma,k,1e-5); A.sep=approach(A.sep,T.sep,k,1e-5);
+  const m=T.mode;
+  if(m==='outliers'){
+    const vals=T.data.map(d=>d.v), st=dataStats(vals);
+    let maxV=200; for(const v of vals) if(v>maxV) maxV=v;
+    const hiT=T.fit?Math.max(200,maxV*1.06):200;
+    A.hi=Math.exp(approach(Math.log(A.hi),Math.log(hiT),kslow,1e-6)); A.lo=0;
+    for(const d of T.data){const p=P.get(d.id); if(!p) continue; if(drag&&drag.id===d.id) p.dv=d.v; else p.dv=approach(p.dv,d.v,k,1e-4); if(p.delay>0) p.delay-=dt; else p.dy=approach(p.dy,0,reduce?1:1-Math.exp(-dt/0.12),1e-3);}
+    const span=A.hi-A.lo, cl=v=>clamp(v,A.lo-0.06*span,A.hi+0.06*span);
+    A.lines.mean=approach(cl(A.lines.mean),cl(st.mean),k,1e-6);
+    A.lines.median=approach(cl(A.lines.median),cl(st.median),k,1e-6);
+    A.lines.modes=[approach(cl(A.lines.modes[0]??st.modes[0]),cl(st.modes[0]),k,1e-6)];
+    const lg=(c,t)=>{if(c<=0||t<=0) return approach(c,t,kslow,1e-4); return Math.exp(approach(Math.log(c),Math.log(t),kslow,1e-7));};
+    A.num.mean=lg(A.num.mean,st.mean); A.num.median=lg(A.num.median,st.median); A.num.mode=lg(A.num.mode,st.modes[0]);
+    // curve: kernel density of the data; bandwidth widens when zoomed out so the curve stays visible
+    const h=Math.max(KDE_H,(A.hi-A.lo)/140);
+    const ys=new Float64Array(L.np); let ymx=0;
+    for(let i=0;i<L.np;i++){const x=A.lo+(A.hi-A.lo)*i/(L.np-1); ys[i]=vals.length?kde(vals,x,h):0; if(ys[i]>ymx) ymx=ys[i];}
+    A.ymax=approach(A.ymax,Math.max(1e-9,ymx*1.22),k,1e-12);
+    cur={kind:'data',st,ys,h};
+  } else {
+    const p={skew:A.skew,beta:A.beta,sigma:A.sigma,sep:A.sep};
+    const an=analyze(m,p);
+    const sd0=scoreDomain(); A.lo=sd0[0]; A.hi=sd0[1]; A.ymax=yTarget(m);
+    A.lines.mean=approach(A.lines.mean,an.mean,k,1e-6);
+    A.lines.median=approach(A.lines.median,an.median,k,1e-6);
+    const old=A.lines.modes, nm=an.modes.map((x,i)=>{let base=old[i]; if(base==null){base=old.length?old.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a):x;} return approach(base,x,k,1e-6);});
+    A.lines.modes=nm;
+    const ys=new Float64Array(L.np);
+    for(let i=0;i<L.np;i++){const x=A.lo+(A.hi-A.lo)*i/(L.np-1); ys[i]=an.f(x)/an.Z;}
+    cur={kind:'curve',an,ys,p};
+  }
+}
+
+/* ================= drawing helpers ================= */
+function font(w,sz,fam){ctx.font=`${w} ${sz}px ${fam||FONT}`;}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+const STYLE={mean:{dash:[],w:4.5},median:{dash:[14,8],w:4.5},mode:{dash:[0.1,10],w:5.5,cap:'round'}};
+function statColor(k){return TK[k];}
+function marker(k,x,y,s,color){
+  ctx.save(); ctx.shadowColor=color||statColor(k); ctx.shadowBlur=12; ctx.fillStyle=color||statColor(k); ctx.lineWidth=2; ctx.strokeStyle=TK.surface; ctx.beginPath();
+  if(k==='mean'){ctx.moveTo(x,y);ctx.lineTo(x+s,y+s*1.6);ctx.lineTo(x-s,y+s*1.6);}
+  else if(k==='median'){ctx.moveTo(x,y-s);ctx.lineTo(x+s,y);ctx.lineTo(x,y+s);ctx.lineTo(x-s,y);}
+  else {ctx.arc(x,y,s*0.85,0,Math.PI*2);}
+  ctx.closePath(); ctx.fill(); ctx.shadowBlur=0; ctx.stroke(); ctx.restore();
+}
+function vline(k,x,y0,y1){const s=STYLE[k];ctx.save();ctx.shadowColor=statColor(k);ctx.shadowBlur=10;ctx.strokeStyle=statColor(k);ctx.lineWidth=s.w;ctx.setLineDash(s.dash);ctx.lineCap=s.cap||'butt';ctx.beginPath();ctx.moveTo(x,y0);ctx.lineTo(x,y1);ctx.stroke();ctx.restore();}
+
+/* ================= draw ================= */
+function draw(now){
+  computeLayout();
+  ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,W,H);
+  const m=T.mode, fs=L.fs;
+  if(!cur) return;
+  // curve in pixel space, cross-faded from the previous topic
+  const np=L.np, PX=new Float64Array(np), PY=new Float64Array(np);
+  for(let i=0;i<np;i++){PX[i]=L.l+(L.r-L.l)*i/(np-1); PY[i]=Math.max(L.t-4,Y(cur.ys[i]));}
+  const ft=reduce?1:clamp((now-A.fadeStart)/650,0,1), fe=easeIO(ft);
+  if(A.snap&&A.snap.length===np&&ft<1){for(let i=0;i<np;i++) PY[i]=lerp(A.snap[i],PY[i],fe);}
+  else if(!A.snap&&ft<1&&A.firstFade){for(let i=0;i<np;i++) PY[i]=lerp(L.b,PY[i],fe);}
+  lastPY=PY;
+  const extra=ft<1?fe:1;
+
+  // grid + ticks
+  let ticks=[];
+  if(m==='outliers'){const n=Math.max(3,Math.floor((L.r-L.l)/(fs*6)));const span=A.hi-A.lo;const raw=span/n,mag=Math.pow(10,Math.floor(Math.log10(raw))),q=raw/mag;const stp=(q<=1?1:q<=2?2:q<=2.5?2.5:q<=5?5:10)*mag;for(let v=0;v<=A.hi+1e-9;v+=stp) ticks.push({v,t:moneyTick(v)});}
+  else {const s=m==='spread'?A.sigma:SIG;for(let j=-6;j<=6;j++){const v=MU+j*s;if(v>=A.lo-1e-6&&v<=A.hi+1e-6) ticks.push({v,t:(Math.round(v*10)/10).toString(),z:j});}}
+  ctx.lineWidth=1; ctx.strokeStyle=TK.grid;
+  for(const tk of ticks){const x=Math.round(X(tk.v))+0.5;ctx.beginPath();ctx.moveTo(x,L.t);ctx.lineTo(x,L.b);ctx.stroke();}
+
+  // SD bands under the curve
+  if(m==='spread'){
+    const s=A.sigma, an=cur.an, bandA=[0.42,0.27,0.14,0.07];
+    ctx.save(); ctx.globalAlpha=extra;
+    for(let j=4;j>=1;j--){
+      const a=Math.max(A.lo,MU-j*s), b=Math.min(A.hi,MU+j*s);
+      const bg=ctx.createLinearGradient(0,L.t,0,L.b); bg.addColorStop(0,rgba(TK.band,bandA[j-1]*1.25)); bg.addColorStop(1,rgba(TK.band,bandA[j-1]*0.55));
+      ctx.fillStyle=bg; ctx.beginPath(); ctx.moveTo(X(a),L.b);
+      const n=160; for(let i=0;i<=n;i++){const x=a+(b-a)*i/n; ctx.lineTo(X(x),Y(an.f(x)/an.Z));}
+      ctx.lineTo(X(b),L.b); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+  // percentile hatch (spread topic): area to the left of the hover / pinned score
+  const hx=hover?hover.v:(T.pin!=null?T.pin:null);
+  if(m==='spread'&&hx!=null&&hx>A.lo){
+    const an=cur.an,b=Math.min(hx,A.hi); ctx.save(); ctx.globalAlpha=extra; ctx.fillStyle=hatch; ctx.beginPath(); ctx.moveTo(X(A.lo),L.b);
+    const n=200; for(let i=0;i<=n;i++){const x=A.lo+(b-A.lo)*i/n; ctx.lineTo(X(x),Y(an.f(x)/an.Z));} ctx.lineTo(X(b),L.b); ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  // curve fill + stroke
+  ctx.beginPath(); ctx.moveTo(PX[0],L.b); for(let i=0;i<np;i++) ctx.lineTo(PX[i],PY[i]); ctx.lineTo(PX[np-1],L.b); ctx.closePath();
+  if(m!=='spread'){const gr=ctx.createLinearGradient(0,L.t,0,L.b); gr.addColorStop(0,TK.fillA); gr.addColorStop(1,TK.fillB); ctx.fillStyle=gr; ctx.fill();}
+  // shaded tails in their own hue
+  if(cur.kind==='curve'&&(m==='skew'||m==='kurt')){ ctx.save(); ctx.globalAlpha=extra; for(const [a,b] of tailRegions()) shadeUnder(a,b,TK.tailA,TK.tailB); ctx.restore(); }
+  ctx.save(); ctx.beginPath(); for(let i=0;i<np;i++){i?ctx.lineTo(PX[i],PY[i]):ctx.moveTo(PX[i],PY[i]);}
+  ctx.shadowColor=TK.glow; ctx.shadowBlur=16; ctx.shadowOffsetY=2;
+  ctx.strokeStyle=TK.curve; ctx.lineWidth=3.5; ctx.lineJoin='round'; ctx.setLineDash([]); ctx.stroke(); ctx.restore();
+
+  // kurtosis: dashed normal reference
+  if(m==='kurt'){
+    ctx.save(); ctx.globalAlpha=extra; ctx.beginPath();
+    for(let i=0;i<np;i++){const x=V(PX[i]);const y=Y(npdf(x,MU,SIG));i?ctx.lineTo(PX[i],y):ctx.moveTo(PX[i],y);}
+    ctx.strokeStyle=TK.ref; ctx.lineWidth=2.5; ctx.setLineDash([10,8]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // spread: segment percentages
+  if(m==='spread'){
+    const s=A.sigma, an=cur.an; const seg=[[0,1,Phi(1)-Phi(0)],[1,2,Phi(2)-Phi(1)],[2,3,Phi(3)-Phi(2)],[3,4.2,1-Phi(3)]];
+    ctx.save(); ctx.globalAlpha=extra; font(700,Math.round(fs*0.9)); ctx.textAlign='center'; ctx.textBaseline='middle'; const boxes=[];
+    for(const [a,b,p] of seg){ for(const sd of [-1,1]){
+      const xa=MU+sd*a*s, xb=MU+sd*b*s, xc=MU+sd*(a+(b===4.2?0.55:0.5*(b-a)))*s;
+      if(xc<A.lo||xc>A.hi) continue;
+      const txt=(p*100).toFixed(2)+'%', w=ctx.measureText(txt).width;
+      const segW=Math.abs(X(xb)-X(xa)); if(segW<w*0.92&&b!==4.2) continue;
+      const yc=Y(an.f(xc)/an.Z); const h=L.b-yc;
+      let ty; if(h>fs*2.4){ ty=L.b-h*0.42; ctx.fillStyle=TK.ink; }
+      else { ty=yc-fs*(b===4.2?2.0:1.0); ctx.fillStyle=TK.ink; }
+      if(b===4.2&&X(xc)+w/2>L.r+L.l*0.8) continue; if(b===4.2&&X(xc)-w/2<L.l*0.2) continue;
+      const bx=[X(xc)-w/2-4,ty-fs*0.6,X(xc)+w/2+4,ty+fs*0.6]; if(boxes.some(q=>!(bx[2]<q[0]||bx[0]>q[2]||bx[3]<q[1]||bx[1]>q[3]))) continue; boxes.push(bx);
+      ctx.fillText(txt,X(xc),ty);
+    }}
+    ctx.restore();
+  }
+
+  // dot plot of the actual data
+  const dotPos=new Map();
+  if(m==='outliers'){
+    const r=Math.max(6,Math.round(fs*0.42)), cw=2*r+2, cols=new Map(), offR=[], offL=[];
+    const items=T.data.map(d=>({d,p:P.get(d.id)})).filter(o=>o.p).sort((a,b)=>a.p.dv-b.p.dv);
+    for(const o of items){ if(o.p.dv>A.hi) offR.push(o); else if(o.p.dv<A.lo) offL.push(o); else { const c=Math.round((X(o.p.dv)-L.l)/cw); if(!cols.has(c)) cols.set(c,[]); cols.get(c).push(o);} }
+    let maxStack=1; cols.forEach(a=>{if(a.length>maxStack)maxStack=a.length;});
+    const avail=(L.b-L.t)*0.8, spacing=Math.min(cw,(avail-2*r)/Math.max(1,maxStack-1)||cw);
+    const drawDot=(o,x,y)=>{const p=o.p, dy=p.dy*(L.b-L.t+r*4); const yy=y-dy; const isAdd=o.d.kind!=='base';
+      const rg=ctx.createRadialGradient(x-r*0.35,yy-r*0.4,r*0.1,x,yy,r); const base=isAdd?TK.added:TK.band; rg.addColorStop(0,rgba(base,0.55)); rg.addColorStop(1,base);
+      ctx.save(); if(isAdd){ctx.shadowColor=TK.added; ctx.shadowBlur=12;} ctx.beginPath(); ctx.arc(x,yy,r,0,Math.PI*2); ctx.fillStyle=rg; ctx.fill(); ctx.restore();
+      ctx.lineWidth=1.5; ctx.strokeStyle=TK.surface; ctx.stroke(); dotPos.set(o.d.id,{x,y:yy,r}); };
+    cols.forEach((arr,c)=>{arr.forEach((o,lv)=>drawDot(o,L.l+c*cw,L.b-r-2-lv*spacing));});
+    // off-chart people sit at the edge with a label
+    offR.forEach((o,lv)=>{const x=L.r-r, y=L.b-r-2-lv*(2*r+fs*0.5); drawDot(o,x,y);
+      font(700,fs); ctx.textAlign='right'; ctx.textBaseline='middle';
+      const t=`${o.d.kind==='gates'?'Billionaire ':''}${money(o.d.v)} →`, tw=ctx.measureText(t).width, ty=y-o.p.dy*(L.b-L.t+r*4);
+      ctx.fillStyle=TK.surface; ctx.globalAlpha=0.85; ctx.fillRect(x-r-10-tw-4,ty-fs*0.65,tw+8,fs*1.3); ctx.globalAlpha=1; ctx.fillStyle=TK.added;
+      ctx.fillText(t, x-r-10, ty+1); });
+    offL.forEach((o,lv)=>{drawDot(o,L.l+r,L.b-r-2-lv*cw);});
+    // name the billionaire when on screen
+    for(const o of items){ if(o.d.kind==='gates'&&o.p.dv<=A.hi){const q=dotPos.get(o.d.id); if(q){font(700,fs);ctx.fillStyle=TK.added;ctx.textAlign=q.x>L.r-fs*8?'right':'center';ctx.textBaseline='bottom';ctx.fillText('Billionaire',q.x,q.y-r-6);}} }
+  }
+  A.dotPos=dotPos;
+
+  // axis
+  ctx.strokeStyle=TK.muted; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(L.l,L.b+0.5); ctx.lineTo(L.r,L.b+0.5); ctx.stroke();
+  font(500,fs); ctx.fillStyle=TK.muted; ctx.textAlign='center'; ctx.textBaseline='top';
+  for(const tk of ticks){const x=X(tk.v); ctx.strokeStyle=TK.muted; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(x,L.b); ctx.lineTo(x,L.b+fs*0.35); ctx.stroke();}
+  // labels by priority (center first, then even steps) so the key values survive on narrow screens
+  const prio=tk=>tk.z==null?0:(tk.z===0?0:(tk.z%2===0?1:2));
+  const placeLabels=(list,y,txt)=>{const placed=[];[...list].sort((a,b)=>prio(a)-prio(b)||Math.abs(a.z||0)-Math.abs(b.z||0)).forEach(tk=>{const t=txt(tk),w=ctx.measureText(t).width,x=clamp(X(tk.v),w/2+2,W-w/2-2);const a=x-w/2-fs*0.3,b=x+w/2+fs*0.3;if(placed.some(q=>!(b<q[0]||a>q[1])))return;placed.push([a,b]);ctx.fillText(t,x,y);});};
+  placeLabels(ticks,L.b+fs*0.85,tk=>tk.t);
+  if(m==='spread'){
+    const zy=L.b+fs*2.3; font(700,fs); ctx.fillStyle=TK.ink;
+    placeLabels(ticks,zy,tk=>tk.z===0?'z = 0':(tk.z>0?'+':MINUS)+Math.abs(tk.z));
+    // 68-95-99.7 brackets
+    const s=A.sigma; const pcts=[2*Phi(1)-1,2*Phi(2)-1,2*Phi(3)-1];
+    for(let j=1;j<=3;j++){
+      const yy=zy+fs*1.6+(j-1)*Math.round(fs*1.7)+fs*0.6, xa=X(Math.max(A.lo,MU-j*s)), xb=X(Math.min(A.hi,MU+j*s));
+      ctx.save(); ctx.globalAlpha=extra; ctx.strokeStyle=TK.band; ctx.lineWidth=2.5;
+      ctx.beginPath(); ctx.moveTo(xa,yy); ctx.lineTo(xb,yy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(xa,yy-fs*0.35); ctx.lineTo(xa,yy+fs*0.35); ctx.moveTo(xb,yy-fs*0.35); ctx.lineTo(xb,yy+fs*0.35); ctx.stroke();
+      const txt=`${(pcts[j-1]*100).toFixed(2)}% within ±${j} SD`; font(700,Math.round(fs*0.95)); const w=ctx.measureText(txt).width+fs*0.8;
+      const txtS=w+fs*3>(xb-xa)?`${(pcts[j-1]*100).toFixed(2)}%`:txt; const w2=ctx.measureText(txtS).width+fs*0.8;
+      ctx.fillStyle=TK.surface; ctx.fillRect(X(MU)-w2/2,yy-fs*0.7,w2,fs*1.4);
+      ctx.fillStyle=TK.ink; ctx.textBaseline='middle'; ctx.fillText(txtS,X(MU),yy+1); ctx.restore();
+    }
+  }
+
+  // statistic lines, markers and labels
+  drawStats(extra);
+  // plain-language call-outs on the chart (on top of the lines so they stay readable)
+  drawNotes(extra);
+  // hover read-out
+  drawHover();
+}
+
+/* shading and call-outs */
+function densAt(x){const an=cur.an; return an.f(x)/an.Z;}
+function shadeUnder(a,b,cTop,cBot){ a=Math.max(a,A.lo); b=Math.min(b,A.hi); if(b<=a) return;
+  const g=ctx.createLinearGradient(0,L.t,0,L.b); g.addColorStop(0,cTop); g.addColorStop(1,cBot); ctx.fillStyle=g;
+  ctx.beginPath(); ctx.moveTo(X(a),L.b); const n=140; for(let i=0;i<=n;i++){const x=a+(b-a)*i/n; ctx.lineTo(X(x),Math.max(L.t-4,Y(densAt(x))));} ctx.lineTo(X(b),L.b); ctx.closePath(); ctx.fill(); }
+function skewTail(){ // where the long tail begins: density falls below 22% of the peak on the tail side
+  const an=cur.an, sg=an.skew>0?1:-1, mo=an.modes[0], pk=densAt(mo); let x=mo;
+  while(Math.abs(x-mo)<200 && densAt(x)>pk*0.22) x+=sg*0.25; return {sg,x0:x,pk,mo};
+}
+function tailRegions(){
+  const m=T.mode, an=cur.an;
+  if(m==='skew'){ if(Math.abs(an.skew)<0.05) return []; const t=skewTail(); return [t.sg>0?[t.x0,A.hi]:[A.lo,t.x0]]; }
+  if(m==='kurt') return [[A.lo,MU-2*SIG],[MU+2*SIG,A.hi]];
+  return [];
+}
+function note(txt,lx,ly,ax,ay,opt){ opt=opt||{};
+  const f=Math.round(L.fs*(opt.scale||(W<620?0.92:0.85))); font(650,f);
+  const lines=txt.split('\n'), lh=f*1.25, w=Math.max(...lines.map(t=>ctx.measureText(t).width))+f*1.1, h=lines.length*lh+f*0.6;
+  const bx=clamp(lx-w/2,4,W-w-4), by=clamp(ly-h/2,L.t+2,L.b-h-4), col=opt.color||TK.ink;
+  ctx.save(); ctx.globalAlpha=opt.alpha==null?1:opt.alpha;
+  if(ax!=null){ const sx=clamp(ax,bx+10,bx+w-10), sy=ay>by+h?by+h:(ay<by?by:(ax<bx?by+h/2:by+h/2)); const sx2=ax<bx?bx:(ax>bx+w?bx+w:sx);
+    const x0=(ay>=by&&ay<=by+h)?sx2:sx, y0=sy; const dx=ax-x0, dy=ay-y0, len=Math.hypot(dx,dy);
+    if(len>8){ const cx=(x0+ax)/2-dy*0.22, cy=(y0+ay)/2+dx*0.22;
+      ctx.strokeStyle=col; ctx.globalAlpha*=0.85; ctx.lineWidth=2.2; ctx.beginPath(); ctx.moveTo(x0,y0); ctx.quadraticCurveTo(cx,cy,ax,ay); ctx.stroke();
+      const ang=Math.atan2(ay-cy,ax-cx), hs=f*0.55; ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(ax-hs*Math.cos(ang-0.42),ay-hs*Math.sin(ang-0.42)); ctx.lineTo(ax-hs*Math.cos(ang+0.42),ay-hs*Math.sin(ang+0.42)); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha=opt.alpha==null?1:opt.alpha; } }
+  ctx.shadowColor='rgba(0,0,0,.12)'; ctx.shadowBlur=10; roundRect(bx,by,w,h,10); ctx.fillStyle=TK.surface; ctx.globalAlpha*=0.94; ctx.fill(); ctx.shadowBlur=0;
+  ctx.globalAlpha=opt.alpha==null?1:opt.alpha; ctx.strokeStyle=col; ctx.lineWidth=1.5; ctx.globalAlpha*=0.45; ctx.stroke(); ctx.globalAlpha=opt.alpha==null?1:opt.alpha;
+  ctx.fillStyle=col; ctx.textAlign='left'; ctx.textBaseline='top'; lines.forEach((t,i)=>ctx.fillText(t,bx+f*0.55,by+f*0.32+i*lh));
+  ctx.restore();
+}
+function drawNotes(extra){
+  const m=T.mode, narrow=W<620, H2=L.b-L.t, a=extra*((hover&&!drag)?0.35:1); if(a<=0.01) return;
+  const o={alpha:a}, fs=L.fs;
+  if(m==='center'){
+    const pk=densAt(MU);
+    note('Peak: the most common score',X(MU)-fs*(narrow?5:10),Y(pk)+fs*(narrow?3.2:1.6),X(MU)-6,Y(pk)+4,o);
+    if(!narrow){ const xl=MU-2.5*SIG, xr=MU+2.5*SIG;
+      note('Left tail:\nrare low scores',X(MU-3.6*SIG),L.b-H2*0.3,X(xl),Y(densAt(xl))-3,{alpha:a,color:TK.tail});
+      note('Right tail:\nrare high scores',X(MU+3.6*SIG),L.b-H2*0.3,X(xr),Y(densAt(xr))-3,{alpha:a,color:TK.tail}); }
+  } else if(m==='skew'){
+    const an=cur.an;
+    if(Math.abs(an.skew)<0.05){ note('Symmetric: no long tail,\nso the three lines meet',X(MU)+fs*(narrow?4:11),L.t+H2*0.35,null,null,o); return; }
+    const t=skewTail(); let x1=t.x0; while(Math.abs(x1-t.mo)<200&&densAt(x1)>t.pk*0.06) x1+=t.sg*0.25;
+    const txt=t.sg>0?'Long tail points right →\npositive (right) skew':'← Long tail points left\nnegative (left) skew';
+    note(txt,X(x1)+t.sg*fs*(narrow?0:2),Y(densAt(x1))-fs*(narrow?5.5:4.5),X(x1),Y(densAt(x1))-4,{alpha:a,color:TK.tail});
+    if(!narrow) note('Peak = mode:\nthe most common score',X(t.mo)-t.sg*fs*10,Y(t.pk)+fs*1.8,X(t.mo)-t.sg*6,Y(t.pk)+3,o);
+  } else if(m==='kurt'){
+    const an=cur.an, e=an.exkurt, beyond=cdfAt(an,MU-2*SIG)+1-cdfAt(an,MU+2*SIG), bell=2*(1-Phi(2));
+    const tailTxt=(e>0.2?'Fatter tails: extremes more common':e<-0.2?'Thinner tails: extremes rare':'Normal tails')+`\nBeyond ±2 SD: ${(beyond*100).toFixed(1)}% (bell: ${(bell*100).toFixed(1)}%)`;
+    const xt=MU+2.4*SIG; note(tailTxt,X(MU+3.2*SIG),L.b-H2*(narrow?0.45:0.4),X(xt),Y(densAt(xt))-3,{alpha:a,color:TK.tail});
+    if(!narrow){ const pk=densAt(MU), pkTxt=e>0.2?'Taller, narrower peak':e<-0.2?'Flatter, wider top':'Same peak as the bell';
+      note(pkTxt,X(MU-2.7*SIG),Y(Math.max(pk,npdf(MU,MU,SIG)))+fs*1.2,X(MU)-(e<-0.2?SIG*0.9*(L.r-L.l)/(A.hi-A.lo):6),Y(pk)+3,o);
+      note('- - -  dashed line = normal bell',X(MU-3.4*SIG),L.b-H2*0.14,null,null,{alpha:a,color:TK.muted}); }
+  } else if(m==='spread'){
+    const s=A.sigma, y=Y(densAt(MU+s))+fs*0.2, x0=X(MU), x1=X(MU+s);
+    ctx.save(); ctx.globalAlpha=a; ctx.strokeStyle=TK.ink; ctx.fillStyle=TK.ink; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(x0+4,y); ctx.lineTo(x1-4,y); ctx.stroke();
+    const hs=fs*0.45; [[x1-2,1],[x0+2,-1]].forEach(([x,d])=>{ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-d*hs,y-hs*0.6);ctx.lineTo(x-d*hs,y+hs*0.6);ctx.closePath();ctx.fill();});
+    ctx.restore();
+    note(`1 SD = ${T.sigma%1?T.sigma.toFixed(1):T.sigma} points`,(x0+x1)/2+(narrow?fs*3:fs*6),y-fs*(narrow?2.6:2.2),(x0+x1)/2+fs*0.5,y-3,o);
+  } else if(m==='bimodal'){
+    const an=cur.an;
+    if(an.modes.length>1){ const v=densAt(MU);
+      note('Valley: few people scored here,\nyet the mean and median land here',X(MU+T.sep+2.2*SIGC)+(narrow?0:fs*2),L.t+H2*0.12,X(MU)+5,Y(v)-4,o);
+      if(!narrow){ const hy=L.b-H2*0.28; note('Group A\n(one hump)',X(MU-T.sep-2.6*SIGC),hy,X(MU-T.sep-1.2*SIGC),Y(densAt(MU-T.sep-1.2*SIGC))+4,o); note('Group B\n(other hump)',X(MU+T.sep+2.8*SIGC),L.b-H2*0.2,X(MU+T.sep+1.2*SIGC),Y(densAt(MU+T.sep+1.2*SIGC))+4,o); } }
+    else note('One hump: the groups overlap,\nso there is a single mode',X(MU)+fs*(narrow?3:11),L.t+H2*0.3,null,null,o);
+  } else if(m==='outliers'){
+    const st=cur.st, items=T.data.map(d=>({d,p:P.get(d.id)})).filter(q=>q.p);
+    let far=null; for(const q of items){ if(q.d.v>120||q.d.v<10){ if(!far||Math.abs(q.d.v-60)>Math.abs(far.d.v-60)) far=q; } }
+    const pos=far&&A.dotPos&&A.dotPos.get(far.d.id);
+    if(pos&&far.p.dy<0.05){ note('Outlier: far from\neveryone else',pos.x-fs*(narrow?4:7),pos.y-fs*(narrow?6:5.5),pos.x-pos.r*0.6,pos.y-pos.r-2,{alpha:a,color:TK.added}); }
+    else if(!far){ const i=Math.round((X(st.median)-L.l)/(L.r-L.l)*(L.np-1)); const y=Y(cur.ys[i]||0);
+      note('Most people earn\nclose to $60k',X(st.median)+fs*(narrow?5:9),y+fs*1.5,X(st.median)+fs*0.8,y+fs*0.4,o); }
+    if(!narrow){ const xm=X(A.lines.mean), xd=X(A.lines.median);
+      if(xm>L.r) note('The mean is pulled\noff the chart ↗',L.r-fs*7,L.t+H2*0.2,L.r-fs*1.5,L.t-8,{alpha:a,color:TK.mean});
+      else if(xm-xd>fs*2.5) note(T.fit?'Mean: where nobody is':'Mean pulled toward\nthe outlier',xm+fs*6.5,L.t+H2*0.55,xm+3,L.t+H2*0.5,{alpha:a,color:TK.mean}); }
+  }
+}
+function statItems(){
+  const m=T.mode, items=[];
+  let vals;
+  if(m==='outliers'){const st=cur.st; vals={mean:st.mean,median:st.median,modes:st.modes};}
+  else {const an=cur.an; vals={mean:an.mean,median:an.median,modes:an.modes};}
+  const fmt=m==='outliers'?money:f1;
+  items.push({k:'mean',x:A.lines.mean,v:m==='outliers'?A.num.mean:vals.mean,tv:vals.mean,name:'Mean'});
+  items.push({k:'median',x:A.lines.median,v:m==='outliers'?A.num.median:vals.median,tv:vals.median,name:'Median'});
+  A.lines.modes.forEach((x,i)=>{const tv=vals.modes[i]!=null?vals.modes[i]:x; items.push({k:'mode',x,v:m==='outliers'?A.num.mode:tv,tv,name:'Mode'});});
+  items.forEach(it=>{it.txt=fmt(it.v); it.key=fmt(it.tv);});
+  return {items,fmt};
+}
+function drawStats(extra){
+  const {items}=statItems(), fs=L.fs;
+  // group items whose values match at the displayed precision
+  const groups=[];
+  for(const it of items){const g=groups.find(g=>g.key===it.key&&Math.abs(X(g.items[0].x)-X(it.x))<3); if(g) g.items.push(it); else groups.push({key:it.key,items:[it]});}
+  // lines (mean drawn first, then median, then mode on top so coincident lines interleave)
+  const order={mean:0,median:1,mode:2};
+  const sorted=[...items].sort((a,b)=>order[a.k]-order[b.k]);
+  for(const it of sorted){const x=X(it.x); if(x<L.l-1||x>L.r+1) continue; vline(it.k,x,L.b,L.t-6);}
+  // axis markers
+  for(const it of sorted){const x=X(it.x); const s=fs*0.42; if(x<L.l-1||x>L.r+1){const right=x>L.r; ctx.fillStyle=statColor(it.k); ctx.beginPath(); const ex=right?L.r+fs*0.2:L.l-fs*0.2, dir=right?1:-1; ctx.moveTo(ex+dir*fs*0.7,L.b-fs*0.35*(order[it.k]+1)*1.6); ctx.lineTo(ex,L.b-fs*0.35*(order[it.k]+1)*1.6-fs*0.45); ctx.lineTo(ex,L.b-fs*0.35*(order[it.k]+1)*1.6+fs*0.45); ctx.closePath(); ctx.fill(); continue;}
+    if(it.k==='mean') marker('mean',x,L.b+2,s); else if(it.k==='median') marker('median',x,L.b,s); else marker('mode',x,L.b,s);}
+  // pills
+  const pad=fs*0.55, h=Math.round(fs*1.45), gapSw=fs*1.9;
+  const pills=groups.map(g=>{
+    const parts=[]; g.items.forEach((it,i)=>{if(i) parts.push({t:' = ',c:TK.muted}); parts.push({t:it.name,c:statColor(it.k)});});
+    const vtxt=g.items[0].txt; parts.push({t:'  '+vtxt,c:TK.ink,num:true});
+    const x=X(g.items[0].x); const off=x>L.r+1?1:(x<L.l-1?-1:0);
+    if(off===1) parts.push({t:'  →',c:TK.ink}); if(off===-1) parts.unshift({t:'←  ',c:TK.ink});
+    font(700,fs); let w=pad*2+gapSw; for(const p of parts) p.w=ctx.measureText(p.t).width, w+=p.w;
+    return {g,parts,w,x,off,keys:g.items.map(i=>i.k)};
+  }).sort((a,b)=>a.x-b.x);
+  const rows=[-1e9,-1e9,-1e9]; // right edge per row; row 2 is closest to the plot
+  for(const p of pills){
+    let left=p.off===1?W-p.w-2:(p.off===-1?2:clamp(p.x-p.w/2,2,W-p.w-2));
+    let row=-1; for(let r=2;r>=0;r--){ if(left>=rows[r]+8){row=r;break;} }
+    if(row<0){ let best=2; for(let r=0;r<3;r++) if(rows[r]<rows[best]) best=r; row=best; left=Math.min(W-p.w-2,rows[row]+8); }
+    rows[row]=left+p.w; p.left=left; p.row=row;
+  }
+  for(const p of pills){
+    const y=4+p.row*L.rowH, cx=clamp(p.x,L.l,L.r);
+    const anchor=clamp(cx,p.left+h*0.5,p.left+p.w-h*0.5);
+    ctx.strokeStyle=statColor(p.keys[0]); ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(anchor,y+h); ctx.lineTo(cx,L.t-6); ctx.stroke();
+  }
+  for(const p of pills){
+    const y=4+p.row*L.rowH;
+    ctx.save(); ctx.shadowColor=statColor(p.keys[0]); ctx.shadowBlur=14; roundRect(p.left,y,p.w,h,h/2); ctx.fillStyle=TK.surface; ctx.fill(); ctx.restore(); ctx.lineWidth=2.5; ctx.strokeStyle=statColor(p.keys[0]); ctx.stroke();
+    // line-style swatch(es)
+    const sx=p.left+pad, sy=y+h/2, sw=gapSw-fs*0.5;
+    p.keys.forEach((k,i)=>{const yy=sy+(i-(p.keys.length-1)/2)*Math.min(7,h/(p.keys.length+1)); const st=STYLE[k]; ctx.save(); ctx.strokeStyle=statColor(k); ctx.lineWidth=p.keys.length>1?3:4; ctx.setLineDash(k==='median'?[7,4]:k==='mode'?[0.1,6]:[]); ctx.lineCap=st.cap||'butt'; ctx.beginPath(); ctx.moveTo(sx,yy); ctx.lineTo(sx+sw,yy); ctx.stroke(); ctx.restore();});
+    let tx=p.left+pad+gapSw; font(700,fs); ctx.textAlign='left'; ctx.textBaseline='middle';
+    for(const part of p.parts){ctx.fillStyle=part.c; ctx.fillText(part.t,tx,y+h/2+1); tx+=part.w;}
+  }
+  // note when all three coincide
+  if(groups.length===1&&items.length===3){
+    const p=pills[0]; font(600,Math.round(fs*0.95)); ctx.fillStyle=TK.muted; ctx.textBaseline='middle';
+    const note='three lines on one spot'; const nw=ctx.measureText(note).width;
+    const y=4+p.row*L.rowH+h/2;
+    if(p.left+p.w+12+nw<W-4){ctx.textAlign='left'; ctx.fillText('← '+note,p.left+p.w+12,y);} else if(p.left-12-nw>4){ctx.textAlign='right'; ctx.fillText(note+' →',p.left-12,y);}
+  }
+}
+
+function drawHover(){
+  const m=T.mode, fs=L.fs; let x=null, pinned=false;
+  if(hover&&!drag) x=hover.v; else if(T.pin!=null&&m!=='outliers'){x=T.pin; pinned=true;}
+  if(x==null||x<A.lo||x>A.hi) return;
+  let lines, dens;
+  if(m==='outliers'){const st=cur.st; dens=cur.ys[Math.round((X(x)-L.l)/(L.r-L.l)*(L.np-1))]||0;
+    let below=0; for(const v of st.sorted) if(v<x) below++; const z=st.sd>0?(x-st.mean)/st.sd:0;
+    lines=[`Income ${money(x)}`,`z = ${sgn(z,2)}`,`${Math.round(below/st.n*100)}% earn less`];}
+  else {const an=cur.an; dens=an.f(x)/an.Z; const z=(x-an.mean)/an.sd; lines=[`Score ${f1(x)}`,`z = ${sgn(z,2)}`,`Percentile ${pct(cdfAt(an,x))}`];}
+  const px=X(x), py=Y(dens);
+  ctx.save(); ctx.strokeStyle=TK.ink; ctx.globalAlpha=0.7; ctx.lineWidth=1.5; ctx.setLineDash([3,4]); ctx.beginPath(); ctx.moveTo(px,L.b); ctx.lineTo(px,L.t); ctx.stroke(); ctx.restore();
+  ctx.beginPath(); ctx.arc(px,Math.max(L.t,py),fs*0.32,0,Math.PI*2); ctx.fillStyle=TK.ink; ctx.fill(); ctx.lineWidth=2.5; ctx.strokeStyle=TK.surface; ctx.stroke();
+  font(700,fs); const w=Math.max(...lines.map(t=>ctx.measureText(t).width))+fs*1.2, lh=fs*1.3, h=lines.length*lh+fs*0.7;
+  let bx=px+fs*0.7; if(bx+w>W-4) bx=px-fs*0.7-w; bx=clamp(bx,4,W-w-4);
+  const by=L.t+fs*0.4;
+  roundRect(bx,by,w,h,10); ctx.fillStyle=TK.surface; ctx.globalAlpha=0.96; ctx.fill(); ctx.globalAlpha=1; ctx.strokeStyle=TK.ink; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.textAlign='left'; ctx.textBaseline='top';
+  lines.forEach((t,i)=>{font(i?600:750,fs); ctx.fillStyle=i?TK.muted:TK.ink; ctx.fillText(t,bx+fs*0.6,by+fs*0.4+i*lh);});
+}
+
+/* ================= DOM read-outs ================= */
+let lastDom='';
+function updateDom(){
+  const m=T.mode; const {items,fmt}=statItems();
+  const mean=items[0], med=items[1], modes=items.filter(i=>i.k==='mode');
+  const set=(id,t)=>{const e=$(id); if(e.textContent!==t) e.textContent=t;};
+  set('vMean',mean.txt); set('vMedian',med.txt); set('vMode',modes.map(x=>x.txt).join(' & '));
+  if(m==='outliers'){
+    const b=60, d=v=>{const x=v-b; return Math.abs(x)<0.05?'no change':(x>0?'+':MINUS)+money(Math.abs(x));};
+    set('dMean',d(A.num.mean)); set('dMedian',d(A.num.median)); set('dMode',d(A.num.mode));
+    set('wMean','the average: total income ÷ number of people');
+    const xh=`<span>People <b>${cur.st.n}</b></span><span>SD <b>${money(cur.st.sd)}</b></span><span>Right column: change since the first 25</span>`;
+    if($('extras').innerHTML!==xh) $('extras').innerHTML=xh;
+  } else {
+    set('dMean',''); set('dMedian',''); set('dMode',''); set('wMean','the average: add everything up, divide by how many');
+    const an=cur.an; const html=`<span>SD <b>${an.sd.toFixed(2)}</b></span><span>Skewness <b>${sgn(Math.abs(an.skew)<0.005?0:an.skew,2)}</b></span><span>Excess kurtosis <b>${sgn(Math.abs(an.exkurt)<0.005?0:an.exkurt,2)}</b></span>`;
+    if($('extras').innerHTML!==html) $('extras').innerHTML=html;
+  }
+  // shape badge
+  let name='';
+  if(m==='center') name='Normal curve (symmetric)';
+  else if(m==='outliers') name='Yearly income of people in a bar';
+  else if(m==='skew'){const s=cur.an.skew; name=Math.abs(s)<0.03?'Symmetric':(s>0?'Positively skewed (right-skewed)':'Negatively skewed (left-skewed)');}
+  else if(m==='kurt'){const e=cur.an.exkurt; name=e>0.2?'Leptokurtic: peaked, heavy tails':(e<-0.2?'Platykurtic: flat, thin tails':'Mesokurtic: the normal shape');}
+  else if(m==='spread') name=`Normal curve, mean 100, SD ${A.sigma.toFixed(1)}`;
+  else if(m==='bimodal') name=cur.an.modes.length>1?'Bimodal: two modes':'Unimodal: one mode';
+  set('shapeName',name);
+  // order line from the true values
+  const OI={mean:0,median:1,mode:2}; const tv=items.map(i=>({k:i.k,name:i.name,key:i.key,v:i.tv})).sort((a,b)=>a.key===b.key?OI[a.k]-OI[b.k]:a.v-b.v);
+  let html='';
+  if(m==='kurt'){ html='Same mean (100) and same SD (15) as the dashed normal curve'; }
+  else if(m==='spread'){ html='68.27% within ±1 SD · 95.45% within ±2 SD · 99.73% within ±3 SD'; }
+  else { tv.forEach((t,i)=>{ if(i) html+=tv[i-1].key===t.key?' = ':' < '; html+=`<span class="c-${t.k}">${t.name}</span>`; });
+    if(m==='bimodal'&&tv.filter(t=>t.k==='mode').length>1) html=html.replace(/Mode/,'Mode 1').replace(/(Mode)(?!.*Mode)/,'Mode 2'); }
+  if(html!==lastDom){$('shapeOrder').innerHTML=html; lastDom=html;}
+  // control read-outs
+  if(m==='skew') set('skewRead',`${sgn(Math.abs(cur.an.skew)<0.005?0:cur.an.skew,2)}`);
+  if(m==='kurt') set('kurtRead',`${sgn(Math.abs(cur.an.exkurt)<0.005?0:cur.an.exkurt,2)}`);
+  if(m==='spread'){ set('sdRead',A.sigma.toFixed(1)); const v=parseFloat($('scoreIn').value); if(isFinite(v)){const z=(v-100)/T.sigma; set('scoreRead',`z = ${sgn(z,2)} · percentile ${pct(Phi(z))}`);} else set('scoreRead',''); }
+  if(m==='bimodal') set('sepRead',`${(100-T.sep).toFixed(1)} and ${(100+T.sep).toFixed(1)}`);
+}
+
+/* ================= pointer ================= */
+function evPos(e){const r=cv.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};}
+function inPlot(p){return p.x>=L.l-6&&p.x<=L.r+6&&p.y>=L.t-L.rowH&&p.y<=H;}
+function snapIncome(v){v=Math.max(0,v); if(A.hi<=400) return Math.round(v); const mag=Math.pow(10,Math.floor(Math.log10(Math.max(1,v)))-1); return Math.round(v/mag)*mag;}
+cv.addEventListener('pointermove',e=>{const p=evPos(e);
+  if(drag){const d=T.data.find(d=>d.id===drag.id); if(d){d.v=snapIncome(clamp(V(p.x),A.lo,A.hi));} hover={v:d?d.v:V(p.x)}; return;}
+  if(inPlot(p)) hover={v:clamp(V(p.x),A.lo,A.hi)}; else hover=null;
+  if(T.mode==='outliers'){let over=false; (A.dotPos||new Map()).forEach(q=>{if(Math.hypot(q.x-p.x,q.y-p.y)<q.r+6) over=true;}); cv.style.cursor=over?'grab':'';}
+});
+cv.addEventListener('pointerleave',()=>{if(!drag) hover=null;});
+cv.addEventListener('pointerdown',e=>{const p=evPos(e); if(!inPlot(p)) return;
+  if(T.mode==='outliers'){
+    let hit=null,bd=1e9; (A.dotPos||new Map()).forEach((q,id)=>{const dd=Math.hypot(q.x-p.x,q.y-p.y); if(dd<q.r+8&&dd<bd){bd=dd;hit=id;}});
+    if(!hit){ hit=addPoint(snapIncome(clamp(V(p.x),A.lo,A.hi)),'added'); }
+    const d=T.data.find(d=>d.id===hit); if(d&&d.kind==='base'){d.kind='added';}
+    drag={id:hit}; cv.classList.add('grabbing'); try{cv.setPointerCapture(e.pointerId);}catch(_){}
+    e.preventDefault();
+  } else { T.pin=clamp(V(p.x),A.lo,A.hi); if(T.mode==='spread') $('scoreIn').value=Math.round(T.pin); if(e.pointerType!=='mouse') hover=null; }
+});
+const endDrag=()=>{if(drag){drag=null;cv.classList.remove('grabbing');}};
+cv.addEventListener('pointerup',endDrag); cv.addEventListener('pointercancel',endDrag);
+
+/* ================= loop ================= */
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(0.05,Math.max(0,(now-last)/1000)); last=now;
+  try{ computeLayout(); update(dt); draw(now); updateDom(); }catch(err){ console.error(err); }
+  requestAnimationFrame(frame);
+}
+readTokens();
+try{ new ResizeObserver(()=>resize()).observe(cv.parentElement); }catch(e){ window.addEventListener('resize',resize); }
+resize(); computeLayout();
+A.firstFade=true; (function(){function h(){var m=/step=(\d+)/.exec(location.hash||'');return m?Math.min(+m[1],STEPS.length-1):0;}goStep(h());window.addEventListener('hashchange',function(){goStep(h());});})(); A.snap=null; A.fadeStart=performance.now();
+requestAnimationFrame(frame);
+// test hook (read-only)
+window.__NCE={state:()=>({mode:T.mode,step,cur:cur&&cur.kind==='curve'?{mean:cur.an.mean,median:cur.an.median,modes:cur.an.modes,sd:cur.an.sd,skew:cur.an.skew,exkurt:cur.an.exkurt}:cur&&{mean:cur.st.mean,median:cur.st.median,modes:cur.st.modes,sd:cur.st.sd,n:cur.st.n}}),go:goStep,T,phi:Phi};
+})();
+</script>
+
+</body></html>

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teaching Repository · Dr. Kevin R. Kulic, Ph.D.</title>
+<meta name="description" content="A repository of Dr. Kevin R. Kulic, Ph.D.'s teaching methods and files for review, including the faculty workshop 'You are the expert. Claude is the tool.'">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--navy:#0A1F38;--navy2:#0F2A4A;--gold:#C9A54C;--cream:#F6F4EE;--ink:#1B2330;--line:#2E4C70;--blue:#1E4C80;--mute:#B9C6D6}
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:'Public Sans',system-ui,sans-serif;color:var(--ink);background:var(--cream)}
+  a{color:var(--navy2)}
+  .serif{font-family:'Source Serif 4',Georgia,serif}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 32px}
+  header{background:var(--navy);color:#fff;border-bottom:4px solid var(--gold)}
+  header .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding-top:18px;padding-bottom:18px}
+  .brand{display:flex;align-items:center;gap:14px;color:#fff;text-decoration:none}
+  .mono{width:44px;height:44px;border:2px solid var(--gold);display:flex;align-items:center;justify-content:center;font-family:'Source Serif 4',serif;font-weight:600;font-size:18px;color:var(--gold)}
+  .brand .t1{font-family:'Source Serif 4',serif;font-size:20px;font-weight:600}
+  .brand .t2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+  nav a{color:#fff;text-decoration:none;font-size:15px;font-weight:500;padding:12px 14px;display:inline-block}
+  nav a:hover{color:var(--gold)}
+  .hero{background:var(--navy2);color:#fff}
+  .kick{font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);font-weight:700;margin:0 0 14px}
+  .lede{margin:0;font-family:'Source Serif 4',serif;font-size:24px;line-height:1.4;color:#D6DEE8;max-width:820px}
+  .top{padding:56px 0 40px}
+  .work{background:var(--navy2);color:#fff;border-bottom:1px solid var(--line)}
+  .work .wrap{display:flex;flex-wrap:wrap;gap:48px;align-items:flex-start;padding:8px 32px 72px}
+  .wcol{flex:1 1 460px;min-width:0}
+  .wcol h1{margin:0;font-family:'Source Serif 4',serif;font-weight:600;font-size:54px;line-height:1.06}
+  .wcol .ital{margin:14px 0 0;font-family:'Source Serif 4',serif;font-style:italic;font-size:24px;color:#D6DEE8}
+  dl.meta{margin:32px 0 0;display:grid;grid-template-columns:140px minmax(0,1fr);row-gap:12px;column-gap:20px;font-size:17px;line-height:1.5;border-top:1px solid var(--line);padding-top:22px}
+  dl.meta dt{color:var(--gold);font-weight:600}
+  dl.meta dd{margin:0}
+  .blurb{margin:28px 0 0;font-size:17px;line-height:1.6;color:#D6DEE8;max-width:560px}
+  .btns{display:flex;flex-wrap:wrap;gap:14px;margin-top:30px}
+  .btn{text-decoration:none;font-weight:700;font-size:16px;padding:15px 24px;display:inline-block}
+  .btn.gold{background:var(--gold);color:var(--navy)}
+  .btn.ghost{border:2px solid #fff;color:#fff;font-weight:600;padding:13px 20px}
+  .note{margin:12px 0 0;font-size:14px;color:var(--mute)}
+  .gcol{flex:1 1 440px;min-width:0;display:flex;flex-direction:column;gap:12px}
+  .cover{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;border:1px solid var(--line)}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .gthumb{position:relative;border:1px solid var(--line);overflow:hidden}
+  .gthumb img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+  .gthumb .cap{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(10,31,56,.85));color:#fff;font-size:11px;font-weight:600;padding:16px 8px 6px;line-height:1.2}
+  .gcap{margin:0;font-size:14px;color:var(--mute)}
+  .open{padding:72px 0}
+  .open .kick2{color:var(--blue);font-weight:700}
+  .open h2{margin:0 0 12px;font-family:'Source Serif 4',serif;font-weight:600;font-size:38px;color:var(--navy)}
+  .open .sub{margin:0 0 36px;font-size:17px;line-height:1.6;color:#3A4452;max-width:760px}
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px}
+  .step{background:#fff;border:1px solid #D9D4C7;padding:28px}
+  .step h3{margin:14px 0 8px;font-family:'Source Serif 4',serif;font-size:22px;font-weight:600;color:var(--navy)}
+  .step p{margin:0;font-size:16px;line-height:1.6;color:#3A4452}
+  .lms{margin:28px 0 0;font-size:16px;line-height:1.6;color:#3A4452}
+  footer{background:var(--navy);color:var(--mute);border-top:4px solid var(--gold)}
+  footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;font-size:14px;line-height:1.6;padding:40px 32px}
+  footer b{color:#fff}
+  footer a{color:var(--gold)}
+  @media(max-width:640px){.wcol h1{font-size:38px}.lede{font-size:20px}.open h2{font-size:28px}.wrap{padding:0 20px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <span class="mono">KK</span>
+      <span style="display:flex;flex-direction:column;line-height:1.2">
+        <span class="t1">Teaching Repository</span>
+        <span class="t2">Dr. Kevin R. Kulic, Ph.D.</span>
+      </span>
+    </a>
+    <nav aria-label="Main">
+      <a href="#workshop">The workshop</a>
+      <a href="#open">How to open the files</a>
+    </nav>
+  </div>
+</header>
+
+<section id="top" class="hero">
+  <div class="wrap top">
+    <p class="kick">Teaching methods and files for review</p>
+    <p class="lede">A repository of Dr. Kevin R. Kulic, Ph.D.&rsquo;s teaching methods and files for review.</p>
+  </div>
+</section>
+
+<section id="workshop" class="work">
+  <div class="wrap">
+    <div class="wcol">
+      <p class="kick">Faculty workshop &middot; 57 slides</p>
+      <h1>You are the expert. Claude is the tool.</h1>
+      <p class="ital">Building a Course With an AI Collaborator</p>
+      <dl class="meta">
+        <dt>Presented by</dt><dd>Dr. Kevin R. Kulic, Ph.D.</dd>
+        <dt>Date</dt><dd>Thursday, December 10, 2026, 1:00 to 2:00 p.m.</dd>
+        <dt>Where</dt><dd>Main Hall 109, Dobbs Ferry campus, Mercy University, and online via Zoom</dd>
+        <dt>For</dt><dd>The Mercy University AI Salon, a monthly faculty and staff series sponsored by the university&rsquo;s AI Advisory Board and hosted by the Office of the Provost</dd>
+      </dl>
+      <p class="blurb">This workshop shows how a psychology professor built narrated films, interactive labs and full course pages with an AI collaborator, and why the expert still checks every piece.</p>
+      <div class="btns">
+        <a class="btn gold" href="deck/index.html" target="_blank" rel="noopener">Open the deck in your browser</a>
+        <a class="btn ghost" href="downloads/You-Are-the-Expert-57-slides.pdf" target="_blank" rel="noopener">Download the PDF</a>
+        <a class="btn ghost" href="downloads/You-Are-the-Expert-57-slides.zip" download>Download the files (SCORM zip)</a>
+      </div>
+      <p class="note">The deck runs right in your browser, online or off. The SCORM zip (66&nbsp;MB) is for uploading into a learning management system.</p>
+    </div>
+    <div class="gcol">
+      <img class="cover" src="assets/hero.jpg" alt="A still from the workshop deck">
+      <div class="grid3">
+        <div class="gthumb"><img src="assets/g1.jpg" alt="Cocaine and the Brain, a narrated film"><span class="cap">Cocaine and the Brain</span></div>
+        <div class="gthumb"><img src="assets/g2.jpg" alt="The Neuron in Action, a 3D film"><span class="cap">The Neuron in Action</span></div>
+        <div class="gthumb"><img src="assets/g3.jpg" alt="The 3D Brain Explorer"><span class="cap">The 3D Brain Explorer</span></div>
+      </div>
+      <p class="gcap">Every film and lab in the deck plays right inside it.</p>
+    </div>
+  </div>
+</section>
+
+<section id="open" class="open">
+  <div class="wrap">
+    <p class="kick kick2">How to open the files</p>
+    <h2>Opening the downloaded deck takes three steps.</h2>
+    <p class="sub">You do not need any special software. The deck runs in Safari, Chrome or Edge, with or without the internet.</p>
+    <div class="steps">
+      <div class="step">
+        <svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#1E4C80" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+        <h3>1. Download the zip file.</h3>
+        <p>Click &ldquo;Download the files&rdquo; above.</p>
+      </div>
+      <div class="step">
+        <svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#1E4C80" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6l2 2h10v10H3z"/></svg>
+        <h3>2. Open the folder.</h3>
+        <p>On a Mac, the zip opens into a folder by itself. On Windows, right-click the zip and choose &ldquo;Extract All.&rdquo;</p>
+      </div>
+      <div class="step">
+        <svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#1E4C80" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/></svg>
+        <h3>3. Double-click &ldquo;Start Here.&rdquo;</h3>
+        <p>The deck opens in your browser. Use the green button to go forward and the red button to go back.</p>
+      </div>
+    </div>
+    <p class="lms">Teaching in a learning management system? Upload the zip as a SCORM package without unzipping it.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p style="margin:0"><b>&copy; 2026 Dr. Kevin R. Kulic, Ph.D.</b> All rights reserved.</p>
+    <p style="margin:0">Materials are shared for teaching and review. Questions: <a href="mailto:kkulic@kkulic.com">kkulic@kkulic.com</a></p>
+  </div>
+</footer>
+
+</body>
+</html>

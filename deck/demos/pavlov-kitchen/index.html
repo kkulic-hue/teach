@@ -1,0 +1,352 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Pavlov's Kitchen</title>
+<style>
+/* Layout: one kitchen scene with a control strip under it, a live learning curve, then a reading section and a check */
+:root{
+  --bg:#f5f3ec; --panel:#ffffff; --ink:#1d1a14; --muted:#645c4e; --line:#dcd6c6;
+  --wall:#fbe9c6; --floor:#e6d3a8; --dog:#c58a4a; --dog2:#a8703a; --bell:#e0a91b; --food:#b8442f; --drool:#4a9bd6;
+  --cs:#6b5bd6; --us:#e0457b; --ur:#1c9c8a; --cr:#e38b1b;
+  --display:"Bricolage Grotesque", "Trebuchet MS", sans-serif; --body:"Atkinson Hyperlegible", Verdana, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#15130f; --panel:#1f1c16; --ink:#efe9dc; --muted:#a89f8d; --line:#37322a; --wall:#3a3020; --floor:#4a3b22; --dog:#d1975a; --dog2:#a8703a; --bell:#f0bc3a; --food:#e05a43; --drool:#6cb8f0;
+  --cs:#9c8fff; --us:#ff6b9a; --ur:#3fd1bb; --cr:#f4a640; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15130f; --panel:#1f1c16; --ink:#efe9dc; --muted:#a89f8d; --line:#37322a; --wall:#3a3020; --floor:#4a3b22; --dog:#d1975a; --dog2:#a8703a; --bell:#f0bc3a; --food:#e05a43; --drool:#6cb8f0;
+  --cs:#9c8fff; --us:#ff6b9a; --ur:#3fd1bb; --cr:#f4a640; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.55}
+.wrap{max-width:1000px;margin:0 auto;padding-inline:16px;padding-block:28px 60px;display:grid;gap:26px}
+.kicker{font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--us)}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(32px,6vw,56px);line-height:1.02;margin:.1em 0 .25em;letter-spacing:-.02em;text-wrap:balance}
+h2{font-family:var(--display);font-weight:800;font-size:26px;margin:0}
+h3{font-family:var(--display);font-weight:800;font-size:18px;margin:0}
+.lede{color:var(--muted);max-width:62ch;margin:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:14px}
+canvas{width:100%;height:auto;display:block;border-radius:12px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button{font:700 15px var(--body);border:0;border-radius:10px;padding:11px 16px;cursor:pointer;background:var(--cs);color:#fff}
+button.food{background:var(--us)}
+button.pair{background:var(--ur)}
+button.wait{background:transparent;color:var(--cr);border:2px solid var(--cr)}
+button.plain{background:transparent;color:var(--muted);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible{outline:3px solid var(--cr);outline-offset:2px}
+.terms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:620px){.terms{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.term{border:2px solid var(--line);border-radius:12px;padding:10px 12px;transition:background .2s,border-color .2s,color .2s}
+.term b{font-family:var(--display);font-size:22px;display:block;line-height:1.1}
+.term span{font-size:13px;color:var(--muted);display:block}
+.term.on{color:#fff;border-color:transparent}
+.term.on span{color:#fff;opacity:.9}
+#tCS.on{background:var(--cs)}#tUS.on{background:var(--us)}#tUR.on{background:var(--ur)}#tCR.on{background:var(--cr)}
+.meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:620px){.meters{grid-template-columns:1fr}}
+.meter{background:var(--bg);border-radius:12px;padding:12px}
+.meter b{font-family:var(--display);font-size:30px;display:block;line-height:1.1;font-variant-numeric:tabular-nums}
+.meter span{font-size:13px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.story{font-size:15px;color:var(--muted);max-width:66ch;margin:0}
+.story b{color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:760px){.two{grid-template-columns:1fr}}
+.box{background:var(--bg);border-radius:12px;padding:14px;display:grid;gap:8px;font-size:15px}
+.box p{margin:0}
+.q{display:grid;gap:8px}.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts button{background:var(--bg);color:var(--ink);font-weight:400}
+.opts button.right{background:var(--ur);color:#fff}.opts button.wrong{background:var(--us);color:#fff}
+.fb{font-size:14px;color:var(--muted);min-height:1.3em}
+.post{border-left:4px solid var(--cr);padding-left:12px;font-size:15px}
+footer{font-size:13px;color:var(--muted)}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="kicker">PSYN 101 · Ch. 6 Learning · PSYN 316 · Ch. 12 Behaviorism</div>
+  <h1>Pavlov's Kitchen</h1>
+  <p class="lede">A dog, a bell, and a bowl of food. Run the trials yourself and watch a sound that meant nothing start to make the dog drool.</p>
+</header>
+
+<section class="card" aria-labelledby="s1">
+  <h2 id="s1">Train the dog</h2>
+  <canvas id="scene" width="900" height="400" aria-label="Animated kitchen with a dog, a bell, and a food bowl. Drool drops show how strongly the dog responds."></canvas>
+  <div class="controls">
+    <button id="bell" aria-label="Ring the bell only">Bell only</button>
+    <button id="food" class="food" aria-label="Give food only">Food only</button>
+    <button id="pair" class="pair" aria-label="Ring the bell, then give food">Bell, then food</button>
+    <button id="wait" class="wait" aria-label="Wait a day, then test the bell">Wait a day</button>
+    <button id="reset" class="plain" aria-label="Start over with an untrained dog">New dog</button>
+  </div>
+  <p class="story" style="margin:0">Click a button more than once to queue trials. Watch the four labels below light up as each thing happens.</p>
+  <div class="terms" aria-live="polite">
+    <div class="term" id="tUS"><b>US</b><span>unconditioned stimulus: the food</span></div>
+    <div class="term" id="tUR"><b>UR</b><span>unconditioned response: drool to food</span></div>
+    <div class="term" id="tCS"><b>CS</b><span>conditioned stimulus: the bell</span></div>
+    <div class="term" id="tCR"><b>CR</b><span>conditioned response: drool to the bell</span></div>
+  </div>
+  <div class="meters">
+    <div class="meter"><b id="mV">0%</b><span>drool to the bell alone (learned strength)</span></div>
+    <div class="meter"><b id="mN">0</b><span>trials so far</span></div>
+    <div class="meter"><b id="mPhase">resting</b><span>what the dog is doing</span></div>
+  </div>
+  <canvas id="chart" width="900" height="260" aria-label="Line chart of learned response strength across trials, with each trial type marked"></canvas>
+  <div class="legend"><span><i style="background:var(--ur)"></i>bell then food</span><span><i style="background:var(--cs)"></i>bell only</span><span><i style="background:var(--us)"></i>food only</span><span><i style="background:var(--cr)"></i>day break</span></div>
+  <p class="story"><b>What happened:</b> Food makes the dog drool without any training. That is the US and UR. The bell starts as a neutral sound. Pair bell and food a few times and the bell alone starts to pull drool. That is <b>acquisition</b>, and it climbs fast at first, then levels off. Ring the bell with no food, over and over, and the drool fades. That is <b>extinction</b>. But extinction does not erase the learning. Wait a day and ring the bell again: some drool comes back on its own. That is <b>spontaneous recovery</b>. The curve here follows a rule used in learning research: each trial changes the strength by a fraction of the gap between where it is and where it is headed (the Rescorla-Wagner model).</p>
+</section>
+
+<section class="card" aria-labelledby="s2">
+  <h2 id="s2">Fear can be learned the same way</h2>
+  <div class="two">
+    <div class="box">
+      <h3>The "Little Albert" study</h3>
+      <p>In 1920, John Watson and Rosalie Rayner ran a conditioning study on an infant known as Albert. Albert was not afraid of a white lab rat. Then, several times, a loud noise was made right as he reached for the rat. After that, the rat alone made him cry and pull away. His fear also spread to other furry things, such as a rabbit and a fur coat. That spread is called <b>generalization</b>.</p>
+      <p>The study would never be approved today. It caused distress to a baby, and there was no plan to undo the fear. It is remembered because it showed that an emotion can be conditioned just like drool.</p>
+    </div>
+    <div class="box">
+      <h3>Map it onto Pavlov's terms</h3>
+      <p><b style="color:var(--us)">US</b>: the loud noise.</p>
+      <p><b style="color:var(--ur)">UR</b>: the startle and crying the noise caused on its own.</p>
+      <p><b style="color:var(--cs)">CS</b>: the white rat, after being paired with the noise.</p>
+      <p><b style="color:var(--cr)">CR</b>: crying and pulling away from the rat alone.</p>
+      <p>Same pattern as the kitchen. The stimulus changed from food to noise, and the response changed from drool to fear. The rule stayed the same.</p>
+    </div>
+  </div>
+  <p class="story"><b>What happened:</b> Many everyday fears and cravings follow this map. A place, a smell, or a sound that was present during something strong can later trigger the feeling on its own.</p>
+</section>
+
+<section class="card" aria-labelledby="s3">
+  <h2 id="s3">Check yourself</h2>
+  <p class="story" style="margin:0">Not graded. Pick the term that fits the underlined part.</p>
+  <div class="q" data-a="2"><b>1. Your phone's notification sound makes you feel a little jolt and reach for it. <u>The notification sound</u> is the:</b><div class="opts"><button>US</button><button>UR</button><button>CS</button><button>CR</button></div><div class="fb"></div></div>
+  <div class="q" data-a="3"><b>2. A song that played a lot when you dated someone now makes you feel sad when it comes on. <u>The sadness when the song plays</u> is the:</b><div class="opts"><button>US</button><button>UR</button><button>CS</button><button>CR</button></div><div class="fb"></div></div>
+  <div class="q" data-a="0"><b>3. You got a stomach bug a few hours after eating tacos. Now the sight of tacos makes you queasy. <u>The stomach bug</u> is the:</b><div class="opts"><button>US</button><button>UR</button><button>CS</button><button>CR</button></div><div class="fb"></div></div>
+  <div class="q" data-a="1"><b>4. At the dentist, the drill hurt and you tensed up. <u>Tensing up from the pain itself</u> is the:</b><div class="opts"><button>US</button><button>UR</button><button>CS</button><button>CR</button></div><div class="fb"></div></div>
+  <div class="q" data-a="0"><b>5. A cat comes running whenever it hears the treat bag crinkle. <u>The treats</u> are the:</b><div class="opts"><button>US</button><button>UR</button><button>CS</button><button>CR</button></div><div class="fb"></div></div>
+  <p class="post"><b>For your post:</b> name one conditioned response in your own life. Say what the CS is, what the US was, and what the CR feels like when it hits.</p>
+</section>
+<footer>Built for PSYN 101 and PSYN 316, Dr. Kulic. The learning curve is a simplified model, not data from a real dog.</footer>
+</div>
+
+<script>
+(function(){
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cv=document.getElementById('scene'),x=cv.getContext('2d'),W=cv.width,H=cv.height;
+const FLOOR=330;
+// learning model
+const A_ACQ=.28,A_EXT=.22,LAMBDA=1;
+let V=0,peak=0,recov=.55,trials=[]; // trials: {type:'P'|'B'|'F'|'W', V}
+function learn(type){
+  if(type==='P'){V+=A_ACQ*(LAMBDA-V);peak=Math.max(peak,V)}
+  else if(type==='B'){V+=A_EXT*(0-V)}
+  else if(type==='W'){if(V<peak){V=V+recov*(peak-V);recov*=.6}}
+  trials.push({type,V});
+}
+// animation state
+let queue=[],phase='idle',pt=0,drops=[],bellSwing=0,bowlX=W+120,tail=0,frame=0,lastT=performance.now(),eyeBlink=0;
+let curResp=0,busy=false;
+const lit={US:0,UR:0,CS:0,CR:0};
+const D=reduce?.45:1; // duration scale
+const BELL_T=1.1*D,FOOD_T=1.4*D,GAP=.35*D;
+function setPhase(p){document.getElementById('mPhase').textContent=p}
+function startTrial(){
+  if(busy||!queue.length)return;busy=true;const type=queue.shift();
+  const bellPart=type==='B'||type==='P',foodPart=type==='F'||type==='P';
+  const seq=[];
+  if(type==='W'){seq.push({name:'night',t:1.2*D});learn('W');seq.push({name:'bell',t:BELL_T,resp:V,lit:{CS:1,CR:V>.06}});seq.push({name:'rest',t:GAP});
+    run(seq,'W');return}
+  if(bellPart)seq.push({name:'bell',t:BELL_T,resp:V,lit:{CS:1,CR:V>.06}});
+  if(foodPart)seq.push({name:'food',t:FOOD_T,resp:1,lit:{US:1,UR:1,CS:bellPart?.5:0}});
+  seq.push({name:'rest',t:GAP});
+  run(seq,type);
+}
+let seqSteps=[],seqI=0,seqType='';
+function run(seq,type){seqSteps=seq;seqI=0;seqType=type;pt=0;phase=seq[0].name;applyStep(seq[0])}
+function applyStep(s){
+  curResp=s.resp||0;Object.keys(lit).forEach(k=>lit[k]=(s.lit&&s.lit[k])?(+s.lit[k]||1):0);
+  if(s.name==='bell'){bellSwing=1;setPhase(curResp>.06?'hears bell, drools':'hears bell')}
+  if(s.name==='food'){setPhase('eats, drools')}
+  if(s.name==='night'){setPhase('sleeping')}
+  if(s.name==='rest'){setPhase('resting')}
+}
+function endTrial(){
+  if(seqType!=='W')learn(seqType);
+  busy=false;phase='idle';curResp=0;Object.keys(lit).forEach(k=>lit[k]=0);setPhase('resting');
+  updateMeters();drawChart();
+  setTimeout(startTrial,60);
+}
+function updateMeters(){document.getElementById('mV').textContent=Math.round(V*100)+'%';document.getElementById('mN').textContent=trials.length;
+  ['US','UR','CS','CR'].forEach(k=>document.getElementById('t'+k).classList.toggle('on',lit[k]>0))}
+function step(dt){
+  frame++;
+  if(phase!=='idle'){pt+=dt;const s=seqSteps[seqI];
+    if(pt>=s.t){seqI++;pt=0;if(seqI>=seqSteps.length){endTrial()}else{phase=seqSteps[seqI].name;applyStep(seqSteps[seqI])}}}
+  // bowl slides in during food, out otherwise
+  const bowlTarget=phase==='food'?600:W+120;bowlX+=(bowlTarget-bowlX)*(reduce?.5:.18);
+  bellSwing*=.94;
+  const excite=phase==='night'?0:curResp;
+  tail+=dt*(3+excite*18);
+  // drool emission
+  const rate=excite*(reduce?10:22); // drops per second
+  if(Math.random()<rate*dt){drops.push({x:445+(Math.random()-.5)*14,y:212,vy:20+Math.random()*30,r:3+excite*3})}
+  drops=drops.filter(d=>{d.vy+=520*dt;d.y+=d.vy*dt;return d.y<FLOOR+6});
+  if(frame%7===0)updateMeters();
+  eyeBlink=(frame%160<6)?1:0;
+}
+function drawBell(){
+  const bx=170,by=90;
+  x.save();x.translate(bx,by);x.rotate(Math.sin(frame*.4)*bellSwing*.35);
+  x.strokeStyle=css('--muted');x.lineWidth=3;x.beginPath();x.moveTo(0,-50);x.lineTo(0,-20);x.stroke();
+  x.fillStyle=css('--bell');x.beginPath();x.moveTo(-26,26);x.quadraticCurveTo(-28,-24,0,-24);x.quadraticCurveTo(28,-24,26,26);x.closePath();x.fill();
+  x.fillRect(-32,24,64,8);x.beginPath();x.arc(0,36,6,0,7);x.fill();
+  x.restore();
+  if(bellSwing>.05){x.strokeStyle=css('--cs');x.lineWidth=3;x.globalAlpha=Math.min(1,bellSwing*1.5);
+    for(let k=1;k<=3;k++){x.beginPath();x.arc(bx,by,40+k*18,-.6,.6);x.stroke();x.beginPath();x.arc(bx,by,40+k*18,Math.PI-.6,Math.PI+.6);x.stroke()}
+    x.globalAlpha=1}
+  x.fillStyle=css('--muted');x.font='700 13px '+css('--body');x.textAlign='center';x.fillText('bell',bx,by+62);
+}
+function drawBowl(){
+  const bx=bowlX,by=FLOOR;
+  x.fillStyle=css('--food');x.beginPath();x.ellipse(bx,by-30,46,12,0,0,7);x.fill();
+  x.fillStyle=css('--muted');x.beginPath();x.moveTo(bx-52,by-28);x.lineTo(bx-40,by);x.lineTo(bx+40,by);x.lineTo(bx+52,by-28);x.closePath();x.fill();
+  x.fillStyle=css('--food');for(let k=0;k<5;k++){x.beginPath();x.arc(bx-24+k*12,by-36-(k%2)*6,6,0,7);x.fill()}
+  x.fillStyle=css('--muted');x.font='700 13px '+css('--body');x.textAlign='center';x.fillText('food',bx,by+18);
+}
+function drawDog(){
+  const night=phase==='night';
+  const lean=phase==='food'?14:0;
+  x.save();x.translate(lean,0);
+  // tail
+  x.strokeStyle=css('--dog');x.lineWidth=12;x.lineCap='round';x.beginPath();x.moveTo(275,255);x.quadraticCurveTo(240,230+Math.sin(tail)*22,215,235+Math.sin(tail)*30);x.stroke();
+  // body
+  x.fillStyle=css('--dog');x.beginPath();x.ellipse(350,270,95,58,0,0,7);x.fill();
+  // legs
+  x.fillStyle=css('--dog2');[[290,300],[325,305],[385,305],[420,300]].forEach(([lx,ly])=>{x.beginPath();x.roundRect?x.roundRect(lx-11,ly,22,FLOOR-ly,8):x.rect(lx-11,ly,22,FLOOR-ly);x.fill()});
+  // neck + head
+  x.fillStyle=css('--dog');x.beginPath();x.ellipse(415,225,40,42,0,0,7);x.fill();
+  x.beginPath();x.ellipse(430,180,48,44,0,0,7);x.fill();
+  // ear
+  x.fillStyle=css('--dog2');x.beginPath();x.ellipse(396,190,22,44,.35,0,7);x.fill();
+  // snout
+  x.fillStyle=css('--dog');x.beginPath();x.ellipse(462,196,32,22,0,0,7);x.fill();
+  x.fillStyle='#2b1d10';x.beginPath();x.arc(486,190,7,0,7);x.fill();
+  // eye
+  if(night||eyeBlink){x.strokeStyle='#2b1d10';x.lineWidth=3;x.beginPath();x.moveTo(438,168);x.lineTo(452,170);x.stroke()}
+  else{x.fillStyle='#fff';x.beginPath();x.arc(446,170,8,0,7);x.fill();x.fillStyle='#2b1d10';x.beginPath();x.arc(448,171,4,0,7);x.fill()}
+  // mouth + tongue
+  const open=Math.min(1,curResp*1.2+(phase==='food'?.6:0));
+  x.strokeStyle=css('--dog2');x.lineWidth=3;x.beginPath();x.moveTo(452,208);x.quadraticCurveTo(468,214+open*6,484,206);x.stroke();
+  if(open>.3){x.fillStyle=css('--us');x.beginPath();x.ellipse(468,214+open*4,8,6+open*6,0,0,7);x.fill()}
+  x.restore();
+  if(night){x.fillStyle=css('--muted');x.font='700 22px '+css('--display');x.textAlign='left';x.fillText('z z z',470,120)}
+}
+function drawScene(){
+  x.clearRect(0,0,W,H);
+  x.fillStyle=css('--wall');x.fillRect(0,0,W,FLOOR);
+  x.fillStyle=css('--floor');x.fillRect(0,FLOOR,W,H-FLOOR);
+  // tile lines
+  x.strokeStyle=css('--line');x.lineWidth=1;for(let k=0;k<W;k+=90){x.beginPath();x.moveTo(k,FLOOR);x.lineTo(k,H);x.stroke()}
+  if(phase==='night'){x.fillStyle='rgba(10,10,40,.45)';x.fillRect(0,0,W,H)}
+  drawBell();drawBowl();drawDog();
+  // drool
+  x.fillStyle=css('--drool');drops.forEach(d=>{x.beginPath();x.moveTo(d.x,d.y-d.r*2);x.quadraticCurveTo(d.x+d.r,d.y,d.x,d.y+d.r);x.quadraticCurveTo(d.x-d.r,d.y,d.x,d.y-d.r*2);x.fill()});
+  // response readout in scene
+  x.fillStyle=css('--muted');x.font='700 13px '+css('--body');x.textAlign='left';
+  x.fillText('drool right now: '+Math.round(curResp*100)+'%',16,H-12);
+  if(phase==='night'){x.fillStyle=css('--ink');x.textAlign='center';x.font='700 16px '+css('--body');x.fillText('the next day…',W/2,40)}
+}
+// chart
+const cc=document.getElementById('chart'),c=cc.getContext('2d');
+function drawChart(){
+  const w=cc.width,h=cc.height,l=54,r=16,t=18,b=44;
+  c.clearRect(0,0,w,h);
+  const n=Math.max(20,trials.length+1);
+  const X=i=>l+(i)/(n)*(w-l-r),Y=v=>h-b-v*(h-b-t);
+  c.strokeStyle=css('--line');c.fillStyle=css('--muted');c.font='12px '+css('--body');c.lineWidth=1;
+  for(let v=0;v<=1.001;v+=.25){const y=Y(v);c.beginPath();c.moveTo(l,y);c.lineTo(w-r,y);c.stroke();c.textAlign='right';c.fillText(Math.round(v*100)+'%',l-8,y+4)}
+  c.textAlign='center';const stepX=n>40?10:5;for(let i=0;i<=n;i+=stepX){if(i>0)c.fillText(i,X(i),h-b+16)}
+  c.fillText('trial number',(l+w-r)/2,h-6);
+  c.save();c.translate(14,(t+h-b)/2);c.rotate(-Math.PI/2);c.fillText('drool to bell (learned strength)',0,0);c.restore();
+  // day breaks
+  trials.forEach((tr,i)=>{if(tr.type==='W'){c.strokeStyle=css('--cr');c.setLineDash([5,4]);c.lineWidth=2;c.beginPath();c.moveTo(X(i+1),t);c.lineTo(X(i+1),h-b);c.stroke();c.setLineDash([]);c.fillStyle=css('--cr');c.textAlign='center';c.fillText('next day',X(i+1),t-4)}});
+  // line
+  const col={P:css('--ur'),B:css('--cs'),F:css('--us'),W:css('--cr')};
+  c.beginPath();c.moveTo(X(0),Y(0));trials.forEach((tr,i)=>c.lineTo(X(i+1),Y(tr.V)));c.strokeStyle=css('--ink');c.lineWidth=2;c.globalAlpha=.55;c.stroke();c.globalAlpha=1;
+  trials.forEach((tr,i)=>{c.fillStyle=col[tr.type];c.beginPath();c.arc(X(i+1),Y(tr.V),tr.type==='W'?4:5.5,0,7);c.fill()});
+  if(!trials.length){c.fillStyle=css('--muted');c.textAlign='center';c.font='700 15px '+css('--body');c.fillText('No trials yet. Ring the bell, give food, or pair them.',(l+w-r)/2,(t+h-b)/2)}
+}
+// controls
+function enqueue(type){queue.push(type);startTrial()}
+document.getElementById('bell').onclick=()=>enqueue('B');
+document.getElementById('food').onclick=()=>enqueue('F');
+document.getElementById('pair').onclick=()=>enqueue('P');
+document.getElementById('wait').onclick=()=>enqueue('W');
+document.getElementById('reset').onclick=()=>{queue=[];V=0;peak=0;recov=.55;trials=[];busy=false;phase='idle';curResp=0;drops=[];Object.keys(lit).forEach(k=>lit[k]=0);setPhase('resting');updateMeters();drawChart()};
+// sample run so the page has a story at rest
+'PPPPPPPPBBBBBBBBWBBB'.split('').forEach(learn);
+updateMeters();drawChart();
+(function loop(now){const dt=Math.min(.05,(now-lastT)/1000)||0;lastT=now;step(dt);drawScene();requestAnimationFrame(loop)})(performance.now());
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawChart);
+/* quiz */
+const why=['Right. The sound was neutral until it got paired with messages. Now it triggers a response on its own.','Right. The sadness is a learned response to a once-neutral song.','Right. The bug caused nausea on its own, with no learning needed. That makes it the US.','Right. Pain causes tensing without any learning. That is the UR.','Right. Treats work without training. The crinkle is the CS, and running is the CR.'];
+document.querySelectorAll('.q').forEach((q,qi)=>{const a=+q.dataset.a,bs=[...q.querySelectorAll('.opts button')],fb=q.querySelector('.fb');
+  bs.forEach((b,i)=>{b.id='q'+(qi+1)+'o'+i;b.onclick=()=>{bs.forEach(z=>z.className='');b.className=i===a?'right':'wrong';fb.textContent=i===a?why[qi]:'Not quite. Ask: did this work before any learning (US, UR) or only after pairing (CS, CR)?'}})});
+})();
+</script>
+
+</body></html>

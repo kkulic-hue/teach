@@ -1,0 +1,737 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Disorder Detective</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#eff0ec; --panel:#ffffff; --panel2:#f5f6f2; --panel3:#e5e7e0;
+  --ink:#1a2026; --muted:#525b65; --faint:#78808a;
+  --line:#d8dbd2; --line2:#b9beb3;
+  --accent:#1f6f78; --accentink:#ffffff; --focus:#2f6fe0;
+  --d1:#7a4ab8; --d2:#c7561c; --d3:#2f6db5; --d4:#bf3a2e;
+  --bio:#2f7d4f; --psy:#3a5fc4; --soc:#c7561c;
+  --biobg:#e1f1e6; --psybg:#e4eafa; --socbg:#fbe9dd;
+  --you:#1f6f78; --ref:#c98410;
+  --ok:#23804a; --okbg:#e2f3e8; --bad:#bf3a2e; --badbg:#fae5e2; --warnbg:#fdf2dc; --warn:#9a6205;
+  --paper:#fbf8f0; --paperline:#e6dfcc;
+  --shadow:0 16px 40px -28px rgba(30,30,40,.5);
+  --display:"Fraunces","Iowan Old Style","Palatino Linotype",Georgia,serif;
+  --text:"Atkinson Hyperlegible","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#101418; --panel:#171c21; --panel2:#1d2329; --panel3:#262e36;
+    --ink:#e8ecef; --muted:#a8b1ba; --faint:#7d8792;
+    --line:#29313a; --line2:#3f4954;
+    --accent:#5cc6cf; --accentink:#06262a; --focus:#8ab4ff;
+    --d1:#b896f0; --d2:#f39052; --d3:#79aef5; --d4:#ff8a7c;
+    --bio:#62c98a; --psy:#8ea8ff; --soc:#f39052;
+    --biobg:#13301f; --psybg:#1a2342; --socbg:#33200f;
+    --you:#5cc6cf; --ref:#f2b544;
+    --ok:#62d18e; --okbg:#143222; --bad:#ff8a7c; --badbg:#3a1714; --warnbg:#35280e; --warn:#f2b544;
+    --paper:#1e2226; --paperline:#343a40;
+    --shadow:0 16px 40px -28px rgba(0,0,0,.9);
+  }
+}
+:root[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#101418; --panel:#171c21; --panel2:#1d2329; --panel3:#262e36;
+    --ink:#e8ecef; --muted:#a8b1ba; --faint:#7d8792;
+    --line:#29313a; --line2:#3f4954;
+    --accent:#5cc6cf; --accentink:#06262a; --focus:#8ab4ff;
+    --d1:#b896f0; --d2:#f39052; --d3:#79aef5; --d4:#ff8a7c;
+    --bio:#62c98a; --psy:#8ea8ff; --soc:#f39052;
+    --biobg:#13301f; --psybg:#1a2342; --socbg:#33200f;
+    --you:#5cc6cf; --ref:#f2b544;
+    --ok:#62d18e; --okbg:#143222; --bad:#ff8a7c; --badbg:#3a1714; --warnbg:#35280e; --warn:#f2b544;
+    --paper:#1e2226; --paperline:#343a40;
+    --shadow:0 16px 40px -28px rgba(0,0,0,.9);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font-family:var(--text);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 16px 60px}
+header.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:12px}
+.eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0}
+h1{font-family:var(--display);font-weight:600;font-size:clamp(28px,4.2vw,44px);line-height:1.06;margin:.16em 0 .14em;letter-spacing:-.01em;text-wrap:balance}
+h1 em{font-style:normal;color:var(--accent)}
+.lede{color:var(--muted);margin:0;max-width:70ch;font-size:15.5px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.btn{appearance:none;border:1px solid var(--line2);background:var(--panel);border-radius:999px;padding:8px 15px;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;line-height:1.15;text-align:center}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accentink);border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.disclaim{display:flex;gap:10px;align-items:flex-start;background:var(--warnbg);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);border-radius:12px;padding:10px 14px;font-size:14.5px;margin:0 0 12px}
+.disclaim b.k{font-family:var(--mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--warn);flex:none;padding-top:2px}
+.disclaim p{margin:0}
+
+.prog{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);padding:10px 0;margin:0 0 14px;border-bottom:1px solid var(--line)}
+.bar{height:8px;border-radius:99px;background:var(--panel3);overflow:hidden;margin-bottom:10px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--d1),var(--d2),var(--d3),var(--d4));border-radius:99px;transition:width .5s ease}
+.nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.nav::-webkit-scrollbar{display:none}
+.tab{flex:none;appearance:none;border:1px solid var(--line2);background:var(--panel);border-radius:10px;padding:6px 11px;font-size:13.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:7px;color:var(--muted)}
+.tab .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--panel3);color:var(--ink);font-size:12px;font-family:var(--mono)}
+.tab[aria-selected="true"]{border-color:var(--ink);color:var(--ink);box-shadow:inset 0 -3px 0 var(--accent)}
+.tab.done .n{background:var(--ok);color:#fff}
+
+.station{display:none;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:var(--shadow)}
+.station.on{display:block;animation:fin .35s ease both}
+@keyframes fin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (max-width:520px){.station{padding:14px}}
+.st-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-bottom:10px}
+.st-num{font-family:var(--mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:600}
+h2{font-family:var(--display);font-weight:600;font-size:clamp(23px,3vw,32px);margin:0;line-height:1.1}
+h3.sub{font-family:var(--display);font-weight:600;font-size:20px;margin:0 0 6px;line-height:1.2}
+.q{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:12px 14px;margin:6px 0 16px}
+.q .qh{display:flex;gap:12px;align-items:flex-start}
+.q b.tag{font-family:var(--mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);flex:none;padding-top:3px}
+.q p{margin:0;font-size:16.5px}
+@media (max-width:520px){.q .qh{flex-direction:column;gap:2px}}
+.popts{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.popt{appearance:none;border:1px solid var(--line2);background:var(--panel);border-radius:999px;padding:6px 13px;font-size:14px;font-weight:700;cursor:pointer;text-align:left;line-height:1.25}
+.popt[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.popt.right{background:var(--okbg);border-color:var(--ok);color:var(--ink)}
+.popt.wrongpick{background:var(--badbg);border-color:var(--bad);color:var(--ink)}
+.instr{color:var(--muted);font-size:14.5px;margin:0 0 12px}
+.reveal-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;align-items:center}
+.reveal{display:none;margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.reveal.on{display:block;animation:fin .3s ease both}
+.reveal .ans{padding:13px 16px;background:var(--okbg);font-size:16px}
+.reveal .ans>b:first-child{color:var(--ok)}
+.reveal .you{display:block;font-size:13.5px;color:var(--muted);margin-top:4px}
+.reveal .why{padding:13px 16px;background:var(--panel2);font-size:15px}
+.reveal .why h3,.mini-why h3{margin:0 0 4px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.reveal .why p{margin:.35em 0}
+.stepnav{display:flex;justify-content:space-between;gap:8px;margin-top:16px;flex-wrap:wrap}
+.note{font-size:12.5px;color:var(--faint);margin:8px 0 0}
+.illus{display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--warn);background:var(--warnbg);border-radius:5px;padding:1px 7px;font-weight:600;vertical-align:2px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+@media (max-width:880px){.two{grid-template-columns:1fr}}
+.side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.cap{font-size:15.5px;line-height:1.45;padding:12px 14px;border-radius:10px;background:var(--panel2);border:1px solid var(--line)}
+.score{font-family:var(--mono);font-size:14px;color:var(--muted)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.chipbtn{appearance:none;border:1px solid var(--line2);background:var(--panel);border-radius:9px;padding:6px 11px;font-size:13.5px;font-weight:700;cursor:pointer;line-height:1.2}
+.chipbtn[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.chipbtn.solved::after{content:" \2713";color:var(--ok)}
+.chipbtn[aria-pressed="true"].solved::after{color:inherit}
+
+/* ===== Station 1: four Ds ===== */
+.dlegend{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px}
+@media (max-width:760px){.dlegend{grid-template-columns:1fr 1fr}}
+.dl{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--panel2);font-size:13.5px;line-height:1.35;border-top:4px solid var(--c)}
+.dl b{display:block;font-family:var(--display);font-size:17px;color:var(--c);font-weight:600}
+.bcard{border:1px solid var(--paperline);background:var(--paper);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.bcard .bn{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.bcard p{margin:4px 0 0;font-family:var(--display);font-size:19px;line-height:1.35;font-weight:500}
+.sliders{display:grid;gap:12px}
+.sl{display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:4px 12px;align-items:center}
+.sl .sn{font-weight:700;color:var(--c);font-size:15px}
+.sl .sn small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.sl input[type=range]{width:100%;accent-color:var(--c);height:28px;margin:0}
+.ticks{grid-column:2;display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:-6px}
+.ticks span.on{color:var(--ink);font-weight:700}
+.radar{border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:6px}
+.radar svg{display:block;width:100%;height:auto;max-height:340px}
+.keyrow{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);align-items:center}
+.keyrow span{display:inline-flex;align-items:center;gap:6px}
+.kl{width:18px;height:0;border-top:3px solid}
+.kl.dash{border-top-style:dashed}
+.bverdict{border-radius:10px;padding:12px 14px;font-size:15px;border:1px solid var(--line);background:var(--panel2)}
+.bverdict h4{margin:0 0 4px;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.bverdict p{margin:.3em 0}
+.bverdict .m{font-family:var(--mono);font-size:13.5px}
+.bnav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+
+/* ===== Station 2: case files ===== */
+.casefile{border:1px solid var(--paperline);background:var(--paper);border-radius:12px;padding:16px 18px;position:relative}
+.casefile .tabhead{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;border-bottom:1px dashed var(--paperline);padding-bottom:8px;margin-bottom:10px}
+.casefile .cn{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.casefile h3{font-family:var(--display);font-size:22px;margin:0;font-weight:600}
+.casefile .story{font-size:16.5px;line-height:1.6;margin:0}
+.clues{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.clue{appearance:none;border:1.5px dashed var(--line2);background:var(--panel);border-radius:9px;padding:6px 11px;font-size:14px;cursor:pointer;text-align:left;line-height:1.3}
+.clue[aria-pressed="true"]{border-style:solid;border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel));font-weight:700}
+.clue:disabled{cursor:default}
+.clue.key{border-style:solid;border-color:var(--ok);background:var(--okbg)}
+.clue.key.miss{border-style:dashed}
+.clue.ctx{border-style:solid;border-color:var(--line2);background:var(--panel3);color:var(--muted)}
+.clue .mk{font-family:var(--mono);font-size:11.5px;font-weight:600;margin-left:6px;letter-spacing:.04em}
+.clue.key .mk{color:var(--ok)} .clue.ctx .mk{color:var(--muted)}
+.steplab{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:600;margin:14px 0 2px;display:block}
+.crit{border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:12px 14px}
+.crit h4{margin:2px 0 6px;font-family:var(--display);font-size:18px;font-weight:600}
+.crit ul{margin:0;padding-left:1.1em;font-size:14px}
+.crit li{margin:.25em 0}
+.crit .rule{font-size:13px;color:var(--muted);margin:8px 0 0;border-top:1px solid var(--line);padding-top:6px}
+.checklist{display:grid;gap:6px;margin-top:6px}
+.ckl{display:flex;gap:9px;align-items:flex-start;font-size:14.5px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:var(--panel)}
+.ckl i{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px;background:var(--ok);color:#fff}
+.ckl.no i{background:var(--panel3);color:var(--muted)}
+.ckl span em{color:var(--muted);font-style:normal}
+
+/* ===== Station 3: myths ===== */
+.mgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.mgrid{grid-template-columns:1fr}}
+.mcard{border:1px solid var(--line);border-radius:12px;padding:13px 15px;background:var(--panel2);display:flex;flex-direction:column;gap:9px}
+.mcard .stmt{font-family:var(--display);font-size:18px;font-weight:500;line-height:1.35;margin:0}
+.mcard .stmt span{font-family:var(--mono);font-size:12.5px;color:var(--accent);margin-right:8px;font-weight:600}
+.mbtns{display:flex;gap:6px}
+.mb{appearance:none;flex:1;border:1px solid var(--line2);background:var(--panel);border-radius:9px;padding:6px 10px;font-size:14px;font-weight:700;cursor:pointer}
+.mb:disabled{cursor:default}
+.mb.right{background:var(--okbg);border-color:var(--ok)}
+.mb.wrong{background:var(--badbg);border-color:var(--bad);text-decoration:line-through}
+.mcard .ex{display:none;font-size:14.5px;margin:0;padding:9px 11px;border-radius:9px;background:var(--panel);border:1px solid var(--line)}
+.mcard.answered .ex{display:block}
+.mcard .ex b.v{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;margin-right:6px}
+.mcard .ex b.v.myth{color:var(--bad)} .mcard .ex b.v.fact{color:var(--ok)}
+
+/* ===== Station 4: biopsychosocial ===== */
+.venn{border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:6px}
+.venn svg{display:block;width:100%;height:auto;max-height:420px}
+.factors{display:grid;gap:8px}
+.fct{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--panel2);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}
+.fct p{margin:0;font-size:14.5px;line-height:1.35}
+.fct .fb{display:flex;gap:4px}
+.fb button{appearance:none;border:1px solid var(--line2);background:var(--panel);border-radius:8px;width:40px;height:34px;font-size:13px;font-weight:700;cursor:pointer;font-family:var(--mono)}
+.fb button[data-c="b"][aria-pressed="true"]{background:var(--bio);border-color:var(--bio);color:#fff}
+.fb button[data-c="p"][aria-pressed="true"]{background:var(--psy);border-color:var(--psy);color:#fff}
+.fb button[data-c="s"][aria-pressed="true"]{background:var(--soc);border-color:var(--soc);color:#fff}
+:root[data-theme="dark"] .fb button[aria-pressed="true"]{color:#0c0f12!important}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .fb button[aria-pressed="true"]{color:#0c0f12!important}}
+.fct.ok{border-color:var(--ok);background:var(--okbg)}
+.fct.no{border-color:var(--bad);background:var(--badbg)}
+.fct .fx{grid-column:1/-1;font-size:13px;color:var(--muted);display:none}
+.fct.ok .fx,.fct.no .fx{display:block}
+@media (max-width:420px){.fct{grid-template-columns:1fr}.fct .fb{justify-content:flex-start}}
+.lists{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+@media (max-width:640px){.lists{grid-template-columns:1fr}}
+.lst{border-radius:10px;padding:9px 11px;font-size:13.5px;border:1px solid var(--line)}
+.lst h4{margin:0 0 4px;font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+.lst ul{margin:0;padding-left:1.05em}
+.lst.b{background:var(--biobg)} .lst.b h4{color:var(--bio)}
+.lst.p{background:var(--psybg)} .lst.p h4{color:var(--psy)}
+.lst.s{background:var(--socbg)} .lst.s h4{color:var(--soc)}
+.lst .empty{color:var(--muted);font-style:italic}
+
+/* ===== Station 5: support ===== */
+.recap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+@media (max-width:760px){.recap{grid-template-columns:1fr 1fr}}
+.rc{border-radius:12px;padding:12px;background:var(--panel2);border:1px solid var(--line);border-left:5px solid var(--c)}
+.rc b{display:block;font-family:var(--display);font-size:19px;color:var(--c);font-weight:600}
+.rc span{font-size:13.5px;color:var(--muted)}
+.help{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+@media (max-width:760px){.help{grid-template-columns:1fr}}
+.hcard{border-radius:14px;padding:16px 18px;border:1px solid var(--line);background:var(--panel2)}
+.hcard.crisis{background:color-mix(in srgb,var(--accent) 10%,var(--panel));border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.hcard h4{margin:0 0 6px;font-family:var(--display);font-size:21px;font-weight:600;line-height:1.2}
+.hcard p{margin:.35em 0;font-size:15px}
+.big988{font-family:var(--display);font-size:52px;line-height:1;font-weight:700;color:var(--accent);margin:2px 0 4px}
+.takeaways{margin:14px 0 0;padding-left:1.15em;font-size:15px}
+.takeaways li{margin:.3em 0}
+
+footer{margin-top:22px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+footer p{margin:.3em 0}
+
+/* presenter mode */
+body.present{font-size:19px}
+body.present .wrap{max-width:1560px}
+body.present .lede,body.present .tools .hideP{display:none}
+body.present h2{font-size:40px}
+body.present .disclaim{font-size:17px}
+body.present .q p{font-size:22px}
+body.present .btn{font-size:16.5px;padding:10px 18px}
+body.present .popt{font-size:17px;padding:8px 16px}
+body.present .cap,body.present .bverdict{font-size:19px}
+body.present .instr{font-size:17.5px}
+body.present .dl{font-size:16px} body.present .dl b{font-size:21px}
+body.present .bcard p{font-size:25px}
+body.present .sl{grid-template-columns:8.5em minmax(0,1fr)}
+body.present .sl .sn{font-size:18px} body.present .sl .sn small{font-size:14px} body.present .ticks{font-size:14.5px}
+body.present .keyrow{font-size:16px}
+body.present .chipbtn{font-size:16.5px;padding:8px 13px}
+body.present .casefile h3{font-size:28px}
+body.present .casefile .story{font-size:21px}
+body.present .clue{font-size:17px;padding:8px 13px}
+body.present .steplab{font-size:14px}
+body.present .crit h4{font-size:22px} body.present .crit ul{font-size:17px} body.present .crit .rule{font-size:15.5px}
+body.present .ckl{font-size:17.5px}
+body.present .mcard .stmt{font-size:23px} body.present .mb{font-size:17px;padding:8px 12px} body.present .mcard .ex{font-size:17.5px}
+body.present .fct p{font-size:17.5px} body.present .fb button{width:48px;height:40px;font-size:15px} body.present .fct .fx{font-size:15.5px}
+body.present .lst{font-size:16.5px}
+body.present .rc b{font-size:23px} body.present .rc span{font-size:16px}
+body.present .hcard h4{font-size:26px} body.present .hcard p{font-size:18.5px} body.present .big988{font-size:70px}
+body.present .takeaways{font-size:18.5px}
+body.present .reveal .ans{font-size:20px} body.present .reveal .why{font-size:18px}
+body.present .score{font-size:16.5px}
+body.present .two{grid-template-columns:minmax(0,1fr) 430px}
+@media (max-width:880px){body.present .two{grid-template-columns:1fr}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <p class="eyebrow">PSYN 101 · Unit 11: Psychological disorders · Interactive lab</p>
+      <h1>Disorder <em>Detective</em></h1>
+      <p class="lede">Five stations on how psychologists decide when behavior becomes a disorder. At each one, <b>predict</b> first, try the activity, then press <b>Reveal</b> for the answer and why. Every person in these cases is fictional.</p>
+    </div>
+    <div class="tools">
+      <button class="btn" id="presentBtn" aria-pressed="false">Presenter mode</button>
+      <button class="btn hideP" id="themeBtn">Dark theme</button>
+    </div>
+  </header>
+
+  <div class="disclaim" role="note"><b class="k">Learning tool</b><p>This is a learning tool, <b>not a diagnostic test</b>. The criteria here are simplified for teaching. Only a licensed professional, after a full evaluation, can diagnose a psychological disorder. If anything here feels close to home, the last station lists places to talk to someone.</p></div>
+
+  <div class="prog">
+    <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
+    <div class="nav" role="tablist" id="nav"></div>
+  </div>
+
+  <!-- ============ STATION 1 ============ -->
+  <section class="station" id="st0" data-title="The four Ds">
+    <div class="st-head"><span class="st-num">Station 1</span><h2>The four Ds of abnormality</h2></div>
+    <div class="q" data-p="0"><div class="qh"><b class="tag">Predict</b><p>Which <b>one</b> of the four Ds is enough, all by itself, to call a behavior a psychological disorder?</p></div>
+      <div class="popts"><button class="popt" data-v="0">Deviance</button><button class="popt" data-v="1">Dysfunction</button><button class="popt" data-v="2">Distress</button><button class="popt" data-v="3">Danger</button><button class="popt" data-v="4">None of them alone</button></div></div>
+    <div class="dlegend">
+      <div class="dl" style="--c:var(--d1)"><b>Deviance</b>Differs from what is typical in the person's culture and setting.</div>
+      <div class="dl" style="--c:var(--d2)"><b>Dysfunction</b>Gets in the way of daily life: school, work, relationships, self-care.</div>
+      <div class="dl" style="--c:var(--d3)"><b>Distress</b>Causes the person significant emotional pain or upset.</div>
+      <div class="dl" style="--c:var(--d4)"><b>Danger</b>Puts the person or others at risk of harm.</div>
+    </div>
+    <p class="instr">Rate each behavior on all four sliders, then press <b>Compare</b> to see one reasonable rating and what it tells us.</p>
+    <div class="bnav" id="bnav"></div>
+    <div class="two">
+      <div>
+        <div class="bcard"><span class="bn" id="bnum"></span><p id="btext"></p></div>
+        <div class="sliders" id="sliders"></div>
+        <div class="reveal-row" style="margin-top:14px"><button class="btn primary" id="s1cmp">Compare</button><button class="btn" id="s1next">Next behavior →</button><span class="score" id="s1score"></span></div>
+      </div>
+      <div class="side">
+        <div class="radar" id="radar"></div>
+        <div class="keyrow"><span><i class="kl" style="border-color:var(--you)"></i>Your rating</span><span id="refkey" hidden><i class="kl dash" style="border-color:var(--ref)"></i>Reference rating</span></div>
+        <div class="bverdict" id="s1v" aria-live="polite"><p>Set the four sliders, then press <b>Compare</b>.</p></div>
+      </div>
+    </div>
+    <p class="note"><span class="illus">Judgment, not data</span> Reference ratings are one reasonable teaching judgment, not measurements. Reasonable people (and cultures) can disagree, which is part of the lesson.</p>
+    <div class="reveal-row"><button class="btn primary" data-reveal="0">Reveal</button></div>
+    <div class="reveal" id="rv0">
+      <div class="ans"><b>None of them alone.</b> Each D on its own describes plenty of ordinary people. Clinicians look for a <b>pattern</b>: several Ds, intense enough and lasting long enough to matter.<span class="you"></span></div>
+      <div class="why"><h3>Why it happens</h3>
+        <p><b>Deviance</b> depends on culture and context: cosplay, tattoos or speaking in tongues during worship are unusual in some settings and normal in others. <b>Distress</b> is part of normal life (grief, test nerves). <b>Danger</b> can be a freely chosen hobby like free-solo climbing. Even <b>dysfunction</b> can come from a broken leg rather than a psychological problem.</p>
+        <p>That is why no single D is a test. The behaviors that look most like disorders here (the hours of hand-washing, the voices and refusal to eat) score high on <b>several</b> Ds at once. Danger is not required for a disorder, and most people with a disorder are not dangerous to anyone.</p>
+      </div>
+    </div>
+    <div class="stepnav"><span></span><button class="btn" data-go="1">Next: Case files →</button></div>
+  </section>
+
+  <!-- ============ STATION 2 ============ -->
+  <section class="station" id="st1" data-title="Case files">
+    <div class="st-head"><span class="st-num">Station 2</span><h2>Case files</h2><span class="score" id="s2score"></span></div>
+    <p class="instr">Five fictional people. For each one: <b>1.</b> tap the details that match a criterion (use the criteria cards), <b>2.</b> predict which pattern fits best, <b>3.</b> reveal. Not every detail is a symptom.</p>
+    <div class="seg" id="casenav" role="group" aria-label="Choose a case" style="margin-bottom:12px"></div>
+    <div class="two">
+      <div>
+        <div class="casefile">
+          <div class="tabhead"><h3 id="cname"></h3><span class="cn" id="cnum"></span></div>
+          <p class="story" id="cstory"></p>
+        </div>
+        <span class="steplab">Step 1 · Tap the details that match a criterion</span>
+        <div class="clues" id="clues"></div>
+        <div class="q" style="margin-top:14px" data-p="1"><div class="qh"><b class="tag">Predict</b><p>Which pattern fits this person best?</p></div>
+          <div class="popts" id="ddx"></div></div>
+        <div class="reveal-row" style="margin-top:6px"><button class="btn primary" id="s2rev">Reveal this case</button><button class="btn" id="s2reset">Reset this case</button></div>
+        <div class="reveal" id="rvc">
+          <div class="ans" id="rvcans"></div>
+          <div class="why"><h3>Why it fits</h3><div id="rvcwhy"></div><div class="checklist" id="rvcck"></div>
+            <p style="margin-top:10px;font-size:13.5px;color:var(--muted)">A real evaluation also checks that the symptoms are not better explained by a medical condition, a substance or medication, or another disorder, and considers the person's culture and context.</p></div>
+        </div>
+      </div>
+      <div class="side">
+        <span class="lab" style="font-weight:700;font-size:14px">Criteria cards <small style="font-weight:400;color:var(--muted)">(simplified)</small></span>
+        <div class="seg" id="critnav" role="group" aria-label="Criteria card"></div>
+        <div class="crit" id="crit"></div>
+      </div>
+    </div>
+    <p class="note"><span class="illus">Simplified</span> Criteria cards are condensed for an intro course from the DSM-5-TR style of criteria. The real manual has more conditions, exclusions and detail.</p>
+    <div class="stepnav"><button class="btn" data-go="0">← The four Ds</button><button class="btn" data-go="2">Next: Myths vs. facts →</button></div>
+  </section>
+
+  <!-- ============ STATION 3 ============ -->
+  <section class="station" id="st2" data-title="Myths vs. facts">
+    <div class="st-head"><span class="st-num">Station 3</span><h2>Myths vs. facts</h2><span class="score" id="s3score"></span></div>
+    <div class="q" data-p="2"><div class="qh"><b class="tag">Predict</b><p>Below are 8 common statements about mental illness. How many of them do you think are <b>myths</b>?</p></div>
+      <div class="popts"><button class="popt" data-v="0">2</button><button class="popt" data-v="1">4</button><button class="popt" data-v="2">6</button><button class="popt" data-v="3">All 8</button></div></div>
+    <p class="instr">Tap <b>Myth</b> or <b>Fact</b> on each card. You get the explanation as soon as you find the right answer.</p>
+    <div class="mgrid" id="myths"></div>
+    <div class="reveal-row"><button class="btn primary" data-reveal="2">Reveal</button><button class="btn" id="s3reset">Start over</button></div>
+    <div class="reveal" id="rv2">
+      <div class="ans"><b>6 myths, 2 facts.</b> Statements 1, 2, 4, 6, 7 and 8 are myths. Statements 3 and 5 are facts.<span class="you"></span></div>
+      <div class="why"><h3>Why it happens</h3>
+        <p>Myths stick because of <b>vivid examples</b> (news stories and movies focus on rare, dramatic cases), <b>loose everyday language</b> ("I'm so OCD about my desk"), and a wish to believe disorders happen only to <i>other</i> people.</p>
+        <p>Myths have a cost: <b>stigma</b>. When people expect to be judged as weak or dangerous, they are less likely to seek help. Using <b>person-first language</b> ("a person with schizophrenia," not "a schizophrenic") is one small way to keep the person in view, not just the label.</p>
+      </div>
+    </div>
+    <div class="stepnav"><button class="btn" data-go="1">← Case files</button><button class="btn" data-go="3">Next: Biopsychosocial model →</button></div>
+  </section>
+
+  <!-- ============ STATION 4 ============ -->
+  <section class="station" id="st3" data-title="Biopsychosocial">
+    <div class="st-head"><span class="st-num">Station 4</span><h2>Three circles: the biopsychosocial model</h2></div>
+    <div class="q" data-p="3"><div class="qh"><b class="tag">Predict</b><p>Priya (from the case files) has been diagnosed with major depressive disorder. What is the best explanation for her depression?</p></div>
+      <div class="popts"><button class="popt" data-v="0">Her genes</button><button class="popt" data-v="1">Her negative thinking</button><button class="popt" data-v="2">Her stressful move to college</button><button class="popt" data-v="3">Several factors interacting</button></div></div>
+    <p class="instr">Sort each factor in Priya's life into <b style="color:var(--bio)">B</b>iological, <b style="color:var(--psy)">P</b>sychological or <b style="color:var(--soc)">S</b>ocial. Watch her circles fill.</p>
+    <div class="two">
+      <div>
+        <div class="factors" id="factors"></div>
+        <div class="reveal-row" style="margin-top:12px"><button class="btn" id="s4check">Check my sorting</button><button class="btn" id="s4reset">Reset</button><span class="score" id="s4score"></span></div>
+      </div>
+      <div class="side">
+        <div class="venn" id="venn"></div>
+        <div class="lists" id="vlists" style="grid-template-columns:1fr"></div>
+      </div>
+    </div>
+    <p class="note"><span class="illus">Fictional case</span> Priya's factors are invented for teaching. Real cases are assessed by a professional.</p>
+    <div class="reveal-row"><button class="btn primary" data-reveal="3">Reveal</button></div>
+    <div class="reveal" id="rv3">
+      <div class="ans"><b>Several factors interacting.</b> No single circle explains Priya's depression. Risk builds where biological, psychological and social factors overlap.<span class="you"></span></div>
+      <div class="why"><h3>Why it happens</h3>
+        <p>The factors feed each other. A family history may leave Priya more <b>vulnerable</b>. Irregular sleep makes it harder to concentrate, so a low grade feels like proof that "I always fail." Those thoughts make her skip social plans, and losing her dance team removes the people who used to lift her mood.</p>
+        <p>This is also why treatment can work through any circle: <b>biological</b> (medication, regular sleep, exercise), <b>psychological</b> (therapy that challenges "I always fail" thinking) and <b>social</b> (reconnecting with friends, campus support). Some factors could fit more than one circle; that overlap is the point of the model.</p>
+      </div>
+    </div>
+    <div class="stepnav"><button class="btn" data-go="2">← Myths vs. facts</button><button class="btn" data-go="4">Next: Recap and support →</button></div>
+  </section>
+
+  <!-- ============ STATION 5 ============ -->
+  <section class="station" id="st4" data-title="Recap and support">
+    <div class="st-head"><span class="st-num">Station 5</span><h2>Recap and where to get support</h2></div>
+    <div class="recap">
+      <div class="rc" style="--c:var(--d1)"><b>Deviance</b><span>Unusual for the person's culture and setting</span></div>
+      <div class="rc" style="--c:var(--d2)"><b>Dysfunction</b><span>Interferes with daily life</span></div>
+      <div class="rc" style="--c:var(--d3)"><b>Distress</b><span>Significant emotional pain</span></div>
+      <div class="rc" style="--c:var(--d4)"><b>Danger</b><span>Risk of harm to self or others</span></div>
+    </div>
+    <div class="q" data-p="4"><div class="qh"><b class="tag">Predict</b><p>A friend tells you they've felt hopeless and exhausted for weeks and have stopped going to class. What is the most helpful first step?</p></div>
+      <div class="popts"><button class="popt" data-v="0">Tell them which disorder they have</button><button class="popt" data-v="1">Tell them to cheer up and push through</button><button class="popt" data-v="2">Listen, take it seriously, and help them connect with support</button><button class="popt" data-v="3">Keep it to yourself so they aren't embarrassed</button></div></div>
+    <div class="reveal-row" style="margin-top:0"><button class="btn primary" data-reveal="4">Reveal</button></div>
+    <div class="reveal" id="rv4">
+      <div class="ans"><b>Listen, take it seriously, and help them connect with support.</b> You don't need to diagnose or fix anything. Being heard, without judgment, and being pointed toward help matters.<span class="you"></span></div>
+      <div class="why"><h3>Why it happens</h3>
+        <p>Labeling a friend can be wrong and can feel stigmatizing; that is a professional's job after a full evaluation. "Cheer up" treats a possible disorder as a willpower problem (Station 3's myth). Keeping it secret can leave someone alone with it. Offering to walk with them to the counseling center, or to sit with them while they call or text 988, lowers the barrier to getting help.</p>
+        <p>If someone may be in immediate danger, call or text <b>988</b>, or call <b>911</b>.</p>
+      </div>
+    </div>
+    <ul class="takeaways">
+      <li>Psychologists look for a <b>pattern</b> of the four Ds, not any single one, and always consider culture and context.</li>
+      <li>Diagnosis matches a pattern of symptoms, their <b>duration</b> and their <b>impact</b> to defined criteria. Seeing yourself in one symptom is normal and is not a diagnosis.</li>
+      <li>Disorders arise from <b>biological, psychological and social</b> factors working together, and they are treatable.</li>
+      <li>Words matter: use <b>person-first language</b> and challenge myths that keep people from seeking help.</li>
+    </ul>
+    <div class="help">
+      <div class="hcard">
+        <h4>Mercy University Counseling Center</h4>
+        <p>Confidential counseling for Mercy University students. You do not need to be in crisis, or to know what's wrong, to make an appointment.</p>
+        <p>Find current hours, locations and how to book on the Mercy University website or student portal (search "Counseling Center").</p>
+      </div>
+      <div class="hcard crisis">
+        <h4>988 Suicide &amp; Crisis Lifeline</h4>
+        <div class="big988">988</div>
+        <p><b>Call or text 988</b>, or chat at <b>988lifeline.org</b>. Free, confidential, 24 hours a day, 7 days a week, for anyone in emotional distress or worried about someone else.</p>
+        <p>In an emergency, call <b>911</b>.</p>
+      </div>
+    </div>
+    <div class="stepnav"><button class="btn" data-go="3">← Biopsychosocial model</button><button class="btn" data-go="0">Back to start</button></div>
+  </section>
+
+  <footer>
+    <p>PSYN 101 · Dr. Kulic · Aligned with Huffman, <i>Psychology in Action</i> (12th ed.), psychological disorders chapter.</p>
+    <p>All people in this lab are fictional. Criteria are simplified for teaching. This lab does not diagnose anyone.</p>
+  </footer>
+</div>
+
+<script>
+(function(){
+const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));
+const root=document.documentElement;
+const N=5;let cur=0;const done=new Array(N).fill(false);const preds=new Array(N).fill(null);
+const ANS=[4,null,2,3,2];
+
+/* ---------- nav ---------- */
+function buildNav(){$('#nav').innerHTML=$$('.station').map((s,i)=>'<button class="tab" role="tab" data-tab="'+i+'" aria-selected="false"><span class="n">'+(i+1)+'</span>'+s.dataset.title+'</button>').join('');
+  $$('[data-tab]').forEach(b=>b.onclick=()=>go(+b.dataset.tab));}
+function go(i){cur=i;$$('.station').forEach((s,k)=>s.classList.toggle('on',k===i));$$('[data-tab]').forEach((b,k)=>b.setAttribute('aria-selected',k===i));
+  const t=$('[data-tab="'+i+'"]');if(t&&t.scrollIntoView)t.scrollIntoView({block:'nearest',inline:'nearest'});redraw();}
+function updProg(){const n=done.filter(Boolean).length;$('#barFill').style.width=(n/N*100)+'%';$$('[data-tab]').forEach((b,k)=>b.classList.toggle('done',done[k]));}
+function markDone(i){done[i]=true;updProg();}
+$$('[data-go]').forEach(b=>b.onclick=()=>{go(+b.dataset.go);const p=$('.prog');window.scrollTo({top:Math.max(0,p.offsetTop-4),behavior:'smooth'});});
+
+/* ---------- predictions ---------- */
+$$('.q[data-p]').forEach(q=>{const p=+q.dataset.p;if(p===1)return;q.querySelectorAll('.popt').forEach(b=>b.onclick=()=>{preds[p]=+b.dataset.v;q.querySelectorAll('.popt').forEach(o=>o.setAttribute('aria-pressed',o===b));});});
+function reveal(i){const q=$('.q[data-p="'+i+'"]');const r=$('#rv'+i);if(!r)return;
+  if(q&&ANS[i]!=null){q.querySelectorAll('.popt').forEach(o=>{o.classList.remove('right','wrongpick');const v=+o.dataset.v;if(v===ANS[i])o.classList.add('right');else if(v===preds[i])o.classList.add('wrongpick');});
+    const y=r.querySelector('.you');if(y)y.textContent=preds[i]==null?'You did not make a prediction this time.':(preds[i]===ANS[i]?'Your prediction was right.':'Your prediction was different. Compare it with the explanation below.');}
+  if(i===2){s3revealAll();}
+  if(i===3){s4check();}
+  r.classList.add('on');markDone(i);}
+$$('[data-reveal]').forEach(b=>b.onclick=()=>reveal(+b.dataset.reveal));
+
+/* ---------- STATION 1 ---------- */
+const DN=['Deviance','Dysfunction','Distress','Danger'],DC=['var(--d1)','var(--d2)','var(--d3)','var(--d4)'];
+const DQ=['How unusual for the setting?','How much does it disrupt life?','How upset is the person?','How much risk of harm?'];
+const LV=['None','Some','High'];
+const BEH=[
+ {t:'Wears an elaborate anime costume to class every Friday and loves the reactions it gets.',r:[1,0,0,0],
+  v:'<b>Unusual, but not a disorder.</b> It is deviant for a classroom, yet freely chosen, enjoyable and harmless. Deviance also depends on context: at a fan convention it would be perfectly typical.'},
+ {t:'Feels butterflies, sweaty palms and a racing heart before a big exam, which fade once the test starts.',r:[0,0,1,0],
+  v:'<b>Normal anxiety.</b> Brief, expected nervousness in a stressful situation. Some arousal can even help performance. Low on every D except a little distress.'},
+ {t:'Washes hands for over two hours a day until the skin cracks and bleeds; has been late to work most days this month.',r:[2,2,2,1],
+  v:'<b>A pattern worth a professional evaluation.</b> High deviance, dysfunction and distress, plus some physical danger from damaged skin. Several Ds together, lasting weeks, is what concerns clinicians.'},
+ {t:'Has cried often and slept poorly for two weeks since a beloved grandparent died; still makes it to most classes.',r:[0,1,2,0],
+  v:'<b>Expected grief.</b> Intense sadness after a loss is a normal, culturally expected response, so it is not deviant. Distress alone does not mean a disorder. If very intense grief lasts a long time and blocks daily life, a professional can help.'},
+ {t:'Climbs tall cliffs without ropes (free solo) after years of training; finds it deeply meaningful.',r:[1,0,0,2],
+  v:'<b>Risky, but not a disorder.</b> Real physical danger and uncommon, yet chosen, trained for, and not causing distress or dysfunction. Danger alone does not make a disorder.'},
+ {t:'Hears voices no one else hears telling them their food is poisoned; has barely eaten in four days and stopped leaving the room.',r:[2,2,2,2],
+  v:'<b>Needs prompt professional help.</b> High on all four Ds, including danger to health from not eating. This is the kind of pattern where a full evaluation, soon, matters most.'}];
+const s1=BEH.map(()=>({r:[0,0,0,0],cmp:false}));let s1i=0;
+function buildS1(){
+  $('#bnav').innerHTML=BEH.map((b,i)=>'<button class="chipbtn" data-b="'+i+'" aria-pressed="false">Behavior '+(i+1)+'</button>').join('');
+  $$('[data-b]').forEach(b=>b.onclick=()=>{s1i=+b.dataset.b;drawS1();});
+  $('#sliders').innerHTML=DN.map((d,k)=>'<div class="sl" style="--c:'+DC[k]+'"><label class="sn" for="sl'+k+'">'+d+'<small>'+DQ[k]+'</small></label><input type="range" id="sl'+k+'" min="0" max="2" step="1" value="0" aria-valuetext="None"><div class="ticks" id="tk'+k+'">'+LV.map(l=>'<span>'+l+'</span>').join('')+'</div></div>').join('');
+  DN.forEach((d,k)=>{$('#sl'+k).oninput=e=>{const st=s1[s1i];st.r[k]=+e.target.value;e.target.setAttribute('aria-valuetext',LV[st.r[k]]);if(st.cmp){st.cmp=false;}drawS1();};});
+  $('#s1cmp').onclick=()=>{s1[s1i].cmp=true;drawS1();};
+  $('#s1next').onclick=()=>{s1i=(s1i+1)%BEH.length;drawS1();};
+}
+function radarSVG(you,ref){
+  const W=300,H=300,cx=150,cy=150,R=l=>18+l*46;
+  const ang=[-90,0,90,180].map(a=>a*Math.PI/180);
+  const pt=(k,l)=>[cx+R(l)*Math.cos(ang[k]),cy+R(l)*Math.sin(ang[k])];
+  const poly=v=>v.map((l,k)=>pt(k,l).map(n=>n.toFixed(1)).join(',')).join(' ');
+  const fs=document.body.classList.contains('present')?21:18;
+  let s='<svg viewBox="-104 -14 508 330" role="img" aria-label="Four-axis chart comparing ratings" style="font-family:var(--text)">';
+  [0,1,2].forEach(l=>{s+='<polygon points="'+poly([l,l,l,l])+'" fill="none" stroke="var(--line2)" stroke-width="1" '+(l<2?'stroke-dasharray="3 4"':'')+'/>';});
+  ang.forEach((a,k)=>{const [x,y]=pt(k,2.25);s+='<line x1="'+cx+'" y1="'+cy+'" x2="'+pt(k,2)[0]+'" y2="'+pt(k,2)[1]+'" stroke="var(--line2)"/>';
+    const anc=k===1?'start':k===3?'end':'middle';const dy=k===0?-4:k===2?fs+2:fs*.35;
+    s+='<text x="'+(k===1?x-6:k===3?x+6:x)+'" y="'+(y+dy)+'" text-anchor="'+anc+'" font-size="'+(fs+1)+'" font-weight="700" fill="'+DC[k]+'">'+DN[k]+'</text>';});
+  [1,2].forEach(l=>{const [x,y]=pt(0,l);s+='<text x="'+(x+5)+'" y="'+(y+4)+'" font-size="'+(fs-5)+'" fill="var(--muted)">'+LV[l]+'</text>';});
+  if(ref){s+='<polygon points="'+poly(ref)+'" fill="var(--ref)" fill-opacity=".12" stroke="var(--ref)" stroke-width="3" stroke-dasharray="7 5" stroke-linejoin="round"/>';}
+  s+='<polygon points="'+poly(you)+'" fill="var(--you)" fill-opacity=".22" stroke="var(--you)" stroke-width="3" stroke-linejoin="round" style="transition:all .3s"/>';
+  you.forEach((l,k)=>{const [x,y]=pt(k,l);s+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="5.5" fill="var(--you)" stroke="var(--panel)" stroke-width="2"/>';});
+  return s+'</svg>';}
+function drawS1(){
+  const B=BEH[s1i],st=s1[s1i];
+  $$('[data-b]').forEach((b,i)=>{b.setAttribute('aria-pressed',i===s1i);b.classList.toggle('solved',s1[i].cmp);});
+  $('#bnum').textContent='Behavior '+(s1i+1)+' of '+BEH.length;$('#btext').textContent=B.t;
+  DN.forEach((d,k)=>{const el=$('#sl'+k);el.value=st.r[k];el.setAttribute('aria-valuetext',LV[st.r[k]]);$$('#tk'+k+' span').forEach((sp,j)=>sp.classList.toggle('on',j===st.r[k]));});
+  $('#radar').innerHTML=radarSVG(st.r,st.cmp?B.r:null);$('#refkey').hidden=!st.cmp;
+  if(st.cmp){const exact=st.r.filter((v,k)=>v===B.r[k]).length,close=st.r.filter((v,k)=>Math.abs(v-B.r[k])<=1).length;
+    $('#s1v').innerHTML='<h4>Reference rating</h4><p class="m">'+DN.map((d,k)=>d+': '+LV[B.r[k]]).join(' · ')+'</p><p>'+B.v+'</p><p class="m">You matched '+exact+' of 4 exactly; '+close+' of 4 within one step.</p>';}
+  else $('#s1v').innerHTML='<p>Set the four sliders for this behavior, then press <b>Compare</b>.</p>';
+  const n=s1.filter(x=>x.cmp).length;$('#s1score').textContent=n+' of '+BEH.length+' compared';
+}
+
+/* ---------- STATION 2 ---------- */
+const DX=['Generalized anxiety disorder','Major depressive disorder','Bipolar I disorder','Schizophrenia','Obsessive-compulsive disorder (OCD)'];
+const DXS=['Anxiety (GAD)','Depression (MDD)','Bipolar I','Schizophrenia','OCD'];
+const CRIT=[
+ {h:'Generalized anxiety disorder',li:['Excessive anxiety and worry about many things, more days than not','Lasting <b>at least 6 months</b>','The person finds the worry hard to control','<b>3 or more</b> of: restlessness or feeling keyed up; tiring easily; trouble concentrating; irritability; muscle tension; sleep problems'],rule:'Causes significant distress or problems in daily life.'},
+ {h:'Major depressive disorder',li:['<b>5 or more</b> of these, nearly every day, for <b>at least 2 weeks</b>:','Depressed mood · loss of interest or pleasure (at least one of these two is required)','Change in appetite or weight · sleeping much more or less · moving or speaking noticeably slower or more restlessly','Fatigue or loss of energy · feelings of worthlessness or excessive guilt · trouble concentrating · recurring thoughts of death'],rule:'Causes significant distress or problems in daily life, and is a change from the person\'s usual self.'},
+ {h:'Bipolar I disorder',li:['A <b>manic episode</b>: abnormally elevated, expansive or irritable mood <i>and</i> increased energy or activity, most of the day, for <b>at least 1 week</b> (or any length if hospitalized)','<b>3 or more</b> of: inflated self-esteem or grandiosity; less need for sleep; unusually talkative or pressured speech; racing thoughts or jumping between ideas; distractibility; a burst of goal-directed activity; risky activities with painful consequences (such as spending sprees)','Depressive episodes are common but are not required for bipolar I'],rule:'Severe enough to seriously disrupt work or relationships, or to require hospitalization.'},
+ {h:'Schizophrenia',li:['<b>2 or more</b> of: delusions; hallucinations; disorganized speech; grossly disorganized or catatonic behavior; negative symptoms (such as reduced emotional expression or loss of motivation)','At least one must be delusions, hallucinations or disorganized speech','Continuous signs for <b>at least 6 months</b>','Functioning (work, relationships, self-care) clearly below the person\'s earlier level'],rule:'Schizophrenia is not "split" or multiple personality.'},
+ {h:'Obsessive-compulsive disorder',li:['<b>Obsessions</b>: recurring, intrusive, unwanted thoughts, urges or images that cause anxiety','and/or <b>Compulsions</b>: repetitive behaviors or mental acts the person feels driven to perform to reduce that anxiety or prevent a feared event','Time-consuming (for example, <b>more than 1 hour a day</b>) or causing significant distress or impairment'],rule:'Liking things neat is not OCD; the key is unwanted thoughts and driven rituals that cost time or cause distress.'}];
+// clue kind: k = key (matches a criterion), c = context (real detail, not a criterion)
+const CASES=[
+ {name:'Marcus, 27',dx:2,story:'For the past ten days, Marcus has felt on top of the world and full of energy. He sleeps about three hours a night and says he doesn\'t need more. He talks so fast that friends can\'t get a word in and jumps from idea to idea. He has started five big design projects at once and says he is destined to become the most important artist of his generation. Last weekend he spent most of his savings on equipment. He drinks two cups of coffee a day, as usual. Two years ago he went through a long period of depression.',
+  clues:[['Elevated mood and energy for 10 days','k','Elevated mood plus increased energy for at least 1 week: the core of a manic episode.'],['Sleeps 3 hours, not tired','k','Decreased need for sleep.'],['Talks so fast friends can\'t get a word in','k','Pressured speech.'],['Jumps from idea to idea','k','Racing thoughts or flight of ideas.'],['Started five big projects at once','k','Increase in goal-directed activity.'],['"Destined to be the most important artist"','k','Inflated self-esteem or grandiosity.'],['Spent most of his savings in a weekend','k','Risky activity with painful consequences.'],['Two cups of coffee a day, as usual','c','Ordinary habit, unchanged; not a symptom.'],['Long depression two years ago','c','Common in bipolar disorder, but bipolar I is diagnosed from the manic episode, so this is supporting history, not a required criterion.']],
+  count:'Manic episode: elevated mood and energy for 10 days (at least 1 week needed). Additional symptoms present: <b>6</b> (grandiosity, less sleep, pressured speech, racing ideas, goal-directed activity, risky spending). Required: 3.'},
+ {name:'Jordan, 34',dx:0,story:'For about the past year, Jordan has worried most days about many different things: money, work deadlines, a parent\'s health, even being a few minutes late. Jordan knows the worry is out of proportion but can\'t switch it off. Jordan feels keyed up and restless, gets tired easily, carries tension in the shoulders and jaw, and lies awake going over to-do lists. Jordan still goes to work every day and enjoys weekend hikes with friends.',
+  clues:[['Worries most days, about many things, for a year','k','Excessive worry about many topics, more days than not, for at least 6 months.'],['Can\'t switch the worry off','k','Worry is hard to control.'],['Keyed up and restless','k','Restlessness.'],['Gets tired easily','k','Easily fatigued.'],['Tense shoulders and jaw','k','Muscle tension.'],['Lies awake going over lists','k','Sleep disturbance.'],['Concerned about a parent\'s health','c','One realistic worry is normal. The criterion is the pattern of excessive, hard-to-control worry about many things.'],['Enjoys weekend hikes with friends','c','A strength and a protective factor, not a symptom.']],
+  count:'Excessive, hard-to-control worry for about 12 months (at least 6 needed). Physical or mental symptoms present: <b>4</b> (restlessness, fatigue, muscle tension, sleep problems). Required: 3.'},
+ {name:'Sam, 41',dx:4,story:'Sam has intrusive, unwanted thoughts that the stove was left on and the house will burn down. To calm the fear, Sam checks every knob and lock in a fixed order, often 20 or more times, before leaving home. The routine adds about 90 minutes to every morning, and Sam has been late to work three times this month. Sam feels embarrassed and knows the fear is out of proportion. Sam also likes to keep a tidy desk.',
+  clues:[['Intrusive, unwanted thoughts of a fire','k','Obsessions: recurring, unwanted thoughts that cause anxiety.'],['Checks knobs and locks 20+ times in a fixed order','k','Compulsions: repetitive behavior driven by the need to reduce anxiety.'],['Routine takes about 90 minutes a day','k','Time-consuming: more than 1 hour a day.'],['Late to work three times this month','k','Impairment in daily life.'],['Feels embarrassed','k','Significant distress.'],['Knows the fear is out of proportion','c','Insight varies from person to person in OCD; having it is common but is not a criterion.'],['Likes a tidy desk','c','A preference for neatness is not OCD.']],
+  count:'Obsessions: present. Compulsions: present. Time: about 90 minutes a day (more than 1 hour). Plus distress and impairment at work.'},
+ {name:'Priya, 19',dx:1,story:'For the past three weeks, Priya has felt sad and empty nearly every day. She stopped going to dance practice, which she used to love. She sleeps eleven hours a night and still feels drained, has little appetite, and can\'t focus on her readings. She told her roommate she feels like a failure. Priya moved to campus this semester and misses her family.',
+  clues:[['Sad and empty nearly every day','k','Depressed mood.'],['Stopped dance, which she used to love','k','Loss of interest or pleasure.'],['Sleeps eleven hours a night','k','Sleeping much more than usual.'],['Feels drained','k','Fatigue or loss of energy.'],['Little appetite','k','Change in appetite.'],['Can\'t focus on her readings','k','Trouble concentrating.'],['Feels like a failure','k','Feelings of worthlessness.'],['For the past three weeks','k','Duration: at least 2 weeks.'],['Moved to campus this semester','c','A stressor that may contribute (see Station 4), but not a symptom.'],['Misses her family','c','Homesickness is common and normal on its own.']],
+  count:'Symptoms present: <b>7 of 9</b> (depressed mood, loss of interest, sleep change, fatigue, appetite change, poor concentration, worthlessness), including both core symptoms. Required: 5, for at least 2 weeks. Duration: 3 weeks.'},
+ {name:'Elena, 23',dx:3,story:'Over the past eight months, Elena has gradually pulled away from friends and stopped going to her job. When no one is around, she hears voices commenting on what she does. She believes her neighbors have hidden cameras in her walls to steal her thoughts. When she talks, her sentences drift between unrelated topics. She shows little facial expression and has stopped showering regularly. Elena lives with her parents, who remember her as outgoing in high school.',
+  clues:[['Hears voices when no one is around','k','Hallucinations.'],['Believes neighbors are stealing her thoughts','k','Delusions: fixed false beliefs.'],['Sentences drift between unrelated topics','k','Disorganized speech.'],['Little facial expression','k','Negative symptom: reduced emotional expression.'],['Stopped showering, pulled away from friends','k','Negative symptoms: loss of motivation and social withdrawal.'],['Stopped going to her job','k','Functioning clearly below her earlier level.'],['Over the past eight months','k','Duration: at least 6 months.'],['Lives with her parents','c','A living situation, not a symptom.'],['Was outgoing in high school','c','Background that shows how much things have changed, not a symptom itself.']],
+  count:'Core symptoms present: <b>4 of 5</b> (delusions, hallucinations, disorganized speech, negative symptoms). Required: 2, including at least one of the first three. Duration: 8 months (at least 6 needed). Functioning: clearly declined.'}];
+const s2=CASES.map(()=>({picks:new Set(),guess:null,rev:false}));let s2i=0,critI=0;
+function buildS2(){
+  $('#casenav').innerHTML=CASES.map((c,i)=>'<button class="chipbtn" data-case="'+i+'" aria-pressed="false">'+c.name.split(',')[0]+'</button>').join('');
+  $$('[data-case]').forEach(b=>b.onclick=()=>{s2i=+b.dataset.case;drawS2();});
+  $('#critnav').innerHTML=DXS.map((d,i)=>'<button class="chipbtn" data-crit="'+i+'" aria-pressed="false">'+d+'</button>').join('');
+  $$('[data-crit]').forEach(b=>b.onclick=()=>{critI=+b.dataset.crit;drawCrit();});
+  $('#ddx').innerHTML=DX.map((d,i)=>'<button class="popt" data-dx="'+i+'">'+d+'</button>').join('');
+  $$('[data-dx]').forEach(b=>b.onclick=()=>{const st=s2[s2i];if(st.rev)return;st.guess=+b.dataset.dx;drawS2();});
+  $('#s2rev').onclick=()=>{s2[s2i].rev=true;critI=CASES[s2i].dx;drawS2();if(!done[1]){markDone(1);}};
+  $('#s2reset').onclick=()=>{s2[s2i]={picks:new Set(),guess:null,rev:false};drawS2();};
+}
+function drawCrit(){const C=CRIT[critI];$$('[data-crit]').forEach((b,i)=>b.setAttribute('aria-pressed',i===critI));
+  $('#crit').innerHTML='<h4>'+C.h+'</h4><ul>'+C.li.map(l=>'<li>'+l+'</li>').join('')+'</ul><p class="rule">'+C.rule+'</p>';}
+function drawS2(){
+  const C=CASES[s2i],st=s2[s2i];
+  $$('[data-case]').forEach((b,i)=>{b.setAttribute('aria-pressed',i===s2i);b.classList.toggle('solved',s2[i].rev);});
+  $('#cname').textContent=C.name;$('#cnum').textContent='Case file '+(s2i+1)+' of 5 · fictional';$('#cstory').textContent=C.story;
+  $('#clues').innerHTML=C.clues.map((c,j)=>{let cls='clue',mk='';if(st.rev){if(c[1]==='k'){cls+=' key'+(st.picks.has(j)?'':' miss');mk=st.picks.has(j)?'✓ criterion':'missed · criterion';}else{cls+=' ctx';mk=st.picks.has(j)?'not a criterion':'context';}}
+    return '<button class="'+cls+'" data-clue="'+j+'" aria-pressed="'+st.picks.has(j)+'"'+(st.rev?' disabled':'')+'>'+c[0]+(mk?'<span class="mk">'+mk+'</span>':'')+'</button>';}).join('');
+  $$('[data-clue]').forEach(b=>b.onclick=()=>{const j=+b.dataset.clue;if(st.picks.has(j))st.picks.delete(j);else st.picks.add(j);drawS2();});
+  $$('[data-dx]').forEach(b=>{const v=+b.dataset.dx;b.setAttribute('aria-pressed',v===st.guess&&!st.rev);b.classList.toggle('right',st.rev&&v===C.dx);b.classList.toggle('wrongpick',st.rev&&v===st.guess&&v!==C.dx);});
+  const r=$('#rvc');r.classList.toggle('on',st.rev);
+  if(st.rev){const keys=C.clues.map((c,j)=>[c,j]).filter(x=>x[0][1]==='k');const found=keys.filter(x=>st.picks.has(x[1])).length;const extra=[...st.picks].filter(j=>C.clues[j]&&C.clues[j][1]==='c').length;
+    $('#rvcans').innerHTML='<b>'+DX[C.dx]+'</b> (simplified criteria).<span class="you">'+(st.guess==null?'You did not pick a pattern.':st.guess===C.dx?'Your prediction was right.':'You predicted '+DX[st.guess]+'.')+' Criterion details found: '+found+' of '+keys.length+'. Context details picked: '+extra+'.</span>';
+    $('#rvcwhy').innerHTML='<p>'+C.count+'</p>';
+    $('#rvcck').innerHTML=C.clues.map(c=>'<div class="ckl'+(c[1]==='k'?'':' no')+'"><i>'+(c[1]==='k'?'✓':'–')+'</i><span><b>'+c[0]+'.</b> <em>'+c[2]+'</em></span></div>').join('');}
+  drawCrit();
+  const n=s2.filter(x=>x.rev).length;$('#s2score').textContent=n+' of 5 cases revealed';
+}
+
+/* ---------- STATION 3 ---------- */
+const MY=[
+ {s:'People with mental illness are usually violent.',m:true,x:'Most people with a mental illness are never violent, and they are more likely to be victims of violence than to commit it. Rare, dramatic cases get news coverage, which makes them seem typical.'},
+ {s:'Schizophrenia means having a split or multiple personality.',m:true,x:'Schizophrenia involves a break from reality (such as hallucinations or delusions), not multiple personalities. Multiple identities describe a different, rare condition: dissociative identity disorder.'},
+ {s:'Psychological disorders are common; many people will have one at some point in their lives.',m:false,x:'Psychological disorders are common across the lifespan and in every group of people. Having one says nothing about a person\'s worth or strength.'},
+ {s:'Psychological disorders are caused by weak character or a lack of willpower.',m:true,x:'Disorders come from interacting biological, psychological and social factors (Station 4). Nobody can simply "snap out" of depression or schizophrenia, any more than out of asthma.'},
+ {s:'Treatment, such as therapy, medication or both, helps many people recover or manage their symptoms.',m:false,x:'Many disorders respond well to treatment, and many people recover or live full lives while managing symptoms. That is why reaching out early matters.'},
+ {s:'Someone who is very neat and organized probably has OCD.',m:true,x:'OCD involves unwanted, distressing obsessions and driven compulsions that take up time or disrupt life. Liking order is a preference, not a disorder, and saying "I\'m so OCD" casually can minimize what people with OCD go through.'},
+ {s:'Asking someone directly whether they are thinking about suicide puts the idea in their head.',m:true,x:'Research indicates that asking directly does not increase suicidal thinking, and it can open the door to getting help. If the answer is yes, stay with them and call or text 988.'},
+ {s:'If you recognize yourself in a list of symptoms, you probably have that disorder.',m:true,x:'Almost everyone has some symptoms some of the time. Diagnosis depends on a pattern of symptoms, how long they last, and how much they affect your life, judged by a professional. (Psychology students do this so often it has a nickname: "medical student syndrome.")'}];
+const s3=new Array(MY.length).fill(null);
+function buildS3(){
+  $('#myths').innerHTML=MY.map((o,i)=>'<div class="mcard" id="mc'+i+'"><p class="stmt"><span>'+(i+1)+'</span>'+o.s+'</p><div class="mbtns"><button class="mb" data-m="'+i+'" data-v="1">Myth</button><button class="mb" data-m="'+i+'" data-v="0">Fact</button></div><p class="ex"><b class="v '+(o.m?'myth':'fact')+'">'+(o.m?'Myth':'Fact')+'</b>'+o.x+'</p></div>').join('');
+  $$('.mb').forEach(b=>b.onclick=()=>s3pick(+b.dataset.m,b.dataset.v==='1'));updS3();}
+function s3pick(i,saidMyth){if(s3[i]==='firstdone'||s3[i]==='laterdone')return;const b=$('.mb[data-m="'+i+'"][data-v="'+(saidMyth?1:0)+'"]');
+  if(saidMyth===MY[i].m){s3[i]=s3[i]===null?'firstdone':'laterdone';b.classList.add('right');$('#mc'+i).classList.add('answered');$$('.mb[data-m="'+i+'"]').forEach(o=>o.disabled=true);}
+  else{s3[i]='missed';b.classList.add('wrong');b.disabled=true;}
+  updS3();}
+function updS3(){const solved=s3.filter(v=>v==='firstdone'||v==='laterdone').length,first=s3.filter(v=>v==='firstdone').length;
+  $('#s3score').textContent=solved+' of 8 answered · '+first+' right on the first try';}
+function s3revealAll(){MY.forEach((o,i)=>{if(s3[i]!=='firstdone'&&s3[i]!=='laterdone'){const b=$('.mb[data-m="'+i+'"][data-v="'+(o.m?1:0)+'"]');b.classList.add('right');$('#mc'+i).classList.add('answered');$$('.mb[data-m="'+i+'"]').forEach(x=>x.disabled=true);}});}
+$('#s3reset').onclick=()=>{s3.fill(null);buildS3();$('#rv2').classList.remove('on');$$('.q[data-p="2"] .popt').forEach(o=>o.classList.remove('right','wrongpick'));};
+
+/* ---------- STATION 4 ---------- */
+const FAC=[
+ {t:'Her mother has had depression',c:'b',x:'Family history points to an inherited (genetic) vulnerability: biological.'},
+ {t:'Thinks "I always fail" after any setback',c:'p',x:'A habit of negative, all-or-nothing thinking: psychological.'},
+ {t:'Moved 300 miles away from family and friends',c:'s',x:'Loss of her support network: social.'},
+ {t:'Irregular sleep and skipped meals',c:'b',x:'Disrupted sleep and nutrition affect body and brain functioning: biological. (It also overlaps with behavior.)'},
+ {t:'Works 25 hours a week to help pay tuition',c:'s',x:'Financial and time pressure from her life situation: social.'},
+ {t:'Perfectionist: anything below an A feels like failure',c:'p',x:'A personality and thinking style: psychological.'},
+ {t:'Lost her dance team, her main friend group',c:'s',x:'Fewer relationships and less social support: social.'},
+ {t:'Keeps feelings to herself and replays them for hours',c:'p',x:'Rumination, a coping style linked to longer low moods: psychological.'},
+ {t:'Recently got over a long bout of flu that left her run-down',c:'b',x:'Physical illness and its after-effects: biological.'}];
+const s4=new Array(FAC.length).fill(null);let s4checked=false;
+const CN={b:'Biological',p:'Psychological',s:'Social'};
+function buildS4(){
+  $('#factors').innerHTML=FAC.map((f,i)=>'<div class="fct" id="fc'+i+'"><p>'+f.t+'</p><div class="fb" role="group" aria-label="Sort factor">'+['b','p','s'].map(c=>'<button data-f="'+i+'" data-c="'+c+'" aria-pressed="false" aria-label="'+CN[c]+'">'+c.toUpperCase()+'</button>').join('')+'</div><span class="fx">'+f.x+'</span></div>').join('');
+  $$('.fb button').forEach(b=>b.onclick=()=>{const i=+b.dataset.f;s4[i]=s4[i]===b.dataset.c?null:b.dataset.c;s4checked=false;drawS4();});
+}
+function s4check(){s4checked=true;drawS4();}
+$('#s4check').onclick=s4check;
+$('#s4reset').onclick=()=>{s4.fill(null);s4checked=false;drawS4();};
+function vennSVG(){
+  const cnt={b:0,p:0,s:0};s4.forEach(c=>{if(c)cnt[c]++;});
+  const pres=document.body.classList.contains('present');const fs=pres?19:16;
+  const C=[['b',150,160,'var(--bio)'],['p',250,160,'var(--psy)'],['s',200,244,'var(--soc)']];const r=92;
+  let s='<svg viewBox="0 0 400 400" role="img" aria-label="Three overlapping circles: biological, psychological, social" style="font-family:var(--text)">';
+  C.forEach(([k,x,y,col])=>{const op=Math.min(.12+cnt[k]*.09,.42).toFixed(2);s+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+col+'" fill-opacity="'+op+'" stroke="'+col+'" stroke-width="2.5" style="transition:fill-opacity .4s"/>';});
+  const lab=[['b',100,40,'Biological',112,150],['p',300,40,'Psychological',288,150],['s',200,370,'Social',200,306]];
+  lab.forEach(([k,x,y,t,nx,ny])=>{const col=C.find(c=>c[0]===k)[3];s+='<text x="'+x+'" y="'+y+'" text-anchor="middle" font-size="'+(fs+2)+'" font-weight="700" fill="'+col+'">'+t+'</text><text x="'+nx+'" y="'+ny+'" text-anchor="middle" font-size="'+(fs+12)+'" font-weight="700" fill="var(--ink)" font-family="var(--display)">'+cnt[k]+'</text>';});
+  s+='<text x="200" y="196" text-anchor="middle" font-size="'+(fs-1)+'" font-weight="700" fill="var(--ink)">Priya</text>';
+  s+='<text x="200" y="394" text-anchor="middle" font-size="'+(fs-3)+'" fill="var(--muted)">Number = factors you placed ('+(cnt.b+cnt.p+cnt.s)+' of 9)</text>';
+  return s+'</svg>';}
+function drawS4(){
+  FAC.forEach((f,i)=>{$$('[data-f="'+i+'"]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===s4[i]));const el=$('#fc'+i);el.classList.toggle('ok',s4checked&&s4[i]===f.c);el.classList.toggle('no',s4checked&&s4[i]!==f.c);});
+  $('#venn').innerHTML=vennSVG();
+  $('#vlists').innerHTML=['b','p','s'].map(c=>{const it=FAC.filter((f,i)=>s4[i]===c);return '<div class="lst '+c+'"><h4>'+CN[c]+'</h4>'+(it.length?'<ul>'+it.map(f=>'<li>'+f.t+'</li>').join('')+'</ul>':'<span class="empty">Nothing sorted here yet</span>')+'</div>';}).join('');
+  const placed=s4.filter(Boolean).length,right=s4.filter((c,i)=>c===FAC[i].c).length;
+  $('#s4score').textContent=s4checked?right+' of 9 in the expected circle'+(placed<9?' ('+(9-placed)+' not sorted)':''):placed+' of 9 sorted';
+}
+
+/* ---------- presenter / theme ---------- */
+function isDark(){const t=root.dataset.theme;if(t)return t==='dark';return matchMedia('(prefers-color-scheme: dark)').matches;}
+function setThemeLabel(){$('#themeBtn').textContent=isDark()?'Light theme':'Dark theme';}
+$('#themeBtn').onclick=()=>{root.dataset.theme=isDark()?'light':'dark';setThemeLabel();try{localStorage.setItem('dd_theme',root.dataset.theme);}catch(e){}};
+$('#presentBtn').onclick=function(){const on=!document.body.classList.contains('present');document.body.classList.toggle('present',on);this.setAttribute('aria-pressed',on);this.textContent=on?'Exit presenter mode':'Presenter mode';redraw();};
+try{const t=localStorage.getItem('dd_theme');if(t==='dark'||t==='light')root.dataset.theme=t;}catch(e){}
+setThemeLabel();
+
+function redraw(){if(cur===0)drawS1();if(cur===1)drawS2();if(cur===3)drawS4();}
+buildNav();buildS1();buildS2();buildS3();buildS4();go(0);updProg();
+
+window.__lab={go,reveal,predict:(i,v)=>{const b=$('.q[data-p="'+i+'"] .popt[data-v="'+v+'"]');if(b)b.click();},
+  s1:(i,r,cmp)=>{s1i=i;if(r)s1[i].r=r.slice();s1[i].cmp=!!cmp;drawS1();},
+  s2:(i,picks,guess,rev)=>{s2i=i;s2[i].picks=new Set(picks||[]);s2[i].guess=guess==null?null:guess;s2[i].rev=false;if(rev){$('#s2rev').click();}else drawS2();},
+  crit:i=>{critI=i;drawCrit();},
+  s3:arr=>arr.forEach(([i,m])=>s3pick(i,m)),
+  s4:(arr,chk)=>{arr.forEach((c,i)=>s4[i]=c);s4checked=!!chk;drawS4();},
+  present:()=>$('#presentBtn').click(),
+  check:()=>({mythCount:MY.filter(m=>m.m).length,keys:CASES.map(c=>c.clues.filter(x=>x[1]==='k').length),fac:['b','p','s'].map(c=>FAC.filter(f=>f.c===c).length)}),
+  done:()=>done.slice()};
+})();
+</script>
+
+</body></html>

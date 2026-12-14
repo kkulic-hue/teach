@@ -1,0 +1,332 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Read the Feeling</title>
+<style>
+/* Layout: three stations (face game + morph, theory flowchart, inverted U), then check yourself */
+:root{
+  --bg:#fbf5ee; --panel:#ffffff; --ink:#26201a; --muted:#6e6357; --line:#e8dccb; --soft:#f5ebdd;
+  --accent:#d9541e; --hot:#b23a8f; --good:#1c9c8a; --warn:#e3a01b; --cool:#2f6fde;
+  --face:#ffd9a8; --feat:#3b2a1e; --cheek:#ff9a8a; --mouth:#c0392b;
+  --display:"Bricolage Grotesque", "Trebuchet MS", sans-serif; --body:"Atkinson Hyperlegible", Verdana, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#1a1410; --panel:#261e18; --ink:#f4ede4; --muted:#bfb1a2; --line:#3d3128; --soft:#332920; --accent:#ff8a4d; --hot:#ff7ad0; --good:#3fd1bb; --warn:#ffc04d; --cool:#7ea6ff;
+  --face:#e8b97f; --feat:#2a1c12; --cheek:#ff8c78; --mouth:#a8322a; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1a1410; --panel:#261e18; --ink:#f4ede4; --muted:#bfb1a2; --line:#3d3128; --soft:#332920; --accent:#ff8a4d; --hot:#ff7ad0; --good:#3fd1bb; --warn:#ffc04d; --cool:#7ea6ff;
+  --face:#e8b97f; --feat:#2a1c12; --cheek:#ff8c78; --mouth:#a8322a; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.55}
+.wrap{max-width:1000px;margin:0 auto;padding-inline:16px;padding-block:28px 60px;display:grid;gap:24px}
+.kicker{font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--hot)}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(34px,7vw,64px);line-height:1;margin:.1em 0 .25em;letter-spacing:-.03em;text-wrap:balance}
+h2{font-family:var(--display);font-weight:800;font-size:26px;margin:0}
+h3{font-family:var(--display);font-weight:800;font-size:18px;margin:0}
+.lede{color:var(--muted);max-width:62ch;margin:0}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+nav a{font-weight:700;font-size:14px;color:var(--accent);text-decoration:none;background:var(--soft);padding:6px 12px;border-radius:99px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:14px;scroll-margin-top:16px}
+.num{font-family:var(--display);font-weight:800;color:var(--hot);font-size:15px;letter-spacing:.06em;text-transform:uppercase}
+.stage{border-radius:14px;overflow:hidden;background:var(--soft);position:relative}
+canvas,svg{display:block;width:100%;height:auto}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:700 15px var(--body);border:0;border-radius:10px;padding:10px 16px;cursor:pointer;background:var(--accent);color:#fff}
+button.ghost{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+select{font:700 15px var(--body);padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink)}
+.why{background:var(--bg);border-radius:12px;padding:12px 14px;color:var(--ink);margin:0}
+.why b{color:var(--hot)}
+.big{font-family:var(--display);font-weight:800;font-size:22px}
+.tag{font-size:13px;font-weight:700;color:var(--muted);background:var(--soft);border-radius:99px;padding:3px 10px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+[hidden]{display:none!important}
+.gallery{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.gallery figure{margin:0;display:grid;gap:4px;text-align:center;font-size:13px;font-weight:700}
+.gallery svg{border-radius:12px;background:var(--soft)}
+.game{display:grid;grid-template-columns:260px 1fr;gap:14px;align-items:start}
+.game .stage{padding:10px}
+.timer{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:8px}
+.timer div{height:100%;background:var(--accent);width:100%}
+.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.choices button{background:var(--soft);color:var(--ink);border:2px solid var(--line);padding:14px 6px;font-size:15px}
+.choices button.right{border-color:var(--good);color:var(--good)}
+.choices button.wrong{border-color:var(--hot);color:var(--hot)}
+.morph{display:grid;grid-template-columns:1fr 260px 1fr;gap:14px;align-items:center}
+.morph svg{max-width:260px;margin:0 auto}
+.morph .side{display:grid;gap:8px;justify-items:center;text-align:center}
+.theo{display:flex;gap:8px;flex-wrap:wrap}
+.box{fill:var(--panel);stroke:var(--line);stroke-width:2;transition:fill .4s,stroke .4s}
+.box.lit{fill:var(--soft);stroke:var(--accent);stroke-width:3}
+.arrow{stroke:var(--muted);stroke-width:3;fill:none;stroke-dasharray:400;stroke-dashoffset:400;transition:stroke-dashoffset .6s ease,stroke .4s}
+.arrow.lit{stroke-dashoffset:0;stroke:var(--accent)}
+.bt{font:700 19px var(--body);fill:var(--ink)}
+.bs{font:14px var(--body);fill:var(--muted)}
+.bn{font:800 15px var(--display);fill:var(--accent)}
+.meter{display:grid;grid-template-columns:110px 1fr 70px;align-items:center;gap:10px;font-weight:700}
+.meter .track{height:26px;background:var(--soft);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.meter .fill{height:100%;width:0;background:var(--good);transition:width .25s,background .25s}
+.cq{display:grid;gap:8px;padding:12px 0;border-top:1px dashed var(--line)}
+.cq p{margin:0;font-weight:700}
+.cq .opts{display:flex;flex-wrap:wrap;gap:8px}
+.cq .opts button{font:15px var(--body);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 12px;color:var(--ink)}
+.cq .opts button.right{border-color:var(--good);color:var(--good);font-weight:700}
+.cq .opts button.wrong{border-color:var(--hot);color:var(--hot)}
+.cq .fb{font-size:14px;color:var(--muted);min-height:1.2em}
+footer{font-size:13px;color:var(--muted)}
+@media (max-width:720px){.gallery{grid-template-columns:repeat(3,1fr)}.game{grid-template-columns:1fr}.game .stage svg{max-width:240px;margin:0 auto}.morph{grid-template-columns:1fr}.choices{grid-template-columns:1fr 1fr}.meter{grid-template-columns:90px 1fr 60px}}
+@media (prefers-reduced-motion: reduce){.box,.arrow,.meter .fill{transition:none}}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="kicker">PSYN 101 · Chapter 12 · Motivation and emotion</div>
+  <h1>Read the Feeling</h1>
+  <p class="lede">Faces, a bear, and a curve. Test how fast you read six expressions, step through what three theories say happens when you meet a bear, then find the amount of nerves that helps you.</p>
+  <nav style="margin-top:14px"><a href="#s1">1 Faces</a><a href="#s2">2 The bear</a><a href="#s3">3 Nerves</a><a href="#s4">Check yourself</a></nav>
+</header>
+
+<section class="card" id="s1" aria-labelledby="h1a">
+  <div class="num">Station 1</div><h2 id="h1a">Six faces, most places</h2>
+  <p class="lede" style="margin:0">Six expressions are recognized above chance across many cultures, including groups with little contact with the outside world. Here they are as simple cartoons. Learn them, then play.</p>
+  <div class="gallery" id="gallery"></div>
+  <h3>The speed round</h3>
+  <p class="lede" style="margin:0">Twelve faces. Each one stays up for three seconds. Click the emotion as fast as you can.</p>
+  <div class="game">
+    <div class="stage"><svg id="gameFace" viewBox="0 0 200 200" role="img" aria-label="Face to identify"></svg><div class="timer"><div id="tBar"></div></div></div>
+    <div style="display:grid;gap:10px">
+      <div class="choices" id="choices" role="group" aria-label="Which emotion is this?"></div>
+      <div class="row"><button id="gGo">Start</button><span id="gStat" style="color:var(--muted)">Ready when you are.</span></div>
+    </div>
+  </div>
+  <div class="stage"><canvas id="gChart" width="900" height="200" aria-label="Bar chart of your reaction time per emotion"></canvas></div>
+  <h3>Where does it flip?</h3>
+  <p class="lede" style="margin:0">Slide from one emotion to another. Stop where the face stops looking like the first one and starts looking like the second. Click "Mark it" there.</p>
+  <div class="morph">
+    <div class="side"><select id="mA" aria-label="Left emotion"></select><span class="tag">0%</span></div>
+    <svg id="morphFace" viewBox="0 0 200 200" role="img" aria-label="Face morphing between two emotions" style="background:var(--soft);border-radius:14px"></svg>
+    <div class="side"><select id="mB" aria-label="Right emotion"></select><span class="tag">100%</span></div>
+  </div>
+  <input type="range" id="mS" min="0" max="100" value="50" aria-label="Morph position">
+  <div class="row"><button id="mMark">Mark it</button><span id="mOut" style="color:var(--muted)">Slider at 50%.</span></div>
+  <p class="why"><b>What happened:</b> you read faces in a fraction of a second, and happiness is usually the fastest and most accurate. Fear and surprise get confused with each other (both have wide eyes and raised brows), and so do anger and disgust. On the slider, most people do not see a smooth blend. The face looks like one emotion, then suddenly the other, often near the middle. Your brain sorts faces into categories rather than reading them as a dial. Recognition is above chance across cultures, but it is not perfect anywhere, and display rules (when it is okay to show a feeling) vary a lot.</p>
+</section>
+
+<section class="card" id="s2" aria-labelledby="h2a">
+  <div class="num">Station 2</div><h2 id="h2a">You see a bear</h2>
+  <p class="lede" style="margin:0">You are hiking. A bear steps onto the trail. Three theories disagree about what happens next and in what order. Pick a theory, then step through it.</p>
+  <div class="theo" role="group" aria-label="Pick a theory"><button class="ghost on" id="th0">James–Lange</button><button class="ghost" id="th1">Cannon–Bard</button><button class="ghost" id="th2">Schachter–Singer (two-factor)</button></div>
+  <div class="stage"><svg id="flow" viewBox="0 0 900 300" role="img" aria-label="Animated flowchart of one theory of emotion"></svg></div>
+  <div class="row"><button id="fStep">Next step</button><button class="ghost" id="fReset">Restart</button><span id="fCap" style="color:var(--muted)"></span></div>
+  <p class="why"><b>What happened:</b> the three theories put the same pieces in a different order. <b>James–Lange</b>: your body reacts first, and the feeling is your reading of that reaction ("I feel afraid because I am trembling"). <b>Cannon–Bard</b>: the brain sends the signal for the body and the signal for the feeling at the same time, so neither causes the other. <b>Schachter–Singer</b>: the body gets aroused, then you look around and label the arousal based on the situation, so the same pounding heart could become fear, anger, or excitement depending on the label. Modern views borrow from all three, and add that some fear responses start before you have consciously seen the bear at all.</p>
+</section>
+
+<section class="card" id="s3" aria-labelledby="h3a">
+  <div class="num">Station 3</div><h2 id="h3a">How nervous should you be?</h2>
+  <p class="lede" style="margin:0">Slide your arousal from asleep to panicking. Watch the performance meter. Then switch the task from easy to hard and find the new sweet spot.</p>
+  <div class="stage"><canvas id="ydc" width="900" height="360" aria-label="Inverted U chart of performance against arousal"></canvas></div>
+  <input type="range" id="ydS" min="0" max="100" value="50" aria-label="Arousal level">
+  <div class="row"><span class="tag">Task</span><button class="ghost on" id="tEasy" aria-pressed="true">Easy or well practiced</button><button class="ghost" id="tHard" aria-pressed="false">Hard or new</button></div>
+  <div class="meter"><span>Performance</span><div class="track"><div class="fill" id="pFill"></div></div><span id="pOut">0%</span></div>
+  <p id="ydNote" style="margin:0;color:var(--muted)"></p>
+  <p class="why"><b>What happened:</b> this is the <b>Yerkes–Dodson</b> pattern. Too little arousal and you are flat and careless. Too much and you freeze, rush, or lose the thread. Somewhere in the middle is your best work. The peak moves: for an easy or well-practiced task (a routine you have done a hundred times) more arousal helps for longer. For a hard or unfamiliar task (a first speech, a tough exam) the peak comes at lower arousal, so a little calm goes a long way. The original 1908 finding came from mice learning a task with shocks of different strengths. The inverted U has been stretched well beyond that study, so treat it as a useful rule of thumb, not a law of nature.</p>
+</section>
+
+<section class="card" id="s4" aria-labelledby="h4a">
+  <h2 id="h4a">Check yourself</h2>
+  <p class="lede" style="margin:0">Not graded. Click an answer and read the feedback.</p>
+  <div id="quiz"></div>
+  <p class="why" style="margin-top:8px"><b>For your post:</b> describe one real time your nerves helped your performance and one time they hurt it (a game, a test, a talk, a date, a job interview). For each, say what the task was, how aroused you were, and where you would put yourself on the curve in Station 3. Then say which theory in Station 2 best explains what your body and mind were doing.</p>
+</section>
+<footer>Built for PSYN 101, Dr. Kulic. Nothing here is saved or sent anywhere.</footer>
+</div>
+
+<script>
+(function(){
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id);
+const lerp=(a,b,t)=>a+(b-a)*t;
+
+/* ---------- Station 1: faces ---------- */
+// parameters: browY raise (0 low,1 high), browIn (inner end: + up = worry, - down = anger), browArch, eye openness, mouth curve (-1 frown, 1 smile), mouth open, mouth width, nose wrinkle, cheek
+const EMO={
+ happy:   {browY:.4,browIn:0,  eye:.75,curve:1,  open:.35,width:1.25,wrinkle:0,cheek:1,name:'Happiness'},
+ sad:     {browY:.45,browIn:.9,eye:.6, curve:-.8,open:0,  width:.85,wrinkle:0,cheek:0,name:'Sadness'},
+ fear:    {browY:1, browIn:.6, eye:1.5,curve:-.35,open:.55,width:.9,wrinkle:0,cheek:0,name:'Fear'},
+ anger:   {browY:0, browIn:-1, eye:.95,curve:-.55,open:.1,width:1.05,wrinkle:.3,cheek:0,name:'Anger'},
+ surprise:{browY:1, browIn:0,  eye:1.55,curve:0, open:1,  width:.55,wrinkle:0,cheek:0,name:'Surprise'},
+ disgust: {browY:.15,browIn:-.4,eye:.5,curve:-.45,open:.25,width:1,wrinkle:1,cheek:0,name:'Disgust'}};
+const KEYS=Object.keys(EMO);
+function mix(a,b,t){const o={};for(const k in a)o[k]=typeof a[k]==='number'?lerp(a[k],b[k],t):a[k];return o}
+function faceSVG(p){
+  const ex=[68,132],ey=88,eh=4+11*p.eye,ew=14;
+  const bY=76-14*p.browY,inner=-9*p.browIn;
+  const brow=(cx,dir)=>{const x0=cx+dir*16,x1=cx-dir*16,y0=bY+ (p.browIn<0?-2*p.browIn:0),y1=bY+inner;const arch=bY-6*p.browY-3;return `<path d="M${x0} ${y0} Q${cx} ${arch} ${x1} ${y1}" stroke="var(--feat)" stroke-width="5" fill="none" stroke-linecap="round"/>`};
+  const mw=34*p.width,mcy=145,curve=22*p.curve,op=26*p.open;
+  const top=`M${100-mw} ${mcy} Q100 ${mcy+curve-op*.8} ${100+mw} ${mcy}`;
+  const bot=`Q100 ${mcy+curve+op} ${100-mw} ${mcy}`;
+  const mouth=p.open>.05?`<path d="${top} ${bot} Z" fill="var(--mouth)" stroke="var(--feat)" stroke-width="3" stroke-linejoin="round"/>`+(p.open>.2&&p.curve>.3?`<path d="M${100-mw*.6} ${mcy+2} Q100 ${mcy+curve*.4+1} ${100+mw*.6} ${mcy+2} L${100+mw*.6} ${mcy+6+op*.25} Q100 ${mcy+8+op*.25} ${100-mw*.6} ${mcy+6+op*.25} Z" fill="#fff"/>`:'')
+    :`<path d="${top}" stroke="var(--feat)" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+  const lidTop='';
+  const wr=p.wrinkle>.05?`<g stroke="var(--feat)" stroke-width="2.5" fill="none" opacity="${p.wrinkle}"><path d="M92 106 q4 -8 8 -4"/><path d="M108 106 q-4 -8 -8 -4"/><path d="M96 118 q4 -3 8 0"/></g>`:'';
+  const cheek=p.cheek>.05?`<g fill="var(--cheek)" opacity="${.45*p.cheek}"><circle cx="58" cy="122" r="12"/><circle cx="142" cy="122" r="12"/></g>`:'';
+  return `<circle cx="100" cy="104" r="80" fill="var(--face)"/>
+    ${cheek}
+    <g>${ex.map(cx=>`<ellipse cx="${cx}" cy="${ey}" rx="${ew}" ry="${eh}" fill="#fff" stroke="var(--feat)" stroke-width="2.5"/><circle cx="${cx}" cy="${ey+1}" r="${p.eye>1.2?5.5:6.5}" fill="var(--feat)"/>`).join('')}</g>
+    ${lidTop}
+    ${brow(ex[0],-1)}${brow(ex[1],1)}
+    <path d="M100 100 l-6 18 h12" fill="none" stroke="var(--feat)" stroke-width="2.5" stroke-linejoin="round"/>
+    ${wr}${mouth}`}
+// gallery
+KEYS.forEach(k=>{const f=document.createElement('figure');f.innerHTML=`<svg viewBox="0 0 200 200" role="img" aria-label="${EMO[k].name}">${faceSVG(EMO[k])}</svg><figcaption>${EMO[k].name}</figcaption>`;$('gallery').appendChild(f)});
+// game
+const gf=$('gameFace'),ch=$('choices');let trials=[],cur=null,t0=0,timer=null,res={},tBarT=null;
+KEYS.forEach(k=>{res[k]=[];const b=document.createElement('button');b.textContent=EMO[k].name;b.dataset.k=k;b.id='ch_'+k;b.onclick=()=>answer(k);ch.appendChild(b)});
+gf.innerHTML=faceSVG(mix(EMO.happy,EMO.surprise,0));
+function setChoices(on){ch.querySelectorAll('button').forEach(b=>{b.disabled=!on;b.className=''})}
+setChoices(false);
+let n=0,correct=0;
+function next(){if(!trials.length){finish();return}cur=trials.pop();n++;gf.innerHTML=faceSVG(EMO[cur]);setChoices(true);t0=performance.now();$('gStat').textContent=`Face ${n} of 12`;
+  const bar=$('tBar');bar.style.transition='none';bar.style.width='100%';requestAnimationFrame(()=>{bar.style.transition=reduce?'none':'width 3s linear';bar.style.width='0%'});
+  clearTimeout(timer);timer=setTimeout(()=>{if(cur){$('gStat').textContent='Too slow.';miss()}},3000)}
+function miss(){setChoices(false);const k=cur;cur=null;$('ch_'+k).className='right';setTimeout(next,700)}
+function answer(k){if(!cur)return;clearTimeout(timer);const rt=performance.now()-t0;const ok=k===cur;if(ok){correct++;res[cur].push(rt)}
+  setChoices(false);$('ch_'+k).className=ok?'right':'wrong';if(!ok)$('ch_'+cur).className='right';$('gStat').textContent=(ok?'Yes, ':'No, that was ')+EMO[cur].name.toLowerCase()+' ('+Math.round(rt)+' ms)';cur=null;setTimeout(next,700)}
+function finish(){gf.innerHTML=faceSVG(EMO.happy);const all=Object.values(res).flat();const avg=all.length?Math.round(all.reduce((a,b)=>a+b,0)/all.length):0;
+  $('gStat').textContent=`Done: ${correct} of 12 correct, ${avg} ms average when right.`;$('gGo').disabled=false;$('gGo').textContent='Play again';$('tBar').style.transition='none';$('tBar').style.width='100%'}
+$('gGo').onclick=()=>{trials=[];KEYS.forEach(k=>{res[k]=[];trials.push(k,k)});trials.sort(()=>Math.random()-.5);n=0;correct=0;$('gGo').disabled=true;$('gStat').textContent='Get ready';setTimeout(next,800)};
+// chart of RT per emotion (animated)
+const gc=$('gChart'),gx=gc.getContext('2d');let shown=KEYS.map(()=>0);
+(function drawG(){const W=900,H=200,l=120,r=90,top=14,rowH=(H-top-30)/6;gx.clearRect(0,0,W,H);const vals=KEYS.map(k=>res[k].length?res[k].reduce((a,b)=>a+b,0)/res[k].length:0);const mx=Math.max(2000,...vals);
+  gx.font='700 15px '+css('--body');gx.textBaseline='middle';
+  KEYS.forEach((k,i)=>{shown[i]+=(vals[i]-shown[i])*(reduce?1:.15);const y=top+i*rowH+rowH/2,w=shown[i]/mx*(W-l-r);
+    gx.fillStyle=css('--ink');gx.textAlign='right';gx.fillText(EMO[k].name,l-10,y);gx.fillStyle=css('--line');gx.fillRect(l,y-8,W-l-r,16);gx.fillStyle=css('--accent');gx.fillRect(l,y-8,w,16);
+    gx.fillStyle=css('--muted');gx.textAlign='left';gx.fillText(vals[i]?Math.round(shown[i])+' ms':(res[k]&&res[k].length===0&&n>=12&&trials.length===0&&!cur?'missed':''),l+w+8,y)});
+  gx.fillStyle=css('--muted');gx.textAlign='center';gx.fillText('average reaction time when correct (ms); scale 0 to '+Math.round(mx),l+(W-l-r)/2,H-10);requestAnimationFrame(drawG)})();
+// morph
+const mA=$('mA'),mB=$('mB'),mS=$('mS'),mf=$('morphFace');
+KEYS.forEach(k=>{mA.add(new Option(EMO[k].name,k));mB.add(new Option(EMO[k].name,k))});mA.value='happy';mB.value='sad';
+function drawMorph(){mf.innerHTML=faceSVG(mix(EMO[mA.value],EMO[mB.value],mS.value/100));$('mOut').textContent='Slider at '+mS.value+'%.'}
+mA.onchange=mB.onchange=mS.oninput=drawMorph;drawMorph();
+$('mMark').onclick=()=>{const v=+mS.value;$('mOut').textContent=`You marked the switch from ${EMO[mA.value].name.toLowerCase()} to ${EMO[mB.value].name.toLowerCase()} at ${v}%. `+(Math.abs(v-50)<=15?'Near the middle, which is what most people report. The face flips rather than blends.':'Away from the middle. One of these expressions is grabbing your attention more than the other. Try another pair.')};
+
+/* ---------- Station 2: the bear ---------- */
+const TH=[
+ {n:'James–Lange',cap:['A bear steps onto the trail.','Your body reacts first: heart pounds, muscles tense, you start to run.','You notice your body. That noticing is the feeling: "I am afraid."'],
+  boxes:[['See the bear','stimulus'],['Body reacts','heart pounds, you run'],['Feel afraid','because you notice the body']],pos:[[60,110],[350,110],[640,110]],arrows:[[0,1],[1,2]],order:[[0],[1],[2]]},
+ {n:'Cannon–Bard',cap:['A bear steps onto the trail.','The brain (thalamus) registers the bear and fires two signals at once.','The body reacts and the feeling of fear happen at the same time. Neither causes the other.'],
+  boxes:[['See the bear','stimulus'],['Brain fires','thalamus sends two signals'],['Body reacts','heart pounds, you run'],['Feel afraid','at the same moment']],pos:[[60,110],[350,110],[640,30],[640,190]],arrows:[[0,1],[1,2],[1,3]],order:[[0],[1],[2,3]]},
+ {n:'Schachter–Singer',cap:['A bear steps onto the trail.','Your body gets aroused: heart pounds, you sweat.','You look at the situation and label the arousal: "That is a bear. This is danger."','Arousal plus that label equals the emotion: fear.'],
+  boxes:[['See the bear','stimulus'],['Body reacts','general arousal'],['Label it','"bear = danger"'],['Feel afraid','arousal + label']],pos:[[30,110],[250,110],[470,110],[690,110]],arrows:[[0,1],[1,2],[2,3]],order:[[0],[1],[2],[3]]}];
+let th=0,fs=0;const flow=$('flow');
+function buildFlow(){const t=TH[th];const bw=t.boxes.length===4&&t.pos[3][1]===110?180:200,bh=80;let s='';
+  t.arrows.forEach(([a,b],i)=>{const [ax,ay]=t.pos[a],[bx,by]=t.pos[b];const x0=ax+bw,y0=ay+bh/2,x1=bx,y1=by+bh/2;s+=`<path class="arrow" id="ar${i}" d="M${x0} ${y0} C${(x0+x1)/2} ${y0} ${(x0+x1)/2} ${y1} ${x1-6} ${y1}"/><path class="arrow" id="ah${i}" d="M${x1-14} ${y1-8} L${x1-2} ${y1} L${x1-14} ${y1+8}"/>`});
+  t.boxes.forEach(([a,b],i)=>{const [x,y]=t.pos[i];s+=`<g><rect class="box" id="bx${i}" x="${x}" y="${y}" width="${bw}" height="${bh}" rx="14"/><text class="bn" x="${x+14}" y="${y+24}">${i+1}</text><text class="bt" x="${x+bw/2}" y="${y+36}" text-anchor="middle">${a}</text><text class="bs" x="${x+bw/2}" y="${y+58}" text-anchor="middle">${b}</text></g>`});
+  s+=`<text class="bt" x="450" y="285" text-anchor="middle">${t.n}</text>`;
+  // bear: simple shape
+  s+=`<g transform="translate(20 210)"><ellipse cx="34" cy="40" rx="30" ry="22" fill="var(--muted)"/><circle cx="60" cy="26" r="15" fill="var(--muted)"/><circle cx="52" cy="14" r="5" fill="var(--muted)"/><circle cx="68" cy="14" r="5" fill="var(--muted)"/><circle cx="66" cy="26" r="2" fill="var(--panel)"/><rect x="14" y="56" width="10" height="14" fill="var(--muted)"/><rect x="44" y="56" width="10" height="14" fill="var(--muted)"/></g>`;
+  flow.innerHTML=s;fs=0;$('fCap').textContent='Press Next step.';$('fStep').disabled=false}
+function step(){const t=TH[th];if(fs>=t.order.length)return;t.order[fs].forEach(i=>{$('bx'+i).classList.add('lit');t.arrows.forEach(([a,b],j)=>{if(b===i){$('ar'+j).classList.add('lit');$('ah'+j).classList.add('lit')}})});
+  $('fCap').textContent=t.cap[fs];fs++;if(fs>=t.order.length)$('fStep').disabled=true}
+$('fStep').onclick=step;$('fReset').onclick=buildFlow;
+[0,1,2].forEach(i=>$('th'+i).onclick=()=>{th=i;[0,1,2].forEach(j=>$('th'+j).classList.toggle('on',j===i));buildFlow()});
+buildFlow();$('bx0').classList.add('lit');$('fCap').textContent=TH[0].cap[0];fs=1;
+
+/* ---------- Station 3: Yerkes–Dodson ---------- */
+const yc=$('ydc'),yx=yc.getContext('2d'),ydS=$('ydS');let hard=false,peak=68,width=30,shownA=+ydS.value,shownP=68,shownW=30;
+const L=70,R=30,T=30,B=70,PW=900-L-R,PH=360-T-B;const perf=(a,p,w)=>100*Math.exp(-((a-p)**2)/(2*w*w));
+const xOf=a=>L+a/100*PW,yOf=p=>T+PH-p/100*PH;
+function drawYD(){yx.clearRect(0,0,900,360);
+  yx.strokeStyle=css('--line');yx.lineWidth=1;[0,25,50,75,100].forEach(v=>{yx.beginPath();yx.moveTo(L,yOf(v));yx.lineTo(L+PW,yOf(v));yx.stroke()});
+  yx.strokeStyle=css('--muted');yx.lineWidth=2;yx.beginPath();yx.moveTo(L,T);yx.lineTo(L,T+PH);yx.lineTo(L+PW,T+PH);yx.stroke();
+  yx.fillStyle=css('--muted');yx.font='13px '+css('--body');yx.textAlign='center';yx.textBaseline='top';
+  [['asleep',0],['calm',25],['alert',50],['keyed up',75],['panic',100]].forEach(([t,v])=>{yx.fillText(t,xOf(v),T+PH+8);yx.fillText(v,xOf(v),T+PH+26)});
+  yx.fillText('arousal',L+PW/2,T+PH+46);
+  yx.textAlign='right';yx.textBaseline='middle';[0,50,100].forEach(v=>yx.fillText(v+'%',L-8,yOf(v)));
+  yx.save();yx.translate(16,T+PH/2);yx.rotate(-Math.PI/2);yx.textAlign='center';yx.fillText('performance',0,0);yx.restore();
+  // faint other curve
+  const other=hard?[68,30]:[36,22];yx.strokeStyle=css('--line');yx.lineWidth=3;yx.setLineDash([6,6]);yx.beginPath();for(let a=0;a<=100;a++){const p=perf(a,other[0],other[1]);a?yx.lineTo(xOf(a),yOf(p)):yx.moveTo(xOf(a),yOf(p))}yx.stroke();yx.setLineDash([]);
+  // main curve
+  yx.strokeStyle=hard?css('--hot'):css('--cool');yx.lineWidth=5;yx.lineJoin='round';yx.beginPath();for(let a=0;a<=100;a++){const p=perf(a,shownP,shownW);a?yx.lineTo(xOf(a),yOf(p)):yx.moveTo(xOf(a),yOf(p))}yx.stroke();
+  yx.fillStyle=css('--ink');yx.font='700 13px '+css('--body');yx.textAlign='left';yx.textBaseline='bottom';yx.fillText(hard?'hard task':'easy task',xOf(shownP)+10,yOf(100)+2);
+  yx.fillStyle=css('--muted');yx.font='13px '+css('--body');yx.fillText(hard?'(easy, dashed)':'(hard, dashed)',xOf(other[0])+(hard?10:-110),yOf(100)+2);
+  // dot
+  const p=perf(shownA,shownP,shownW);yx.fillStyle=css('--warn');yx.beginPath();yx.arc(xOf(shownA),yOf(p),10,0,7);yx.fill();yx.strokeStyle=css('--ink');yx.lineWidth=2;yx.stroke();
+  yx.strokeStyle=css('--warn');yx.setLineDash([4,4]);yx.beginPath();yx.moveTo(xOf(shownA),yOf(p));yx.lineTo(xOf(shownA),T+PH);yx.stroke();yx.setLineDash([])}
+function updYD(){const a=+ydS.value,p=perf(a,peak,width);$('pFill').style.width=p+'%';$('pFill').style.background=p>75?css('--good'):p>40?css('--warn'):css('--hot');$('pOut').textContent=Math.round(p)+'%';
+  $('ydNote').textContent=a<peak-20?'Under-aroused. You are flat, bored, or half asleep. Performance is low because you are not putting in effort.':a>peak+20?'Over-aroused. Racing thoughts, tunnel vision, freezing. Performance drops even though you care a lot.':'Near the sweet spot. Alert and focused. This is where good work happens'+(hard?' on a hard task: notice it is calmer than the easy-task peak.':' on an easy task.')}
+ydS.oninput=updYD;
+function setTask(h){hard=h;peak=h?36:68;width=h?22:30;$('tEasy').classList.toggle('on',!h);$('tHard').classList.toggle('on',h);$('tEasy').setAttribute('aria-pressed',String(!h));$('tHard').setAttribute('aria-pressed',String(h));updYD()}
+$('tEasy').onclick=()=>setTask(false);$('tHard').onclick=()=>setTask(true);setTask(false);
+(function loopYD(){const k=reduce?1:.15;shownA+=(+ydS.value-shownA)*k;shownP+=(peak-shownP)*k;shownW+=(width-shownW)*k;drawYD();requestAnimationFrame(loopYD)})();
+
+/* ---------- Check yourself ---------- */
+const CQ=[
+ ['Which two expressions do people most often confuse with each other?',['Happiness and sadness','Fear and surprise','Anger and happiness','Disgust and surprise'],1,'Both use raised brows and wide eyes. The mouth is the main difference.'],
+ ['"I feel afraid because I am trembling." Which theory?',['James–Lange','Cannon–Bard','Schachter–Singer','Yerkes–Dodson'],0,'James–Lange puts the body first and the feeling second.'],
+ ['Which theory says the body reaction and the feeling happen at the same time, with neither causing the other?',['James–Lange','Cannon–Bard','Schachter–Singer','None of them'],1,'Cannon–Bard: the brain sends both signals at once.'],
+ ['You are jittery after two coffees and a friend snaps at you. You decide you are angry. Which theory fits best?',['James–Lange','Cannon–Bard','Schachter–Singer (two-factor)','Cross-cultural recognition'],2,'Two-factor: arousal from the coffee plus a label from the situation.'],
+ ['For a hard, unfamiliar task, the best performance comes at',['very high arousal','a lower level of arousal than for an easy task','zero arousal','the same level as any other task'],1,'Hard tasks peak at lower arousal. A little calm helps more than a lot of hype.'],
+ ['On the morph slider, most people report',['a smooth, gradual blend','a sudden switch from one emotion to the other','no change at all','the face gets happier every step'],1,'The brain sorts faces into categories. That is why the switch feels sudden.']];
+const qz=$('quiz');
+CQ.forEach(([q,opts,a,fb],i)=>{const d=document.createElement('div');d.className='cq';d.innerHTML=`<p>${i+1}. ${q}</p><div class="opts" role="group" aria-label="Check question ${i+1}"></div><div class="fb" aria-live="polite"></div>`;
+  const o=d.querySelector('.opts');opts.forEach((t,j)=>{const b=document.createElement('button');b.id=`c${i}o${j}`;b.textContent=t;b.onclick=()=>{o.querySelectorAll('button').forEach(x=>x.className='');b.className=j===a?'right':'wrong';if(j!==a)o.children[a].className='right';d.querySelector('.fb').textContent=(j===a?'Yes. ':'Not quite. ')+fb};o.appendChild(b)});qz.appendChild(d)});
+})();
+</script>
+
+</body></html>

@@ -1,0 +1,1069 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Cocaine Lab</title>
+
+
+
+<style>
+:root{
+  color-scheme:light;
+  --bg:#eef1ef; --panel:#ffffff; --panel2:#f5f7f6; --panel3:#e9eeec;
+  --ink:#16212a; --muted:#4f5f69; --faint:#76858e;
+  --line:#d4dbda; --line2:#b6c2c3;
+  --da:#d08f0c; --coke:#d23b30; --nat:#138f80; --slow:#2f6db5; --rec:#7447b8; --pump:#2f9464; --etoh:#6a9fcf;
+  --ok:#23804a; --okbg:#e2f3e8; --bad:#bf3a2e; --badbg:#fae5e2; --warnbg:#fdf1dc; --warn:#a8650a;
+  --focus:#1b6fd1; --accent:#0f7b6f; --accentink:#ffffff;
+  --pre:#d4e6ec; --pre2:#b9d4dd; --post:#e8def2; --post2:#d6c6e6; --cleft:#f8fbfa;
+  --btt:#6b4fa8; --bttbg:#efe9fa;
+  --shadow:0 16px 40px -28px rgba(20,40,50,.55);
+  --display:"Fraunces","Iowan Old Style","Palatino Linotype",Georgia,serif;
+  --text:"Atkinson Hyperlegible","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0d1316; --panel:#151d21; --panel2:#1a2429; --panel3:#212d33;
+    --ink:#e7eef0; --muted:#a4b4b9; --faint:#76888e;
+    --line:#26353b; --line2:#3a4d54;
+    --da:#f5c24a; --coke:#ff6b5e; --nat:#2fbfac; --slow:#77aaf0; --rec:#b192f0; --pump:#4fc98e; --etoh:#9cc8f2;
+    --ok:#62d18e; --okbg:#143222; --bad:#ff8a7c; --badbg:#3a1714; --warnbg:#33260f; --warn:#f4b552;
+    --focus:#80b8ff; --accent:#3fc7b4; --accentink:#06201c;
+    --pre:#18333d; --pre2:#22495a; --post:#2a2140; --post2:#3a2d57; --cleft:#0f171a;
+    --btt:#c6b1f5; --bttbg:#271d3c;
+    --shadow:0 16px 40px -28px rgba(0,0,0,.9);
+  }
+}
+:root[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#0d1316; --panel:#151d21; --panel2:#1a2429; --panel3:#212d33;
+    --ink:#e7eef0; --muted:#a4b4b9; --faint:#76888e;
+    --line:#26353b; --line2:#3a4d54;
+    --da:#f5c24a; --coke:#ff6b5e; --nat:#2fbfac; --slow:#77aaf0; --rec:#b192f0; --pump:#4fc98e; --etoh:#9cc8f2;
+    --ok:#62d18e; --okbg:#143222; --bad:#ff8a7c; --badbg:#3a1714; --warnbg:#33260f; --warn:#f4b552;
+    --focus:#80b8ff; --accent:#3fc7b4; --accentink:#06201c;
+    --pre:#18333d; --pre2:#22495a; --post:#2a2140; --post2:#3a2d57; --cleft:#0f171a;
+    --btt:#c6b1f5; --bttbg:#271d3c;
+    --shadow:0 16px 40px -28px rgba(0,0,0,.9);
+}
+*{box-sizing:border-box}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font-family:var(--text);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 16px 60px}
+header.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
+.eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0}
+h1{font-family:var(--display);font-weight:600;font-size:clamp(28px,4.2vw,44px);line-height:1.06;margin:.16em 0 .14em;letter-spacing:-.01em;text-wrap:balance}
+h1 em{font-style:normal;color:var(--coke)}
+.lede{color:var(--muted);margin:0;max-width:68ch;font-size:15.5px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.btn{appearance:none;border:1px solid var(--line2);background:var(--panel);border-radius:999px;padding:8px 15px;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;line-height:1.15;color:var(--ink)}
+.btn:hover{border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--accent);color:var(--accentink);border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.btn.small{font-size:13px;padding:6px 12px;min-height:32px}
+.btn.danger{border-color:var(--coke);color:var(--coke)}
+.btn.danger[aria-pressed="true"]{background:var(--coke);color:#fff;border-color:var(--coke)}
+
+.prog{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);padding:10px 0;margin:0 0 14px;border-bottom:1px solid var(--line)}
+.bar{height:8px;border-radius:99px;background:var(--panel3);overflow:hidden;margin-bottom:10px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--nat),var(--da),var(--coke));border-radius:99px;transition:width .5s ease}
+.nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.nav::-webkit-scrollbar{display:none}
+.tab{flex:none;appearance:none;border:1px solid var(--line2);background:var(--panel);border-radius:10px;padding:6px 11px;font-size:13.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:7px;color:var(--muted)}
+.tab .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--panel3);color:var(--ink);font-size:12px;font-family:var(--mono)}
+.tab[aria-selected="true"]{border-color:var(--ink);color:var(--ink);box-shadow:inset 0 -3px 0 var(--accent)}
+.tab.done .n{background:var(--ok);color:#fff}
+
+.station{display:none;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:var(--shadow)}
+.station.on{display:block;animation:fin .35s ease both}
+@media (max-width:520px){.station{padding:14px}}
+@keyframes fin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.st-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-bottom:10px}
+.st-num{font-family:var(--mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:600}
+h2{font-family:var(--display);font-weight:600;font-size:clamp(23px,3vw,32px);margin:0;line-height:1.1}
+h3.sub{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+.btt{display:inline-block;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--btt);background:var(--bttbg);border:1px solid color-mix(in srgb,var(--btt) 35%,transparent);border-radius:999px;padding:1px 8px;vertical-align:2px;white-space:nowrap;font-weight:600}
+.q{display:flex;gap:12px;align-items:flex-start;background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:12px 14px;margin:6px 0 16px}
+.q b.tag{font-family:var(--mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);flex:none;padding-top:3px}
+.q p{margin:0;font-size:16.5px}
+.picks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.picks .btn{font-weight:600}
+.picks .btn.sel{outline:3px solid var(--focus);outline-offset:1px}
+.instr{color:var(--muted);font-size:14.5px;margin:0 0 12px}
+.reveal-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;align-items:center}
+.reveal{display:none;margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.reveal.on{display:block;animation:fin .3s ease both}
+.reveal .ans{padding:13px 16px;background:var(--okbg);font-size:16px}
+.reveal .ans b:first-child{color:var(--ok)}
+.reveal .you{display:block;font-size:13.5px;color:var(--muted);margin-top:4px}
+.reveal .why{padding:13px 16px;background:var(--panel2);font-size:15px}
+.reveal .why h3{margin:0 0 4px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.reveal .why p{margin:.35em 0}
+.matters{display:flex;gap:10px;align-items:baseline;padding:11px 16px;border-top:1px solid var(--line);background:var(--panel);font-size:15.5px}
+.matters b{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--coke);flex:none}
+.stepnav{display:flex;justify-content:space-between;gap:8px;margin-top:16px}
+.note{font-size:13px;color:var(--muted)}
+.schem{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+
+.grid2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
+.grid2.even{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:820px){.grid2,.grid2.even{grid-template-columns:minmax(0,1fr)}}
+.box{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel2)}
+.box p{margin:.3em 0}
+.warnbox{border:1px solid var(--coke);background:var(--badbg);border-radius:12px;padding:12px 14px}
+.warnbox p{margin:.25em 0}
+canvas{display:block;width:100%;border-radius:12px}
+svg.chart{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:var(--text)}
+.slider{display:grid;gap:4px}
+.slider label{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:14.5px}
+.slider label b{font-family:var(--mono)}
+input[type=range]{width:100%;accent-color:var(--coke);min-height:28px}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.readouts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ro{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 11px}
+.ro span{display:block;font-size:12.5px;color:var(--muted)}
+.ro b{font-family:var(--mono);font-size:22px;font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--panel);font-size:12.5px;padding:5px 8px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-115%);opacity:0;transition:opacity .12s;z-index:5}
+.chartwrap{position:relative}
+
+/* S1 gauge */
+.gauge{position:relative;margin:26px 0 30px}
+.gtrack{height:20px;border-radius:99px;background:var(--panel3);position:relative;overflow:visible}
+.gfill{position:absolute;inset:0 auto 0 0;width:0;border-radius:99px;background:var(--coke);transition:width .15s}
+.gband{position:absolute;top:-4px;bottom:-4px;border:2px dashed var(--rec);border-radius:6px}
+.gmark{position:absolute;top:-10px;bottom:-10px;width:3px;background:var(--ink);transform:translateX(-1.5px)}
+.gmark span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:12px;font-weight:700;white-space:nowrap;margin-bottom:2px}
+.gband span{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-size:12px;color:var(--rec);white-space:nowrap;margin-top:4px;font-weight:700}
+.status{border-radius:10px;padding:9px 12px;font-size:14.5px;border:1px solid var(--line);background:var(--panel2);min-height:44px}
+.status.hot{border-color:var(--coke);background:var(--badbg)}
+
+/* S4 dots */
+.dots{display:grid;grid-template-columns:repeat(16,1fr);gap:5px;padding:12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)}
+.dots i{aspect-ratio:1;border-radius:50%;background:var(--rec);transition:background .5s,transform .5s,opacity .5s}
+.dots i.off{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line2);transform:scale(.6);opacity:.7}
+
+/* S5 conditioning */
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.cc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+@media (max-width:640px){.cc{grid-template-columns:1fr}}
+.ccx{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel2);font-size:14.5px}
+.ccx h4{margin:0 0 4px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.ccx .eq{font-weight:700}
+.term{font-family:var(--mono);font-size:12px;padding:1px 6px;border-radius:5px;background:var(--panel3);margin-right:3px}
+.meterh{height:16px;border-radius:99px;background:var(--panel3);overflow:hidden}
+.meterh i{display:block;height:100%;width:0;background:var(--coke);transition:width .45s}
+
+/* S6 body */
+.gauges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:760px){.gauges{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.gcard{border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:8px 8px 10px;text-align:center}
+.gcard h4{margin:0;font-size:13.5px}
+.gcard .gs{font-size:13px;font-weight:700;color:var(--muted)}
+.gcard .gs.up{color:var(--coke)}
+.needle{transition:transform .9s cubic-bezier(.3,1.4,.5,1)}
+.vessel rect.wall{transition:all .9s ease}
+.risks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+@media (max-width:760px){.risks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.risk{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;background:var(--panel2)}
+.risk b{display:block}
+.cocaeth{display:none}
+.cocaeth.on{display:block;animation:fin .3s ease both}
+
+/* S8 law */
+.cells{display:grid;grid-template-columns:repeat(25,1fr);gap:2px;max-width:560px}
+.cells i{aspect-ratio:1;background:var(--slow);opacity:.32;border-radius:1px}
+.cells i.c{background:var(--coke);opacity:1}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:999px;overflow:hidden}
+.seg button{appearance:none;border:0;background:var(--panel);padding:7px 16px;font-weight:700;cursor:pointer;font-size:14px;color:var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.big{font-family:var(--display);font-size:clamp(30px,5vw,46px);font-weight:600;line-height:1}
+.pbar{height:26px;border-radius:6px;background:var(--panel3);position:relative;overflow:hidden;margin:4px 0 10px}
+.pbar i{position:absolute;inset:0 auto 0 0;width:0;background:var(--ink);opacity:.85;transition:width 1s ease;border-radius:6px}
+.pbar span{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-family:var(--mono);font-weight:600;font-size:14px}
+
+/* S9 timeline */
+.tl{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:8px 0 14px}
+.tl::before{content:"";position:absolute;left:4%;right:4%;top:19px;height:3px;background:var(--line2);border-radius:3px}
+.tln{appearance:none;background:none;border:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 2px;position:relative;color:var(--ink)}
+.tln .dot{width:40px;height:40px;border-radius:50%;background:var(--panel);border:3px solid var(--line2);display:grid;place-items:center;font-family:var(--mono);font-size:11px;font-weight:600;transition:all .2s}
+.tln .yr{font-size:12.5px;font-weight:700;text-align:center;line-height:1.2}
+.tln[aria-pressed="true"] .dot{background:var(--coke);border-color:var(--coke);color:#fff;transform:scale(1.1)}
+.tln.seen .dot{border-color:var(--coke)}
+@media (max-width:700px){
+  .tl{grid-template-columns:1fr;gap:6px}
+  .tl::before{left:19px;right:auto;top:6px;bottom:6px;width:3px;height:auto}
+  .tln{flex-direction:row;align-items:center;gap:12px}
+  .tln .yr{text-align:left}
+}
+.tlcard{border:1px solid var(--line);border-left:5px solid var(--coke);border-radius:12px;padding:14px 16px;background:var(--panel2);min-height:120px}
+.tlcard h4{margin:0 0 4px;font-family:var(--display);font-size:22px;font-weight:600}
+.tlcard p{margin:.3em 0}
+
+/* S10 */
+.match{display:grid;gap:10px}
+.mrow{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel2)}
+.mrow p{margin:0 0 6px;font-weight:700}
+.mrow .picks{margin:0}
+.mrow .fb{font-size:14px;margin-top:6px;min-height:0}
+.tx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+@media (max-width:760px){.tx{grid-template-columns:1fr}}
+.tx .box h4{margin:0 0 4px;font-size:16px}
+
+/* quiz */
+.quiz{display:grid;gap:12px}
+.qi{border:1px solid var(--line);border-radius:12px;padding:13px 15px;background:var(--panel2)}
+.qi h4{margin:0 0 8px;font-size:16.5px}
+.qi h4 span{font-family:var(--mono);color:var(--accent);margin-right:6px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+@media (max-width:640px){.opts{grid-template-columns:1fr}}
+.opt{appearance:none;border:1px solid var(--line2);background:var(--panel);border-radius:9px;padding:8px 11px;text-align:left;cursor:pointer;font-size:15px;color:var(--ink)}
+.opt:hover:not(:disabled){border-color:var(--ink)}
+.opt:disabled{cursor:default}
+.opt.right{background:var(--okbg);border-color:var(--ok);font-weight:700}
+.opt.wrong{background:var(--badbg);border-color:var(--bad);text-decoration:line-through}
+.qfb{font-size:14.5px;margin-top:8px;display:none}
+.qfb.on{display:block}
+.score{font-family:var(--mono);font-size:14px;color:var(--muted)}
+.final{display:none;border-radius:12px;padding:16px;background:var(--okbg);border:1px solid var(--ok);font-size:17px;margin-top:4px}
+.final.on{display:block}
+footer{margin-top:22px;font-size:13.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+footer p{margin:.3em 0}
+footer ol{padding-left:20px;margin:.3em 0}
+footer li{margin:.25em 0}
+footer a{color:var(--accent);overflow-wrap:anywhere}
+
+body.present{font-size:19px}
+body.present .wrap{max-width:1560px}
+body.present .lede,body.present .tools .hideP{display:none}
+body.present h2{font-size:40px}
+body.present .q p{font-size:21px}
+body.present .instr,body.present .status,body.present .box,body.present .reveal .why{font-size:18px}
+body.present .reveal .ans,body.present .matters{font-size:19px}
+body.present svg.chart text{font-size:15px}
+body.present .legend{font-size:15px}
+body.present .tlcard p{font-size:19px}
+body.present .opt{font-size:18px} body.present .qi h4{font-size:20px}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <p class="eyebrow">PSYN 101 · Consciousness and drugs · Interactive lab</p>
+      <h1>Cocaine Lab: <em>One Molecule, Many Consequences</em></h1>
+      <p class="lede">Ten stations and a self-check. Each one asks you to <b>predict</b> first, then explore a live model, then <b>reveal</b> the answer. We follow cocaine from a single synapse, to learning and addiction, to the heart, to the law. Items marked <span class="btt">Beyond the textbook</span> go past what Huffman covers.</p>
+    </div>
+    <div class="tools">
+      <button class="btn" id="presentBtn" aria-pressed="false">Presenter mode</button>
+      <button class="btn hideP" id="themeBtn">Dark theme</button>
+    </div>
+  </header>
+
+  <div class="prog">
+    <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
+    <div class="nav" role="tablist" id="nav"></div>
+  </div>
+
+  <!-- ========== 1 SYNAPSE ========== -->
+  <section class="station" id="st0">
+    <div class="st-head"><span class="st-num">Station 1</span><h2>Jam the pumps</h2></div>
+    <div class="q"><b class="tag">Predict</b><div><p>Cocaine works by blocking <b>dopamine transporters</b>, the pumps that pull dopamine back into the sending neuron. What share of those pumps has to be blocked before a person feels a high?</p>
+      <div class="picks" data-pick="0"><button class="btn small" data-v="a">About 10%</button><button class="btn small" data-v="b">About half</button><button class="btn small" data-v="c">Nearly all of them</button></div></div></div>
+    <p class="instr">Drag the slider. Gold dots are dopamine. Green pumps on the sending neuron recycle it (<b>reuptake</b>). Red diamonds are cocaine molecules plugging pumps. Purple receptors glow when dopamine lands on them.</p>
+    <div class="grid2">
+      <div>
+        <canvas id="syn" aria-label="Animated synapse: dopamine released, recycled by pumps, and piling up when pumps are blocked by cocaine"></canvas>
+        <div class="legend"><span><i style="background:var(--da);border-radius:50%"></i>dopamine</span><span><i style="background:var(--pump)"></i>transporter (reuptake pump)</span><span><i style="background:var(--coke)"></i>cocaine</span><span><i style="background:var(--rec)"></i>receptor</span></div>
+      </div>
+      <div>
+        <div class="slider"><label for="blk">Dopamine transporters blocked <b id="blkV">0%</b></label><input type="range" id="blk" min="0" max="100" step="1" value="0"></div>
+        <div class="gauge" aria-hidden="true">
+          <div class="gtrack"><div class="gfill" id="gfill"></div>
+            <div class="gband" style="left:60%;width:17%"><span>60–77%: measured</span></div>
+            <div class="gmark" style="left:47%"><span>47%: high begins</span></div>
+          </div>
+        </div>
+        <div class="readouts">
+          <div class="ro"><span>Dopamine in the gap</span><b id="daN">0</b></div>
+          <div class="ro"><span>Receptors firing</span><b id="recN">0 / 8</b></div>
+        </div>
+        <div class="status" id="synStat" aria-live="polite" style="margin-top:10px"></div>
+      </div>
+    </div>
+    <div class="reveal-row"><button class="btn primary" data-reveal="0">Reveal</button></div>
+    <div class="reveal" id="rv0">
+      <div class="ans"><b>About half.</b> In a brain-imaging study, people reported a high only once at least <b>47%</b> of their dopamine transporters were blocked. In that study, cocaine blocked <b>60–77%</b> of them. <span class="btt">Beyond the textbook</span><span class="you" data-you="0"></span></div>
+      <div class="why"><h3>Why it happens</h3>
+        <p>Normally dopamine is released, briefly hits receptors on the next neuron, and is pumped back for reuse. Cocaine sits in the pump. Dopamine is not recycled, so it builds up in the gap and keeps stimulating receptors. Cocaine also blocks the pumps for serotonin and norepinephrine, which adds to its jittery, heart-racing effects.</p>
+        <p>The study (Volkow and colleagues, 1997) used PET scans of research volunteers who already used cocaine. The rise and fall of the high tracked how much cocaine was sitting in the <b>striatum</b>, part of the brain's reward circuit (dopamine neurons in the ventral tegmental area feeding the nucleus accumbens).</p>
+      </div>
+      <div class="matters"><b>Why it matters</b><span>Cocaine adds nothing new to the brain. It hijacks a cleanup system your neurons use every second.</span></div>
+    </div>
+    <div class="stepnav"><span></span><button class="btn" data-go="1">Next: Natural reward vs cocaine →</button></div>
+  </section>
+
+  <!-- ========== 2 NATURAL vs COCAINE ========== -->
+  <section class="station" id="st1">
+    <div class="st-head"><span class="st-num">Station 2</span><h2>A good meal vs. cocaine</h2></div>
+    <div class="q"><b class="tag">Predict</b><div><p>Cocaine sends dopamine far above normal. When the drug wears off, where does dopamine go?</p>
+      <div class="picks" data-pick="1"><button class="btn small" data-v="a">Back to normal</button><button class="btn small" data-v="b">Stays a little high</button><button class="btn small" data-v="c">Below normal</button></div></div></div>
+    <p class="instr">Play each event and watch dopamine in the synapse over time. Hover or touch the chart to read it.</p>
+    <div class="ctrls">
+      <button class="btn" id="playNat">Play: food or a favorite song</button>
+      <button class="btn danger" id="playCoke">Play: cocaine</button>
+      <button class="btn small" id="playBoth">Play both</button>
+    </div>
+    <div class="chartwrap"><svg class="chart" id="ch2" viewBox="0 0 640 300" role="img" aria-label="Schematic line chart: synaptic dopamine over time for a natural reward and for cocaine"></svg><div class="tip" id="tip2"></div></div>
+    <div class="legend"><span><i style="background:var(--nat)"></i>Natural reward (food, music)</span><span><i style="background:var(--coke)"></i>Cocaine</span><span class="schem">Schematic: shapes, not measured values</span></div>
+    <div class="reveal-row"><button class="btn primary" data-reveal="1">Reveal</button></div>
+    <div class="reveal" id="rv1">
+      <div class="ans"><b>Below normal.</b> After the spike comes the <b>crash</b>: exhaustion, low mood, intense craving and a lot of sleep.<span class="you" data-you="1"></span></div>
+      <div class="why"><h3>Why it happens</h3>
+        <p>Natural rewards nudge dopamine up a bit, then it returns to baseline. In animal studies, drugs like cocaine push dopamine in the nucleus accumbens <b>several times higher</b> than food or sex do. The brain then swings the other way, and the person feels worse than before they used.</p>
+        <p>Researchers (Gawin and Kleber) described the aftermath of a binge in phases: <b>crash</b>, then <b>withdrawal</b>, then <b>extinction</b> of craving over time. <span class="btt">Beyond the textbook</span></p>
+      </div>
+      <div class="matters"><b>Why it matters</b><span>The crash makes using again feel like relief, so the drug starts being taken to escape a low, not just to chase a high.</span></div>
+    </div>
+    <div class="stepnav"><button class="btn" data-go="0">← Back</button><button class="btn" data-go="2">Next: Speed →</button></div>
+  </section>
+
+  <!-- ========== 3 SPEED ========== -->
+  <section class="station" id="st2">
+    <div class="st-head"><span class="st-num">Station 3</span><h2>Speed and addictiveness</h2><span class="btt">Beyond the textbook</span></div>
+    <div class="q"><b class="tag">Predict</b><div><p>Crack and powder cocaine are the <b>same drug</b>. Crack is a form that can be smoked; powder is usually snorted. Which way of taking it is more addictive?</p>
+      <div class="picks" data-pick="2"><button class="btn small" data-v="a">Smoked</button><button class="btn small" data-v="b">Snorted</button><button class="btn small" data-v="c">About the same</button></div></div></div>
+    <p class="instr">Drag the time slider and watch where each curve is. The dashed line marks roughly where the high is felt.</p>
+    <div class="chartwrap"><svg class="chart" id="ch3" viewBox="0 0 640 300" role="img" aria-label="Schematic time course of the high: smoked rises within seconds and lasts about 5 to 10 minutes; snorted rises over minutes and lasts about 15 to 30 minutes"></svg></div>
+    <div class="legend"><span><i style="background:var(--coke)"></i>Smoked (crack) or injected</span><span><i style="background:var(--slow)"></i>Snorted (powder)</span><span class="schem">Schematic</span></div>
+    <div class="slider" style="margin-top:10px"><label for="tmin">Time after it reaches the body <b id="tminV">0 min</b></label><input type="range" id="tmin" min="0" max="40" step="0.25" value="0"></div>
+    <div class="readouts" style="margin-top:8px">
+      <div class="ro"><span>Smoked</span><b id="smV" style="font-size:17px">not yet</b></div>
+      <div class="ro"><span>Snorted</span><b id="snV" style="font-size:17px">not yet</b></div>
+    </div>
+    <div class="reveal-row"><button class="btn primary" data-reveal="2">Reveal</button></div>
+    <div class="reveal" id="rv2">
+      <div class="ans"><b>Smoked.</b> Smoking (or injecting) gets cocaine to the brain within <b>seconds</b>, with a high lasting roughly <b>5–10 minutes</b>. Snorting takes minutes to kick in and lasts roughly <b>15–30 minutes</b>. Faster onset means more addictive.<span class="you" data-you="2"></span></div>
+      <div class="why"><h3>Why it happens</h3>
+        <p>This is <b>operant conditioning</b>. The shorter the delay between a behavior and its reward, the stronger the learning. When the reward lands within seconds, the brain ties the act and the payoff together tightly.</p>
+        <p>The short high adds a second problem: it ends fast, the crash follows, and people tend to use again and again in <b>binges</b>. Same molecule, very different pattern of learning.</p>
+      </div>
+      <div class="matters"><b>Why it matters</b><span>Addictiveness isn't only about the chemical. How fast it hits the brain changes how strongly it is learned.</span></div>
+    </div>
+    <div class="stepnav"><button class="btn" data-go="1">← Back</button><button class="btn" data-go="3">Next: Tolerance →</button></div>
+  </section>
+
+  <!-- ========== 4 TOLERANCE ========== -->
+  <section class="station" id="st3">
+    <div class="st-head"><span class="st-num">Station 4</span><h2>Tolerance: the brain turns down the volume</h2></div>
+    <div class="q"><b class="tag">Predict</b><div><p>After months of heavy use, how will an ordinary pleasure, like a good meal or a favorite song, feel?</p>
+      <div class="picks" data-pick="3"><button class="btn small" data-v="a">Better than before</button><button class="btn small" data-v="b">The same</button><button class="btn small" data-v="c">Flatter</button></div></div></div>
+    <p class="instr">Each purple dot is a dopamine <b>D2 receptor</b> in the striatum. Press <b>Repeat use</b> several times, then quit and drag the recovery slider.</p>
+    <div class="grid2">
+      <div>
+        <div class="dots" id="dots" aria-label="Field of D2 receptors"></div>
+        <div class="ctrls">
+          <button class="btn danger" id="binge">Repeat use (one binge)</button>
+          <button class="btn small" id="tolReset">Reset</button>
+          <span class="note" id="bingeN">Binges: 0</span>
+        </div>
+        <div class="slider"><label for="recov">Months since stopping <b id="recovV">0</b></label><input type="range" id="recov" min="0" max="12" step="1" value="0" disabled></div>
+      </div>
+      <div>
+        <h3 class="sub">Dopamine response to a natural reward</h3>
+        <svg class="chart" id="ch4" viewBox="0 0 320 200" role="img" aria-label="Schematic: height of the dopamine bump to a natural reward compared with the original"></svg>
+        <div class="legend"><span><i style="background:var(--nat)"></i>now</span><span><i style="background:transparent;border:1.5px dashed var(--muted)"></i>before any use</span><span class="schem">Schematic</span></div>
+        <div class="status" id="tolStat" aria-live="polite" style="margin-top:8px"></div>
+      </div>
+    </div>
+    <div class="reveal-row"><button class="btn primary" data-reveal="3">Reveal</button></div>
+    <div class="reveal" id="rv3">
+      <div class="ans"><b>Flatter.</b> The brain adapts to constant overstimulation by removing dopamine D2 receptors, so everyday rewards produce a weaker signal.<span class="you" data-you="3"></span></div>
+      <div class="why"><h3>Why it happens</h3>
+        <p>Tolerance is the brain protecting its balance. Flooded with dopamine, it turns down the receivers. PET studies in the 1990s found fewer D2 receptors in people addicted to cocaine, and the drop persisted <b>months after they stopped</b>. The prefrontal cortex, which handles self-control and decisions, also becomes underactive. <span class="btt">Beyond the textbook</span></p>
+        <p>Recovery happens, but slowly and only partly in the time frame studied, which is one reason early sobriety can feel gray.</p>
+      </div>
+      <div class="matters"><b>Why it matters</b><span>Over time the drug stops being about feeling great and becomes about feeling normal, while the brakes in the frontal lobe are weaker.</span></div>
+    </div>
+    <div class="stepnav"><button class="btn" data-go="2">← Back</button><button class="btn" data-go="4">Next: Cues →</button></div>
+  </section>
+
+  <!-- ========== 5 CUES ========== -->
+  <section class="station" id="st4">
+    <div class="st-head"><span class="st-num">Station 5</span><h2>Cues: how a song becomes a trigger</h2></div>
+    <div class="q"><b class="tag">Predict</b><div><p>Months after quitting, a person hears a song that always played when they used. Nothing else has changed. What happens?</p>
+      <div class="picks" data-pick="4"><button class="btn small" data-v="a">Nothing, it's just a song</button><button class="btn small" data-v="b">A strong craving</button><button class="btn small" data-v="c">They feel high</button></div></div></div>
+    <p class="instr">This is classical conditioning from the Learning unit. 1) Pick a cue. 2) <b>Pair it with cocaine</b> several times. 3) Present the <b>cue alone</b> and watch the craving. Then try extinction and a long break.</p>
+    <div class="chips" id="cueChips" style="margin-bottom:10px">
+      <button class="btn small" data-cue="place" aria-pressed="true">A place: a friend's apartment</button>
+      <button class="btn small" data-cue="people" aria-pressed="false">People: certain friends</button>
+      <button class="btn small" data-cue="song" aria-pressed="false">A song</button>
+    </div>
+    <div class="cc">
+      <div class="ccx"><h4>Before</h4><div><span class="term">UCS</span>cocaine → <span class="term">UCR</span>dopamine surge, arousal</div><div style="margin-top:4px"><span class="term">NS</span><span class="cueName">the apartment</span> → nothing much</div></div>
+      <div class="ccx"><h4>During (pairing)</h4><div><span class="cueName">the apartment</span> + cocaine → surge</div><div class="note" style="margin-top:4px">Pairings so far: <b id="pairN">0</b></div></div>
+      <div class="ccx"><h4>After</h4><div class="eq"><span class="term">CS</span><span class="cueName">the apartment</span> → <span class="term">CR</span>craving</div><div class="note" style="margin-top:4px">The amygdala helps store these cue memories.</div></div>
+    </div>
+    <div class="grid2 even">
+      <div>
+        <div class="ctrls">
+          <button class="btn danger" id="pairBtn">Pair cue + cocaine</button>
+          <button class="btn" id="aloneBtn">Cue alone</button>
+          <button class="btn" id="waitBtn">Months pass</button>
+          <button class="btn small" id="cueReset">Reset</button>
+        </div>
+        <div style="font-weight:700;font-size:14.5px;margin:6px 0 4px">Craving when the cue appears alone</div>
+        <div class="meterh"><i id="cravFill"></i></div>
+        <div class="status" id="cueStat" aria-live="polite" style="margin-top:10px">Pick a cue, then pair it with cocaine.</div>
+      </div>
+      <div>
+        <h3 class="sub">Strength of the learned link, trial by trial</h3>
+        <svg class="chart" id="ch5" viewBox="0 0 320 180" role="img" aria-label="Learning curve of cue strength across trials"></svg>
+        <div class="legend"><span><i style="background:var(--coke)"></i>paired with cocaine</span><span><i style="background:var(--slow)"></i>cue alone</span><span><i style="background:var(--rec)"></i>after a long break</span><span class="schem">Simulation</span></div>
+      </div>
+    </div>
+    <div class="reveal-row"><button class="btn primary" data-reveal="4">Reveal</button></div>
+    <div class="reveal" id="rv4">
+      <div class="ans"><b>A strong craving.</b> The song has become a <b>conditioned stimulus</b>. On its own, it now triggers the <b>conditioned response</b>: craving.<span class="you" data-you="4"></span></div>
+      <div class="why"><h3>Why it happens</h3>
+        <p>People, places, objects and music that were present during use get paired with the drug's effects. After enough pairings, the cue alone brings on craving, the same way Pavlov's tone brought on drooling. The amygdala helps store these emotional cue memories.</p>
+        <p>Extinction weakens the link, but it does not erase it: after a long break the response can come back (<b>spontaneous recovery</b>). That is one reason relapse risk stays high long after someone stops.</p>
+      </div>
+      <div class="matters"><b>Why it matters</b><span>Going back to the old neighborhood or friends can trigger relapse, which is why treatment teaches people to spot and plan for their triggers.</span></div>
+    </div>
+    <div class="stepnav"><button class="btn" data-go="3">← Back</button><button class="btn" data-go="5">Next: The body →</button></div>
+  </section>
+
+  <!-- ========== 6 BODY ========== -->
+  <section class="station" id="st5">
+    <div class="st-head"><span class="st-num">Station 6</span><h2>The body: gas pedal plus a kinked hose</h2></div>
+    <div class="q"><b class="tag">Predict</b><div><p>Cocaine makes the heart beat faster and also squeezes blood vessels narrower. What problem does that combination create for the heart?</p>
+      <div class="picks" data-pick="5"><button class="btn small" data-v="a">They cancel out</button><button class="btn small" data-v="b">The heart needs more blood but gets less</button><button class="btn small" data-v="c">None, the heart just works harder</button></div></div></div>
+    <p class="instr">Switch cocaine on, then add alcohol. The gauges show direction of change, not exact readings.</p>
+    <div class="ctrls">
+      <button class="btn danger" id="cokeTog" aria-pressed="false">Cocaine</button>
+      <button class="btn" id="alcTog" aria-pressed="false">Plus alcohol</button>
+    </div>
+    <div class="gauges" id="gauges"></div>
+    <div class="warnbox cocaeth" id="cocaeth" role="alert" style="margin-top:12px">
+      <p><b>Cocaethylene warning.</b> <span class="btt">Beyond the textbook</span> When cocaine and alcohol are in the body together, the liver makes a new compound, <b>cocaethylene</b>, that is more toxic to the heart than either drug alone.</p>
+    </div>
+    <div class="risks">
+      <div class="risk"><b>Heart attack</b>Higher demand, narrower supply.</div>
+      <div class="risk"><b>Irregular heartbeat</b>Arrhythmia can be deadly.</div>
+      <div class="risk"><b>Stroke</b>Narrowed vessels in the brain.</div>
+      <div class="risk"><b>Seizures</b>An overstimulated brain.</div>
+      <div class="risk"><b>Overheating</b>Body temperature rises.</div>
+      <div class="risk"><b>Nasal damage</b>Snorting damages the tissue inside the nose.</div>
+    </div>
+    <div class="box" style="margin-top:12px"><p><b>Fentanyl contamination.</b> <span class="btt">Beyond the textbook</span> Cocaine bought on the street can be contaminated with fentanyl, a very powerful opioid. That contamination drives many of today's cocaine-involved overdose deaths, and a person may have no idea it is there.</p></div>
+    <div class="reveal-row"><button class="btn primary" data-reveal="5">Reveal</button></div>
+    <div class="reveal" id="rv5">
+      <div class="ans"><b>The heart needs more blood but gets less.</b> A racing heart needs more oxygen, while narrowed arteries deliver less. That mismatch can cause a heart attack or a dangerous rhythm.<span class="you" data-you="5"></span></div>
+      <div class="why"><h3>Why it happens</h3>
+        <p>Cocaine is a stimulant: it boosts norepinephrine, which drives the body's fight-or-flight system. Heart rate, blood pressure and body temperature rise, and blood vessels constrict. The same narrowing in the brain's vessels explains strokes.</p>
+      </div>
+      <div class="matters"><b>Why it matters</b><span>Cocaine deaths are not only "overdoses" in the brain; many are heart and blood-vessel events.</span></div>
+    </div>
+    <div class="stepnav"><button class="btn" data-go="4">← Back</button><button class="btn" data-go="6">Next: Deaths →</button></div>
+  </section>
+
+  <!-- ========== 7 DEATHS ========== -->
+  <section class="station" id="st6">
+    <div class="st-head"><span class="st-num">Station 7</span><h2>Counting the deaths</h2><span class="btt">Beyond the textbook</span></div>
+    <div class="q"><b class="tag">Predict</b><div><p>From 2023 to 2024, did the number of U.S. overdose deaths involving cocaine go up or down?</p>
+      <div class="picks" data-pick="6"><button class="btn small" data-v="a">Up</button><button class="btn small" data-v="b">Down</button><button class="btn small" data-v="c">About the same</button></div></div></div>
+    <div class="grid2">
+      <div class="box" style="background:var(--panel)">
+        <h3 class="sub">Overdose deaths involving cocaine, U.S.</h3>
+        <div class="chartwrap"><svg class="chart" id="ch7" viewBox="0 0 400 260" role="img" aria-label="Bar chart: 29,449 cocaine-involved overdose deaths in 2023 and 21,945 in 2024"></svg><div class="tip" id="tip7"></div></div>
+        <p class="note">Source: CDC NCHS Data Brief 549. Death rate fell 26.7%, from 8.6 to 6.3 per 100,000.</p>
+        <button class="btn small" id="showDeaths">Show the bars</button>
+      </div>
+      <div class="box">
+        <h3 class="sub">A separate CDC series (different counting method)</h3>
+        <p>Using a different method, the CDC reports cocaine-involved deaths <b>more than doubled</b> from <b>15,050</b> in 2017 to <b>31,700</b> in 2023.</p>
+        <svg class="chart" id="ch7b" viewBox="0 0 300 110" role="img" aria-label="Separate series: 15,050 deaths in 2017 and 31,700 in 2023"></svg>
+        <p class="note">Source: CDC NCHS blog, March 2026. Don't line this up against the other chart: the methods differ, which is why the two 2023 numbers are not the same.</p>
+      </div>
+    </div>
+    <div class="reveal-row"><button class="btn primary" data-reveal="6">Reveal</button></div>
+    <div class="reveal" id="rv6">
+      <div class="ans"><b>Down.</b> Cocaine-involved deaths fell from 29,449 in 2023 to 21,945 in 2024, a 26.7% drop in the death rate.<span class="you" data-you="6"></span></div>
+      <div class="why"><h3>Why it happens</h3>
+        <p>"Involved" means cocaine was found, often along with other drugs; fentanyl contamination drives many of these deaths. The decline is real, but the longer view shows numbers had more than doubled in the years before.</p>
+        <p>Reading data like a psychologist: always check <b>who counted</b> and <b>how</b> before comparing two numbers.</p>
+      </div>
+      <div class="matters"><b>Why it matters</b><span>Even after a large drop, more than twenty thousand people died in one year with cocaine involved.</span></div>
+    </div>
+    <div class="stepnav"><button class="btn" data-go="5">← Back</button><button class="btn" data-go="7">Next: Law and race →</button></div>
+  </section>
+
+  <!-- ========== 8 LAW ========== -->
+  <section class="station" id="st7">
+    <div class="st-head"><span class="st-num">Station 8</span><h2>Same drug, different sentence</h2><span class="btt">Beyond the textbook</span></div>
+    <div class="q"><b class="tag">Predict</b><div><p>In the brain, crack and powder cocaine are the same active drug. Under the 1986 federal law, how much powder cocaine triggered the same 5-year mandatory minimum sentence as 5 grams of crack?</p>
+      <div class="picks" data-pick="7"><button class="btn small" data-v="a">5 grams</button><button class="btn small" data-v="b">50 grams</button><button class="btn small" data-v="c">500 grams</button></div></div></div>
+    <div class="ctrls"><div class="seg" id="lawSeg"><button data-y="1986" aria-pressed="true">1986 law</button><button data-y="2010" aria-pressed="false">2010 law</button></div></div>
+    <div class="grid2">
+      <div>
+        <h3 class="sub">Amount that triggers a 5-year minimum, drawn to scale (each square = 1 gram)</h3>
+        <div class="cells" id="cells" aria-label="500 squares for 500 grams of powder; red squares show the crack threshold"></div>
+        <div class="legend"><span><i style="background:var(--coke)"></i>Crack: <b id="crackG">5 g</b></span><span><i style="background:var(--slow);opacity:.45"></i>Powder: 500 g</span></div>
+      </div>
+      <div>
+        <div class="box">
+          <div class="big" id="ratio">100 to 1</div>
+          <p id="lawTxt"></p>
+        </div>
+        <h3 class="sub" style="margin-top:14px">Federal crack offenders who were Black (USSC)</h3>
+        <div style="font-size:14px;font-weight:700">2010</div><div class="pbar"><i data-w="78.7"></i><span>78.7%</span></div>
+        <div style="font-size:14px;font-weight:700">2014</div><div class="pbar"><i data-w="83.4"></i><span>83.4%</span></div>
+      </div>
+    </div>
+    <div class="reveal-row"><button class="btn primary" data-reveal="7">Reveal</button></div>
+    <div class="reveal" id="rv7">
+      <div class="ans"><b>500 grams.</b> That's a 100-to-1 ratio. The 2010 Fair Sentencing Act cut it to 18-to-1 (28 grams of crack vs. 500 grams of powder).<span class="you" data-you="7"></span></div>
+      <div class="why"><h3>Why it happens</h3>
+        <p>The 1986 Anti-Drug Abuse Act was passed as crack spread in U.S. cities. It set 5 g of crack equal to 500 g of powder for a 5-year minimum, and 50 g vs. 5,000 g for 10 years. Crack was the only drug with a mandatory minimum for simple possession.</p>
+        <p>The 2010 law raised the crack thresholds to 28 g and 280 g and ended the simple-possession minimum. According to the U.S. Sentencing Commission, Black individuals were 78.7% of federal crack offenders in 2010 and 83.4% in 2014.</p>
+      </div>
+      <div class="matters"><b>Why it matters</b><span>The chemistry is identical, so the gap in penalties came from policy choices, and those choices fell unevenly on different groups of people.</span></div>
+    </div>
+    <div class="stepnav"><button class="btn" data-go="6">← Back</button><button class="btn" data-go="8">Next: History →</button></div>
+  </section>
+
+  <!-- ========== 9 HISTORY ========== -->
+  <section class="station" id="st8">
+    <div class="st-head"><span class="st-num">Station 9</span><h2>From leaf to law</h2><span class="btt">Beyond the textbook</span></div>
+    <div class="q"><b class="tag">Predict</b><div><p>In 1884 Sigmund Freud praised cocaine and gave it to a friend to treat the friend's morphine addiction. What happened?</p>
+      <div class="picks" data-pick="8"><button class="btn small" data-v="a">It cured him</button><button class="btn small" data-v="b">He became dependent on cocaine</button><button class="btn small" data-v="c">It had no effect</button></div></div></div>
+    <p class="instr">Tap each point on the timeline.</p>
+    <div class="tl" id="tl"></div>
+    <div class="tlcard" id="tlcard" aria-live="polite"></div>
+    <div class="reveal-row"><button class="btn primary" data-reveal="8">Reveal</button></div>
+    <div class="reveal" id="rv8">
+      <div class="ans"><b>He became dependent on cocaine.</b> One addiction was swapped for another.<span class="you" data-you="8"></span></div>
+      <div class="why"><h3>Why it happens</h3>
+        <p>In the 1880s, cocaine looked like a wonder drug: it numbed pain for eye surgery and seemed to boost energy and mood. Nobody yet understood synapses, dopamine or how reward drives learning. Its risks became clear only after widespread use, and regulation followed decades later.</p>
+      </div>
+      <div class="matters"><b>Why it matters</b><span>Even brilliant experts misjudged how addictive cocaine is. That's why we test claims with data instead of trusting enthusiasm.</span></div>
+    </div>
+    <div class="stepnav"><button class="btn" data-go="7">← Back</button><button class="btn" data-go="9">Next: What works →</button></div>
+  </section>
+
+  <!-- ========== 10 TREATMENT ========== -->
+  <section class="station" id="st9">
+    <div class="st-head"><span class="st-num">Station 10</span><h2>What works</h2></div>
+    <div class="q"><b class="tag">Predict</b><div><p>For opioid addiction there are FDA-approved medications. Is there one for cocaine addiction?</p>
+      <div class="picks" data-pick="9"><button class="btn small" data-v="a">Yes, several</button><button class="btn small" data-v="b">Yes, one</button><button class="btn small" data-v="c">Not yet</button></div></div></div>
+    <p class="instr">The best-supported treatments come straight from this course. Match each example to the psychology behind it.</p>
+    <div class="match" id="match"></div>
+    <div class="tx">
+      <div class="box"><h4>Contingency management <span class="btt">Beyond the textbook</span></h4><p>People earn rewards, like vouchers, for clean urine tests. Using the principle of <b>positive reinforcement</b>, it gives the brain a competing reward for not using.</p></div>
+      <div class="box"><h4>Cognitive-behavioral therapy</h4><p>CBT helps people spot their triggers, challenge thoughts like "just once won't hurt," and practice what to do instead when craving hits.</p></div>
+    </div>
+    <div class="reveal-row"><button class="btn primary" data-reveal="9">Reveal</button></div>
+    <div class="reveal" id="rv9">
+      <div class="ans"><b>Not yet.</b> There is no FDA-approved medication for cocaine use disorder; researchers are still searching. The strongest evidence is for behavioral treatments: contingency management and CBT.<span class="you" data-you="9"></span></div>
+      <div class="why"><h3>Why it happens</h3>
+        <p>Addiction is partly learned, so learning can help undo it. Contingency management uses operant conditioning to reward recovery. CBT changes the thoughts and habits around cues. Neither erases the old learning, so relapse is common and is treated as a setback, not a failure.</p>
+      </div>
+      <div class="matters"><b>Why it matters</b><span>The same learning principles that build an addiction are our best tools for treating it.</span></div>
+    </div>
+    <div class="stepnav"><button class="btn" data-go="8">← Back</button><button class="btn" data-go="10">Next: Check yourself →</button></div>
+  </section>
+
+  <!-- ========== QUIZ ========== -->
+  <section class="station" id="st10">
+    <div class="st-head"><span class="st-num">Finale</span><h2>Check yourself</h2><span class="score" id="qScore">0 / 6</span></div>
+    <p class="instr">Six questions. Feedback appears as soon as you choose.</p>
+    <div class="quiz" id="quiz"></div>
+    <div class="final" id="final"></div>
+    <div class="stepnav"><button class="btn" data-go="9">← Back</button><button class="btn" data-go="0">Start over at Station 1</button></div>
+  </section>
+
+  <footer>
+    <p>A teaching tool about how cocaine affects the brain, body and society; not medical advice. If someone may be overdosing, call 911. Free, confidential treatment referral: SAMHSA National Helpline, 1-800-662-4357.</p>
+    <p><b>Sources</b></p>
+    <ol>
+      <li>Huffman, <i>Psychology in Action</i> (course textbook): neurons and the synapse; drugs and consciousness; learning.</li>
+      <li>Volkow, N. D., et al. (1997). Relationship between subjective effects of cocaine and dopamine transporter occupancy. <i>Nature, 386</i>, 827. <a href="https://www.nature.com/articles/386827a0" target="_blank" rel="noopener">nature.com/articles/386827a0</a></li>
+      <li>CDC National Center for Health Statistics. Data Brief 549. <a href="https://www.cdc.gov/nchs/products/databriefs/db549.htm" target="_blank" rel="noopener">cdc.gov/nchs/products/databriefs/db549.htm</a></li>
+      <li>CDC NCHS blog (March 2026). Most common drugs in U.S. overdose deaths, 2017–2023. <a href="https://www.cdc.gov/nchs/blog/posts/2026/03/most-common-drugs-in-u-s-overdose-deaths-2017-2023.html" target="_blank" rel="noopener">cdc.gov/nchs/blog/posts/2026/03/…</a></li>
+      <li>U.S. Sentencing Commission (2015). Report to Congress: Impact of the Fair Sentencing Act of 2010. <a href="https://www.ussc.gov/sites/default/files/pdf/news/congressional-testimony-and-reports/drug-topics/201507_RtC_Fair-Sentencing-Act.pdf" target="_blank" rel="noopener">ussc.gov (PDF)</a></li>
+      <li>National Institute on Drug Abuse (NIDA). Cocaine Research Report.</li>
+    </ol>
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+const root=document.documentElement;
+const css=n=>getComputedStyle(root).getPropertyValue(n).trim();
+const NS="http://www.w3.org/2000/svg";
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
+const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- nav ---------- */
+const TITLES=["Synapse","Reward vs cocaine","Speed","Tolerance","Cues","The body","Deaths","Law and race","History","What works","Check yourself"];
+const N=TITLES.length, done=new Array(N).fill(false);
+let cur=0;
+const nav=$('#nav');
+TITLES.forEach((t,i)=>{const b=document.createElement('button');b.className='tab';b.setAttribute('role','tab');b.innerHTML=`<span class="n">${i<10?i+1:'✓'}</span>${t}`;b.onclick=()=>go(i);nav.appendChild(b);});
+function go(i){
+  cur=i;
+  $$('.station').forEach((s,k)=>s.classList.toggle('on',k===i));
+  $$('.tab',nav).forEach((t,k)=>{t.setAttribute('aria-selected',k===i);t.classList.toggle('done',done[k]);});
+  const t=$$('.tab',nav)[i]; if(t&&t.scrollIntoView) t.scrollIntoView({block:'nearest',inline:'center'});
+  onEnter(i);
+}
+function markDone(i){done[i]=true;$$('.tab',nav)[i].classList.add('done');$('#barFill').style.width=(done.filter(Boolean).length/N*100)+'%';}
+$$('[data-go]').forEach(b=>b.onclick=()=>{go(+b.dataset.go);window.scrollTo({top:$('.prog').offsetTop,behavior:reduce?'auto':'smooth'});});
+
+/* predictions */
+const picks={};
+$$('[data-pick]').forEach(g=>{const id=+g.dataset.pick;$$('button',g).forEach(b=>b.onclick=()=>{picks[id]=b;$$('button',g).forEach(x=>x.classList.toggle('sel',x===b));});});
+const RIGHT={0:'b',1:'c',2:'a',3:'c',4:'b',5:'b',6:'b',7:'c',8:'b',9:'c'};
+function reveal(i){
+  $('#rv'+i).classList.add('on');markDone(i);
+  const y=$(`[data-you="${i}"]`); const p=picks[i];
+  if(y) y.textContent=p?(p.dataset.v===RIGHT[i]?`Your prediction ("${p.textContent}") was right.`:`You predicted "${p.textContent}".`):'';
+  if(i===7) lawBars(); if(i===6) drawDeaths(true);
+}
+$$('[data-reveal]').forEach(b=>b.onclick=()=>reveal(+b.dataset.reveal));
+
+/* theme & presenter */
+const themeBtn=$('#themeBtn');
+function isDark(){const a=root.getAttribute('data-theme');if(a)return a==='dark';return matchMedia('(prefers-color-scheme: dark)').matches;}
+function syncTheme(){themeBtn.textContent=isDark()?'Light theme':'Dark theme';redrawAll();}
+themeBtn.onclick=()=>{root.setAttribute('data-theme',isDark()?'light':'dark');syncTheme();};
+if(window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change',syncTheme);
+$('#presentBtn').onclick=e=>{const on=document.body.classList.toggle('present');e.currentTarget.setAttribute('aria-pressed',on);setTimeout(()=>{sizeSyn();redrawAll();},50);};
+
+/* ========== S1 synapse canvas ========== */
+const cv=$('#syn'), ctx=cv.getContext('2d');
+let W=600,H=330,dpr=1;
+function sizeSyn(){const r=cv.getBoundingClientRect();if(!r.width)return;dpr=window.devicePixelRatio||1;W=r.width;H=Math.max(240,Math.min(380,W*0.58));cv.style.height=H+'px';cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
+const NP=10, PUMPX=[...Array(NP)].map((_,i)=>0.06+i*0.88/(NP-1));
+const ORDER=[3,7,1,9,5,0,8,2,6,4];
+const RECX=[...Array(8)].map((_,i)=>0.12+i*0.76/7);
+let block=0, parts=[], relT=0, recOn=new Array(8).fill(0), daSmooth=0;
+function blockedSet(){const k=Math.round(block/100*NP);return new Set(ORDER.slice(0,k));}
+function stepSyn(dt){
+  relT+=dt;
+  if(relT>0.45){relT=0;for(let i=0;i<9;i++)parts.push({x:0.5+(Math.random()-.5)*0.3,y:0.03,});}
+  const bs=blockedSet();
+  for(const p of parts){p.x+=(Math.random()-.5)*0.011;p.y+=(Math.random()-.5)*0.045+0.004;if(p.y<0.01)p.y=0.02;if(p.y>0.97)p.y=0.95;}
+  parts=parts.filter(p=>{
+    if(p.x<0||p.x>1)return false;
+    if(p.y<0.13){for(let i=0;i<NP;i++){if(!bs.has(i)&&Math.abs(p.x-PUMPX[i])<0.04&&Math.random()<0.35)return false;}}
+    return true;
+  });
+  if(parts.length>420)parts.splice(0,parts.length-420);
+  recOn=RECX.map(rx=>parts.some(p=>p.y>0.85&&Math.abs(p.x-rx)<0.035)?1:0);
+}
+function drawSyn(){
+  if(!cv.width)return;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const C={pre:css('--pre'),pre2:css('--pre2'),post:css('--post'),post2:css('--post2'),cleft:css('--cleft'),da:css('--da'),coke:css('--coke'),pump:css('--pump'),rec:css('--rec'),ink:css('--ink'),muted:css('--muted')};
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle=C.cleft;ctx.fillRect(0,0,W,H);
+  const m1=H*0.27, m2=H*0.80, ch=m2-m1;
+  // presynaptic
+  ctx.fillStyle=C.pre;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(W,0);ctx.lineTo(W,m1-14);ctx.quadraticCurveTo(W,m1,W-14,m1);ctx.lineTo(14,m1);ctx.quadraticCurveTo(0,m1,0,m1-14);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=C.pre2;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,m1-1);ctx.lineTo(W,m1-1);ctx.stroke();
+  // vesicles
+  ctx.fillStyle=C.pre2;for(let i=0;i<5;i++){const vx=W*(0.36+i*0.07),vy=m1*0.5+((i%2)?6:-4);ctx.beginPath();ctx.arc(vx,vy,Math.min(15,W*0.025),0,7);ctx.fill();ctx.fillStyle=C.da;for(let j=0;j<3;j++){ctx.beginPath();ctx.arc(vx-5+j*5,vy+(j%2?3:-2),2.4,0,7);ctx.fill();}ctx.fillStyle=C.pre2;}
+  // postsynaptic
+  ctx.fillStyle=C.post;ctx.beginPath();ctx.moveTo(0,H);ctx.lineTo(W,H);ctx.lineTo(W,m2+14);ctx.quadraticCurveTo(W,m2,W-14,m2);ctx.lineTo(14,m2);ctx.quadraticCurveTo(0,m2,0,m2+14);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=C.post2;ctx.beginPath();ctx.moveTo(0,m2+1);ctx.lineTo(W,m2+1);ctx.stroke();
+  // labels
+  ctx.fillStyle=C.muted;ctx.font='600 12px '+getComputedStyle(document.body).fontFamily;
+  ctx.fillText('Sending neuron',10,18);ctx.fillText('Receiving neuron',10,H-10);
+  ctx.textAlign='right';ctx.fillText('synaptic gap',W-8,(m1+m2)/2);ctx.textAlign='left';
+  // receptors
+  const rw=Math.max(14,W*0.03);
+  RECX.forEach((rx,i)=>{const x=rx*W;ctx.fillStyle=C.rec;ctx.globalAlpha=recOn[i]?1:0.45;ctx.beginPath();ctx.roundRect?ctx.roundRect(x-rw/2,m2-10,rw,16,4):ctx.rect(x-rw/2,m2-10,rw,16);ctx.fill();
+    if(recOn[i]){ctx.globalAlpha=0.35;ctx.beginPath();ctx.arc(x,m2-2,rw*0.95,0,7);ctx.fill();}ctx.globalAlpha=1;});
+  // pumps
+  const bs=blockedSet(), pw=Math.max(14,W*0.032);
+  PUMPX.forEach((px,i)=>{const x=px*W;ctx.fillStyle=C.pump;ctx.beginPath();ctx.moveTo(x-pw/2,m1-12);ctx.lineTo(x-pw/2,m1+8);ctx.lineTo(x-pw/5,m1+8);ctx.lineTo(x-pw/5,m1-2);ctx.lineTo(x+pw/5,m1-2);ctx.lineTo(x+pw/5,m1+8);ctx.lineTo(x+pw/2,m1+8);ctx.lineTo(x+pw/2,m1-12);ctx.closePath();ctx.fill();
+    if(bs.has(i)){ctx.fillStyle=C.coke;ctx.beginPath();const s=pw*0.36;ctx.moveTo(x,m1-2-s+6);ctx.lineTo(x+s,m1+6);ctx.lineTo(x,m1+6+s);ctx.lineTo(x-s,m1+6);ctx.closePath();ctx.fill();}});
+  // dopamine
+  ctx.fillStyle=C.da;
+  for(const p of parts){ctx.beginPath();ctx.arc(p.x*W,m1+6+p.y*(ch-12),3.3,0,7);ctx.fill();}
+}
+function updS1UI(){
+  $('#blkV').textContent=block+'%';$('#gfill').style.width=block+'%';
+  const s=$('#synStat');
+  let t;
+  if(block===0)t='No cocaine: pumps clear dopamine quickly, so the signal is brief.';
+  else if(block<47)t='Below 47%: dopamine lingers a bit, but in the PET study people did not yet report a high.';
+  else if(block<60)t='Past 47%: the level at which people in the study began to report a high.';
+  else if(block<=77)t='60–77%: the range cocaine actually blocked in the study. Dopamine piles up and receptors keep firing.';
+  else t='Above 77%: more blockade than the study measured. Dopamine floods the gap.';
+  s.textContent=t;s.classList.toggle('hot',block>=47);
+}
+$('#blk').addEventListener('input',e=>{block=+e.target.value;updS1UI();});
+updS1UI();
+
+/* ========== S2 natural vs cocaine ========== */
+const nat=t=>1+0.55*Math.exp(-Math.pow((t-25)/7,2));
+const coke=t=>{const g=t-20;if(g<0)return 1;const spike=3.4*(g/3)*Math.exp(1-g/3);const dip=0.5*(1-Math.exp(-g/8))*Math.exp(-Math.max(0,g-28)/45);return 1+spike-dip;};
+const C2={x0:52,x1:620,y0:262,y1:20,ymax:5,vw:640};
+function vwOf(id,min,max){const s=$(id);const w=s.getBoundingClientRect().width||640;return Math.round(Math.max(min,Math.min(max,w)));}
+const X2=t=>C2.x0+t/100*(C2.x1-C2.x0), Y2=v=>C2.y0-v/C2.ymax*(C2.y0-C2.y1);
+let s2={nat:0,coke:0,anim:null};
+function path(f,t1,X,Y,step){let d='';for(let t=0;t<=t1+1e-9;t+=step){d+=(d?'L':'M')+X(t).toFixed(1)+','+Y(f(t)).toFixed(1);}return d;}
+function drawS2(){
+  const s=$('#ch2');s.innerHTML='';C2.vw=vwOf('#ch2',380,800);C2.x1=C2.vw-20;s.setAttribute('viewBox',`0 0 ${C2.vw} 300`);
+  const g=el('g',{},s);
+  for(let v=0;v<=5;v++){el('line',{x1:C2.x0,x2:C2.x1,y1:Y2(v),y2:Y2(v),stroke:'var(--line)','stroke-width':1},g);}
+  el('line',{x1:C2.x0,x2:C2.x1,y1:Y2(1),y2:Y2(1),stroke:'var(--muted)','stroke-width':1.5,'stroke-dasharray':'6 5'},g);
+  el('text',{x:C2.x1,y:Y2(1)-6,'text-anchor':'end','font-size':13,fill:'var(--muted)'},g).textContent='normal baseline';
+  el('line',{x1:C2.x0,x2:C2.x0,y1:C2.y1,y2:C2.y0,stroke:'var(--line2)'},g);
+  el('line',{x1:C2.x0,x2:C2.x1,y1:C2.y0,y2:C2.y0,stroke:'var(--line2)'},g);
+  const yl=el('text',{x:16,y:(C2.y0+C2.y1)/2,'font-size':13.5,fill:'var(--muted)','text-anchor':'middle',transform:`rotate(-90 16 ${(C2.y0+C2.y1)/2})`},g);yl.textContent='Dopamine in the synapse';
+  el('text',{x:C2.x1,y:C2.y0+22,'text-anchor':'end','font-size':13.5,fill:'var(--muted)'},g).textContent='time →';
+  el('text',{x:C2.x0+6,y:C2.y0+22,'font-size':13.5,fill:'var(--muted)'},g).textContent='event';
+  if(s2.nat>0){el('path',{d:path(nat,s2.nat,X2,Y2,0.5),fill:'none',stroke:'var(--nat)','stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round'},g);
+    if(s2.nat>=32){el('text',{x:X2(33),y:Y2(1.55)-6,'font-size':13,'font-weight':700,fill:'var(--ink)'},g).textContent='natural reward: small bump';}}
+  if(s2.coke>0){el('path',{d:path(coke,s2.coke,X2,Y2,0.25),fill:'none',stroke:'var(--coke)','stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round'},g);
+    if(s2.coke>=24){el('text',{x:X2(25.5),y:Y2(4.35),'font-size':13,'font-weight':700,fill:'var(--ink)'},g).textContent='cocaine: spike';}
+    if(s2.coke>=55){const cx=X2(52),cy=Y2(coke(52));el('circle',{cx,cy,r:5,fill:'var(--coke)',stroke:'var(--panel)','stroke-width':2},g);el('text',{x:cx+12,y:cy+18,'font-size':13,'font-weight':700,fill:'var(--ink)'},g).textContent='crash: below baseline';}}
+  // hover layer
+  const hl=el('line',{y1:C2.y1,y2:C2.y0,stroke:'var(--ink)','stroke-width':1,opacity:0},g);
+  const hit=el('rect',{x:C2.x0,y:C2.y1,width:C2.x1-C2.x0,height:C2.y0-C2.y1,fill:'transparent'},g);
+  const tip=$('#tip2');
+  const lvl=v=>v>2.5?'far above normal':v>1.08?'above normal':v<0.93?'below normal':'about normal';
+  function mv(ev){const r=s.getBoundingClientRect();const sx=(ev.clientX-r.left)/r.width*C2.vw;const t=Math.max(0,Math.min(100,(sx-C2.x0)/(C2.x1-C2.x0)*100));hl.setAttribute('x1',X2(t));hl.setAttribute('x2',X2(t));hl.setAttribute('opacity',.4);
+    const parts=[];if(s2.nat>=t)parts.push('Natural: '+lvl(nat(t)));if(s2.coke>=t)parts.push('Cocaine: '+lvl(coke(t)));if(!parts.length)parts.push('Press Play');
+    tip.textContent=parts.join(' · ');tip.style.left=(X2(t)/C2.vw*r.width)+'px';tip.style.top=(C2.y1/300*r.height+20)+'px';tip.style.opacity=1;}
+  hit.addEventListener('pointermove',mv);hit.addEventListener('pointerdown',mv);
+  hit.addEventListener('pointerleave',()=>{tip.style.opacity=0;hl.setAttribute('opacity',0);});
+}
+function play2(which){
+  cancelAnimationFrame(s2.anim);
+  if(which!=='coke')s2.nat=0; if(which!=='nat')s2.coke=0;
+  if(reduce){if(which!=='coke')s2.nat=100;if(which!=='nat')s2.coke=100;drawS2();return;}
+  const t0=performance.now();
+  const f=now=>{const p=Math.min(100,(now-t0)/3800*100);if(which!=='coke')s2.nat=p;if(which!=='nat')s2.coke=p;drawS2();if(p<100)s2.anim=requestAnimationFrame(f);};
+  s2.anim=requestAnimationFrame(f);
+}
+$('#playNat').onclick=()=>play2('nat');$('#playCoke').onclick=()=>play2('coke');$('#playBoth').onclick=()=>play2('both');
+
+/* ========== S3 speed ========== */
+const smk=t=>(1-Math.exp(-t/0.08))*Math.exp(-t/6.2);
+const snt=t=>0.8*(1-Math.exp(-t/2.5))*Math.exp(-t/25.5);
+const C3={x0:52,x1:620,y0:250,y1:24,ymax:1.1,vw:640}, TH=0.3;
+const X3=t=>C3.x0+t/40*(C3.x1-C3.x0), Y3=v=>C3.y0-v/C3.ymax*(C3.y0-C3.y1);
+let tmin=0;
+function drawS3(){
+  const s=$('#ch3');s.innerHTML='';C3.vw=vwOf('#ch3',380,800);C3.x1=C3.vw-20;s.setAttribute('viewBox',`0 0 ${C3.vw} 300`);const g=el('g',{},s);
+  for(let m=0;m<=40;m+=10){el('line',{x1:X3(m),x2:X3(m),y1:C3.y1,y2:C3.y0,stroke:'var(--line)'},g);el('text',{x:X3(m),y:C3.y0+18,'text-anchor':'middle','font-size':13,fill:'var(--muted)'},g).textContent=m;}
+  el('text',{x:C3.x1,y:C3.y0+38,'text-anchor':'end','font-size':13.5,fill:'var(--muted)'},g).textContent='minutes';
+  el('line',{x1:C3.x0,x2:C3.x1,y1:C3.y0,y2:C3.y0,stroke:'var(--line2)'},g);
+  el('line',{x1:C3.x0,x2:C3.x1,y1:Y3(TH),y2:Y3(TH),stroke:'var(--muted)','stroke-dasharray':'6 5','stroke-width':1.5},g);
+  
+  const yl=el('text',{x:16,y:(C3.y0+C3.y1)/2,'font-size':13.5,fill:'var(--muted)','text-anchor':'middle',transform:`rotate(-90 16 ${(C3.y0+C3.y1)/2})`},g);yl.textContent='Drug effect in the brain';
+  // brackets
+  const br=(a,b,y,col,txt)=>{el('path',{d:`M${X3(a)},${y+5}V${y}H${X3(b)}V${y+5}`,fill:'none',stroke:col,'stroke-width':2},g);el('text',{x:X3(a),y:y-6,'font-size':13.5,'font-weight':700,fill:'var(--ink)',stroke:'var(--panel)','stroke-width':4,'paint-order':'stroke','stroke-linejoin':'round'},g).textContent=txt;};
+  el('path',{d:path(snt,40,X3,Y3,0.1),fill:'none',stroke:'var(--slow)','stroke-width':3,'stroke-linejoin':'round'},g);
+  el('path',{d:path(smk,40,X3,Y3,0.05),fill:'none',stroke:'var(--coke)','stroke-width':3,'stroke-linejoin':'round'},g);
+  br(0.3,7.5,Y3(1.06),'var(--coke)','smoked: high lasts ~5–10 min');
+  br(1.5,25,Y3(0.86),'var(--slow)','snorted: high lasts ~15–30 min');
+  el('text',{x:C3.x1,y:Y3(TH)-8,'font-size':13,fill:'var(--muted)','text-anchor':'end',stroke:'var(--panel)','stroke-width':4,'paint-order':'stroke','stroke-linejoin':'round'},g).textContent='high felt above dashed line';
+  el('line',{x1:X3(tmin),x2:X3(tmin),y1:C3.y1,y2:C3.y0,stroke:'var(--ink)','stroke-width':1.2,opacity:.5},g);
+  el('circle',{cx:X3(tmin),cy:Y3(smk(tmin)),r:6,fill:'var(--coke)',stroke:'var(--panel)','stroke-width':2},g);
+  el('circle',{cx:X3(tmin),cy:Y3(snt(tmin)),r:6,fill:'var(--slow)',stroke:'var(--panel)','stroke-width':2},g);
+}
+function st3(v,t,peakT){if(t===0)return 'not yet';if(v>=TH)return t<peakT?'high, still rising':'high';return t<peakT?'starting…':'high is over';}
+function updS3(){
+  const tl=tmin<1?Math.round(tmin*60)+' sec':(tmin%1?tmin.toFixed(1):tmin)+' min';
+  $('#tminV').textContent=tl;
+  $('#smV').textContent=st3(smk(tmin),tmin,0.4);$('#snV').textContent=st3(snt(tmin),tmin,6);
+  drawS3();
+}
+$('#tmin').addEventListener('input',e=>{tmin=+e.target.value;updS3();});
+
+/* ========== S4 tolerance ========== */
+const ND=96, dotsEl=$('#dots');
+for(let i=0;i<ND;i++)dotsEl.appendChild(document.createElement('i'));
+const DORD=[...Array(ND).keys()];
+(function(){let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;for(let i=ND-1;i>0;i--){const j=Math.floor(r()*(i+1));[DORD[i],DORD[j]]=[DORD[j],DORD[i]];}})();
+let d2=1,binges=0,months=0;
+const d2eff=()=>d2>=0.9?d2:d2+(0.9-d2)*(1-Math.exp(-months/5));
+function updS4(){
+  const e=d2eff(), on=Math.round(ND*e);
+  const kids=dotsEl.children;
+  for(let k=0;k<ND;k++)kids[DORD[k]].classList.toggle('off',k>=on);
+  $('#bingeN').textContent='Binges: '+binges;$('#recovV').textContent=months;
+  $('#recov').disabled=binges===0;
+  const s=$('#tolStat');
+  if(binges===0)s.textContent='Healthy baseline: a meal or a song gives a clear dopamine bump.';
+  else if(months===0)s.textContent=e<0.65?'Many receptors gone. Natural rewards barely register: life feels flat.':'Receptors thinning. Ordinary pleasures feel a little duller.';
+  else s.textContent=months<6?'Slowly coming back, but still well below where it started.':'Partial recovery after many months, not all the way back in this time frame.';
+  drawS4(e);
+}
+function drawS4(e){
+  const s=$('#ch4');s.innerHTML='';const g=el('g',{},s);
+  const x0=20,x1=310,yb=170,hmax=120;
+  const bump=(h)=>{let d='';for(let t=0;t<=100;t+=2){const x=x0+t/100*(x1-x0);const y=yb-h*Math.exp(-Math.pow((t-50)/14,2));d+=(d?'L':'M')+x.toFixed(1)+','+y.toFixed(1);}return d;};
+  el('line',{x1:x0,x2:x1,y1:yb,y2:yb,stroke:'var(--line2)'},g);
+  el('path',{d:bump(hmax),fill:'none',stroke:'var(--muted)','stroke-width':1.5,'stroke-dasharray':'5 4'},g);
+  el('path',{d:bump(hmax*Math.pow(e,1.6))+`L${x1},${yb}L${x0},${yb}Z`,fill:'color-mix(in srgb, var(--nat) 22%, transparent)',stroke:'var(--nat)','stroke-width':3},g);
+  el('text',{x:x0,y:yb+20,'font-size':13,fill:'var(--muted)'},g).textContent='meal or song →';
+  el('text',{x:x1,y:yb+20,'font-size':13,fill:'var(--muted)','text-anchor':'end'},g).textContent='time';
+}
+$('#binge').onclick=()=>{binges++;months=0;$('#recov').value=0;d2=Math.max(0.5,d2eff()-0.09);updS4();};
+$('#tolReset').onclick=()=>{binges=0;months=0;d2=1;$('#recov').value=0;updS4();};
+$('#recov').addEventListener('input',e=>{months=+e.target.value;updS4();});
+
+/* ========== S5 cues ========== */
+const CUES={place:'the apartment',people:'those friends',song:'the song'};
+let cue='place',V=0,Vmax=0,pairs=0,hist=[];
+$$('#cueChips button').forEach(b=>b.onclick=()=>{cue=b.dataset.cue;$$('#cueChips button').forEach(x=>x.setAttribute('aria-pressed',x===b));resetCue();});
+function resetCue(){V=0;Vmax=0;pairs=0;hist=[];updS5('Pick a cue, then pair it with cocaine.');}
+function updS5(msg){
+  $$('.cueName').forEach(n=>n.textContent=CUES[cue]);
+  $('#pairN').textContent=pairs;$('#cravFill').style.width=(V*100)+'%';
+  if(msg)$('#cueStat').textContent=msg;
+  drawS5();
+}
+function drawS5(){
+  const s=$('#ch5');s.innerHTML='';const g=el('g',{},s);
+  const x0=30,x1=310,y0=150,y1=12,n=Math.max(10,hist.length);
+  el('line',{x1:x0,x2:x1,y1:y0,y2:y0,stroke:'var(--line2)'},g);el('line',{x1:x0,x2:x0,y1:y1,y2:y0,stroke:'var(--line2)'},g);
+  el('text',{x:x0-6,y:y1+8,'font-size':11,fill:'var(--muted)','text-anchor':'end'},g).textContent='strong';
+  el('text',{x:x0-6,y:y0,'font-size':11,fill:'var(--muted)','text-anchor':'end'},g).textContent='0';
+  el('text',{x:x1,y:y0+18,'font-size':11.5,fill:'var(--muted)','text-anchor':'end'},g).textContent='trials →';
+  const X=i=>x0+10+i/(n)*(x1-x0-20), Y=v=>y0-v*(y0-y1);
+  let d='';hist.forEach((h,i)=>{d+=(d?'L':'M')+X(i)+','+Y(h.v);});
+  if(d)el('path',{d,fill:'none',stroke:'var(--line2)','stroke-width':2},g);
+  const col={pair:'var(--coke)',alone:'var(--slow)',wait:'var(--rec)'};
+  hist.forEach((h,i)=>{const c=el('circle',{cx:X(i),cy:Y(h.v),r:5,fill:col[h.k],stroke:'var(--panel)','stroke-width':2},g);const t=el('title',{},c);t.textContent=`Trial ${i+1}: ${h.k==='pair'?'paired':h.k==='alone'?'cue alone':'after a long break'}`;});
+}
+$('#pairBtn').onclick=()=>{V+=0.3*(1-V);Vmax=Math.max(Vmax,V);pairs++;hist.push({k:'pair',v:V});
+  updS5(pairs<3?`Pairing ${pairs}: ${CUES[cue]} is being linked with the drug's effects.`:`After ${pairs} pairings, ${CUES[cue]} is now a conditioned stimulus.`);};
+$('#aloneBtn').onclick=()=>{const resp=V;hist.push({k:'alone',v:V});
+  const msg=resp<0.15?`Cue alone: little or no craving. The link is weak.`:resp<0.5?`Cue alone: noticeable craving. That is the conditioned response.`:`Cue alone: strong craving, with no drug present at all.`;
+  V=V*0.72;updS5(msg+' Each time the cue appears without the drug, the link weakens a little (extinction).');};
+$('#waitBtn').onclick=()=>{if(Vmax===0){updS5('Nothing learned yet, so nothing to come back.');return;}V=V+(Vmax-V)*0.5;hist.push({k:'wait',v:V});updS5('Months later the craving partly returns: spontaneous recovery. Extinction hid the link; it did not erase it.');};
+$('#cueReset').onclick=resetCue;
+
+/* ========== S6 body ========== */
+const GA=[{k:'hr',t:'Heart rate'},{k:'bp',t:'Blood pressure'},{k:'temp',t:'Body temperature'}];
+let cokeOn=false,alcOn=false;
+function buildGauges(){
+  const c=$('#gauges');c.innerHTML='';
+  GA.forEach(gk=>{const d=document.createElement('div');d.className='gcard';d.innerHTML=`<h4>${gk.t}</h4>`;
+    const s=el('svg',{viewBox:'0 0 120 78',class:'chart'},d);
+    const arc=(a0,a1,col)=>{const r=46,cx=60,cy=66;const p=a=>[cx+r*Math.cos(Math.PI*(1-a)),cy-r*Math.sin(Math.PI*(1-a))];const [ax,ay]=p(a0),[bx,by]=p(a1);el('path',{d:`M${ax},${ay}A${r},${r} 0 0 1 ${bx},${by}`,fill:'none',stroke:col,'stroke-width':10},s);};
+    arc(0,0.45,'var(--line2)');arc(0.46,0.75,'var(--da)');arc(0.76,1,'var(--coke)');
+    el('text',{x:10,y:76,'font-size':9,fill:'var(--muted)'},s).textContent='normal';
+    el('text',{x:110,y:76,'font-size':9,fill:'var(--muted)','text-anchor':'end'},s).textContent='danger';
+    const n=el('g',{class:'needle',id:'nd_'+gk.k,style:'transform-origin:60px 66px;transform:rotate(-55deg)'},s);
+    el('line',{x1:60,y1:66,x2:60,y2:26,stroke:'var(--ink)','stroke-width':3,'stroke-linecap':'round'},n);
+    el('circle',{cx:60,cy:66,r:5,fill:'var(--ink)'},s);
+    const st=document.createElement('div');st.className='gs';st.id='gs_'+gk.k;st.textContent='normal';d.appendChild(st);c.appendChild(d);});
+  const d=document.createElement('div');d.className='gcard';d.innerHTML='<h4>Blood vessel</h4>';
+  const s=el('svg',{viewBox:'0 0 120 78',class:'chart vessel'},d);
+  el('rect',{x:4,y:10,width:112,height:58,rx:8,fill:'var(--panel3)'},s);
+  el('rect',{class:'wall',id:'vtop',x:4,y:10,width:112,height:8,fill:'var(--faint)'},s);
+  el('rect',{class:'wall',id:'vbot',x:4,y:60,width:112,height:8,fill:'var(--faint)'},s);
+  el('rect',{class:'wall',id:'vflow',x:4,y:18,width:112,height:42,fill:'var(--coke)',opacity:.8},s);
+  el('line',{x1:4,x2:116,y1:18,y2:18,stroke:'var(--ink)','stroke-dasharray':'3 3',opacity:.6},s);el('line',{x1:4,x2:116,y1:60,y2:60,stroke:'var(--ink)','stroke-dasharray':'3 3',opacity:.6},s);
+  const st=document.createElement('div');st.className='gs';st.id='gs_v';st.textContent='open (dashed = normal width)';d.appendChild(st);c.appendChild(d);
+}
+function updS6(){
+  const lv=!cokeOn?0.2:alcOn?0.9:0.7;
+  GA.forEach(gk=>{const n=$('#nd_'+gk.k);let L=lv;if(gk.k==='temp'&&cokeOn)L-=0.08;n.style.transform=`rotate(${-90+L*180}deg)`;
+    const st=$('#gs_'+gk.k);st.textContent=!cokeOn?'normal':L>0.8?'dangerously high':'raised';st.classList.toggle('up',cokeOn);});
+  const w=!cokeOn?8:alcOn?19:16;
+  $('#vtop').setAttribute('height',w);$('#vbot').setAttribute('y',68-w);$('#vbot').setAttribute('height',w);$('#vflow').setAttribute('y',10+w);$('#vflow').setAttribute('height',58-2*w);
+  const sv=$('#gs_v');sv.textContent=cokeOn?'narrowed (dashed = normal)':'open (dashed = normal width)';sv.classList.toggle('up',cokeOn);
+  $('#cokeTog').setAttribute('aria-pressed',cokeOn);$('#alcTog').setAttribute('aria-pressed',alcOn);
+  $('#cocaeth').classList.toggle('on',cokeOn&&alcOn);
+}
+$('#cokeTog').onclick=()=>{cokeOn=!cokeOn;if(!cokeOn)alcOn=false;updS6();};
+$('#alcTog').onclick=()=>{alcOn=!alcOn;if(alcOn)cokeOn=true;updS6();};
+
+/* ========== S7 deaths ========== */
+let deathsShown=false;
+function fmt(n){return n.toLocaleString('en-US');}
+function drawDeaths(show){
+  if(show)deathsShown=true;
+  const sbtn=$('#showDeaths');if(sbtn)sbtn.disabled=deathsShown;
+  const s=$('#ch7');s.innerHTML='';const g=el('g',{},s);
+  const x0=60,y0=220,y1=20,max=35000,Y=v=>y0-v/max*(y0-y1);
+  [0,10000,20000,30000].forEach(v=>{el('line',{x1:x0,x2:390,y1:Y(v),y2:Y(v),stroke:'var(--line)'},g);el('text',{x:x0-8,y:Y(v)+4,'text-anchor':'end','font-size':13,fill:'var(--muted)'},g).textContent=v?fmt(v):'0';});
+  const data=[{y:'2023',v:29449,r:'8.6'},{y:'2024',v:21945,r:'6.3'}];
+  const tip=$('#tip7');
+  data.forEach((d,i)=>{const bx=110+i*150,bw=90;const h=deathsShown?(y0-Y(d.v)):0;
+    const b=el('path',{d:`M${bx},${y0}V${y0-h+4}Q${bx},${y0-h} ${bx+4},${y0-h}H${bx+bw-4}Q${bx+bw},${y0-h} ${bx+bw},${y0-h+4}V${y0}Z`,fill:i?'var(--coke)':'color-mix(in srgb, var(--coke) 55%, var(--panel))'},g);
+    el('text',{x:bx+bw/2,y:y0+20,'text-anchor':'middle','font-size':14,'font-weight':700,fill:'var(--ink)'},g).textContent=d.y;
+    if(deathsShown)el('text',{x:bx+bw/2,y:y0-h-8,'text-anchor':'middle','font-size':15,'font-weight':700,fill:'var(--ink)','font-family':'var(--mono)'},g).textContent=fmt(d.v);
+    const hit=el('rect',{x:bx-10,y:y1,width:bw+20,height:y0-y1,fill:'transparent'},g);
+    const sh=()=>{if(!deathsShown)return;const r=s.getBoundingClientRect();tip.textContent=`${d.y}: ${fmt(d.v)} deaths · ${d.r} per 100,000`;tip.style.left=((bx+bw/2)/400*r.width)+'px';tip.style.top=((y0-h)/260*r.height)+'px';tip.style.opacity=1;};
+    hit.addEventListener('pointerenter',sh);hit.addEventListener('pointerdown',sh);hit.addEventListener('pointerleave',()=>tip.style.opacity=0);
+  });
+  if(deathsShown){el('text',{x:335,y:Y(29449)+4,'font-size':13.5,'font-weight':700,fill:'var(--ink)','text-anchor':'middle'},g).textContent='rate −26.7%';}
+  el('line',{x1:x0,x2:390,y1:y0,y2:y0,stroke:'var(--line2)'},g);
+  const b=$('#ch7b');b.innerHTML='';const g2=el('g',{},b);
+  [{y:'2017',v:15050},{y:'2023',v:31700}].forEach((d,i)=>{const yy=14+i*48,w=d.v/31700*180;
+    el('text',{x:0,y:yy+19,'font-size':13,'font-weight':700,fill:'var(--ink)'},g2).textContent=d.y;
+    el('rect',{x:44,y:yy,width:w,height:28,rx:4,fill:'color-mix(in srgb, var(--muted) 20%, transparent)',stroke:'var(--muted)','stroke-width':2,'stroke-dasharray':'5 3'},g2);
+    el('text',{x:44+w+8,y:yy+19,'font-size':13,'font-weight':700,fill:'var(--ink)','font-family':'var(--mono)'},g2).textContent=fmt(d.v);});
+}
+$('#showDeaths').onclick=()=>drawDeaths(true);
+
+/* ========== S8 law ========== */
+const cellsEl=$('#cells');for(let i=0;i<500;i++)cellsEl.appendChild(document.createElement('i'));
+let lawYear='1986';
+function updS8(){
+  const g=lawYear==='1986'?5:28;
+  [...cellsEl.children].forEach((c,i)=>c.classList.toggle('c',i<g));
+  $('#crackG').textContent=g+' g';$('#ratio').textContent=lawYear==='1986'?'100 to 1':'18 to 1';
+  $('#lawTxt').innerHTML=lawYear==='1986'
+   ?'<b>1986 Anti-Drug Abuse Act.</b> 5 g of crack = 500 g of powder for a 5-year minimum; 50 g vs. 5,000 g for 10 years. Crack was the only drug with a mandatory minimum for simple possession.'
+   :'<b>2010 Fair Sentencing Act.</b> 28 g of crack = 500 g of powder for 5 years; 280 g for 10 years. The simple-possession minimum ended.';
+  $$('#lawSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.y===lawYear));
+}
+$$('#lawSeg button').forEach(b=>b.onclick=()=>{lawYear=b.dataset.y;updS8();});
+function lawBars(){$$('.pbar i').forEach(i=>i.style.width=i.dataset.w+'%');}
+
+/* ========== S9 timeline ========== */
+const TL=[
+ {y:'Ancient',d:'🍃',h:'Coca leaves in the Andes',p:'People in the Andes have chewed coca leaves for thousands of years. The leaf acts as a mild stimulant, far weaker than purified cocaine.'},
+ {y:'~1860',d:'⚗',h:'Cocaine is isolated',p:'A chemist isolates pure cocaine from coca leaves. Concentrating the active drug changes everything: stronger, faster effects.'},
+ {y:'1884',d:'Fr',h:'Freud and Koller',p:'Sigmund Freud publishes "On Coca," praising the drug, and gives it to a friend to treat morphine addiction. The friend becomes dependent on cocaine. The same year, Carl Koller uses cocaine to numb the eye for surgery: the first local anesthetic.'},
+ {y:'~1903',d:'🥤',h:'Out of Coca-Cola',p:'Coca-Cola originally contained cocaine. It was removed around 1903.'},
+ {y:'1914',d:'§',h:'Harrison Narcotics Act',p:'Federal law begins regulating cocaine (along with opiates).'},
+ {y:'1980s',d:'🏙',h:'Crack spreads',p:'Crack, a smokable form of the same drug, spreads in U.S. cities. Smoking delivers it to the brain in seconds.'},
+ {y:'1986',d:'100',h:'100-to-1',p:'The Anti-Drug Abuse Act treats 5 g of crack like 500 g of powder for a 5-year mandatory minimum.'},
+ {y:'2010',d:'18',h:'18-to-1',p:'The Fair Sentencing Act cuts the ratio to 18-to-1 and ends the mandatory minimum for simple possession of crack.'}
+];
+const tlEl=$('#tl');let tlCur=0;
+TL.forEach((t,i)=>{const b=document.createElement('button');b.className='tln';b.innerHTML=`<span class="dot" aria-hidden="true">${i+1}</span><span class="yr">${t.y}</span>`;b.setAttribute('aria-label',t.y+': '+t.h);b.onclick=()=>showTL(i);tlEl.appendChild(b);});
+function showTL(i){tlCur=i;$$('.tln').forEach((b,k)=>{b.setAttribute('aria-pressed',k===i);if(k===i)b.classList.add('seen');});const t=TL[i];$('#tlcard').innerHTML=`<div class="schem">${t.y}</div><h4>${t.h}</h4><p>${t.p}</p>`;}
+showTL(0);
+
+/* ========== S10 match ========== */
+const MATCH=[
+ {s:'Earning a voucher for each clean urine test',a:'op',fb:'Operant conditioning: a reward (positive reinforcement) makes not using more likely.'},
+ {s:'A song that was playing during use now brings on craving',a:'cl',fb:'Classical conditioning: the song is a conditioned stimulus; craving is the conditioned response.'},
+ {s:'Learning to spot "just once won\'t hurt" thinking and plan another response',a:'cb',fb:'Cognitive-behavioral therapy: changing thoughts and behaviors around triggers.'}
+];
+const OPTS=[['op','Operant conditioning'],['cl','Classical conditioning'],['cb','CBT']];
+const mEl=$('#match');
+MATCH.forEach((m,i)=>{const d=document.createElement('div');d.className='mrow';d.innerHTML=`<p>${m.s}</p><div class="picks">${OPTS.map(o=>`<button class="btn small" data-o="${o[0]}">${o[1]}</button>`).join('')}</div><div class="fb" aria-live="polite"></div>`;
+  $$('button',d).forEach(b=>b.onclick=()=>{const ok=b.dataset.o===m.a;$$('button',d).forEach(x=>{x.classList.remove('sel');x.style.borderColor='';});b.classList.add('sel');b.style.borderColor=ok?'var(--ok)':'var(--bad)';$('.fb',d).innerHTML=(ok?'<b style="color:var(--ok)">Yes.</b> ':'<b style="color:var(--bad)">Not quite.</b> ')+(ok?m.fb:'Try another.');});
+  mEl.appendChild(d);});
+
+/* ========== Quiz ========== */
+const QZ=[
+ {q:'What does cocaine do at the synapse?',o:['Mimics dopamine at its receptors','Blocks the pumps that recycle dopamine','Destroys dopamine in the gap','Makes neurons release less dopamine'],a:1,f:'Cocaine blocks dopamine transporters, so reuptake stops and dopamine builds up in the synapse.'},
+ {q:'Why is smoked cocaine (crack) more addictive than snorted powder?',o:['It is a different, stronger chemical','It reaches the brain in seconds, so use and reward are tightly linked','It lasts much longer','It does not cause a crash'],a:1,f:'Same drug. Faster onset means a shorter delay between behavior and reward, which strengthens learning.'},
+ {q:'After a binge, a person is exhausted, low and craving more. This is…',o:['Tolerance','The crash, when dopamine drops below baseline','Spontaneous recovery','Cocaethylene poisoning'],a:1,f:'The crash follows the spike: dopamine signaling dips below normal.'},
+ {q:'A song that played during use now triggers craving. In conditioning terms, the song is the…',o:['Unconditioned stimulus','Unconditioned response','Conditioned stimulus','Conditioned response'],a:2,f:'The song was neutral, got paired with the drug, and now triggers craving (the conditioned response).'},
+ {q:'Giving vouchers for clean urine tests is an example of…',o:['Classical conditioning','Positive reinforcement (operant conditioning)','Punishment','A medication treatment'],a:1,f:'Contingency management rewards not using: positive reinforcement.'},
+ {q:'Why is mixing cocaine with alcohol especially dangerous?',o:['Alcohol cancels out cocaine','The liver makes cocaethylene, more toxic to the heart than either alone','Alcohol blocks dopamine receptors','It is not more dangerous'],a:1,f:'Together they form cocaethylene, which is harder on the heart than either drug alone.'}
+];
+let qAns=0,qRight=0;
+const qEl=$('#quiz');
+QZ.forEach((z,i)=>{const d=document.createElement('div');d.className='qi';d.innerHTML=`<h4><span>${i+1}</span>${z.q}</h4><div class="opts">${z.o.map((o,k)=>`<button class="opt" data-k="${k}">${o}</button>`).join('')}</div><div class="qfb" aria-live="polite"></div>`;
+  $$('.opt',d).forEach(b=>b.onclick=()=>{const k=+b.dataset.k;$$('.opt',d).forEach(x=>{x.disabled=true;if(+x.dataset.k===z.a)x.classList.add('right');});if(k!==z.a)b.classList.add('wrong');else qRight++;qAns++;
+    const fb=$('.qfb',d);fb.innerHTML=(k===z.a?'<b style="color:var(--ok)">Correct.</b> ':'<b style="color:var(--bad)">Not quite.</b> ')+z.f;fb.classList.add('on');
+    $('#qScore').textContent=`${qRight} / ${QZ.length}`;
+    if(qAns===QZ.length){markDone(10);const f=$('#final');f.innerHTML=`<b>${qRight} of ${QZ.length}.</b> `+(qRight>=5?'Strong work. You can explain cocaine from the synapse to society.':'Revisit the stations for the ones you missed, then try again.');f.classList.add('on');}});
+  qEl.appendChild(d);});
+
+/* ---------- loop & lifecycle ---------- */
+function redrawAll(){drawS2();drawS3();drawS4(d2eff());drawS5();drawDeaths(false);drawSyn();}
+function onEnter(i){
+  if(i===0){sizeSyn();drawSyn();}
+  if(i===1&&s2.nat===0&&s2.coke===0)drawS2();
+  if(i===2)updS3();
+  if(i===6)drawDeaths(false);
+}
+let last=performance.now();
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;if(cur===0&&!document.hidden){stepSyn(dt);drawSyn();$('#daN').textContent=parts.length;$('#recN').textContent=recOn.reduce((a,b)=>a+b,0)+' / 8';}requestAnimationFrame(loop);}
+let rzT;window.addEventListener('resize',()=>{sizeSyn();clearTimeout(rzT);rzT=setTimeout(()=>{drawS2();drawS3();},120);});
+
+buildGauges();updS4();updS5();updS6();updS8();drawS2();updS3();drawDeaths(false);
+themeBtn.textContent=isDark()?'Light theme':'Dark theme';
+go(0);requestAnimationFrame(loop);
+
+window.__lab={go,reveal,setBlock:v=>{block=v;$('#blk').value=v;updS1UI();},play2,setT:v=>{tmin=v;$('#tmin').value=v;updS3();},
+  binge:n=>{for(let i=0;i<n;i++)$('#binge').click();},recover:m=>{months=m;$('#recov').value=m;updS4();},
+  pair:n=>{for(let i=0;i<n;i++)$('#pairBtn').click();},alone:()=>$('#aloneBtn').click(),wait:()=>$('#waitBtn').click(),
+  body:(c,a)=>{cokeOn=c;alcOn=a;updS6();},law:y=>{lawYear=String(y);updS8();},tl:showTL,
+  quiz:()=>{$$('.qi').forEach((d,i)=>{const b=$$('.opt',d)[i%2?QZ[i].a:0];b.click();});},
+  pick:(i,v)=>{const b=$(`[data-pick="${i}"] [data-v="${v}"]`);b&&b.click();},done:()=>done.slice()};
+})();
+</script>
+
+</body></html>

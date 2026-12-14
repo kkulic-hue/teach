@@ -1,0 +1,357 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>The Psychology Timeline</title>
+<style>
+/* Layout: a notebook page with one long ribbon of time across it. Zoom the ribbon, click a name, read the card. */
+:root{
+  --bg:#f4f1ea; --paper:#fbfaf6; --ink:#1f1c17; --muted:#6a6358; --line:#d9d2c4;
+  --accent:#23507a; --accent2:#9a3b2a; --soft:#ebe5d8; --ok:#2e6b3f; --bad:#9a3b2a;
+  --c1:#8a6d3b; --c2:#23507a; --c3:#2e7d6b; --c4:#8c4a9e; --c5:#b5651d; --c6:#3b6f2a; --c7:#c0392b; --c8:#1f7a8c; --c9:#7a3b6a; --c10:#5b7f2a;
+  --display:"Libre Caslon Text", Georgia, serif; --body:"Source Sans 3", "Segoe UI", sans-serif; --mono:"IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#16140f; --paper:#1f1c16; --ink:#ece6da; --muted:#a79f90; --line:#39342a; --accent:#7fb0dd; --accent2:#e08a73; --soft:#2a261e; --ok:#7fc48f; --bad:#e08a73;
+  --c1:#d1b070; --c2:#7fb0dd; --c3:#6fc7b3; --c4:#c99ad8; --c5:#e6a15c; --c6:#8fc46f; --c7:#ef8a7c; --c8:#6fc0d2; --c9:#d08cc0; --c10:#b6d36a; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#16140f; --paper:#1f1c16; --ink:#ece6da; --muted:#a79f90; --line:#39342a; --accent:#7fb0dd; --accent2:#e08a73; --soft:#2a261e; --ok:#7fc48f; --bad:#e08a73;
+  --c1:#d1b070; --c2:#7fb0dd; --c3:#6fc7b3; --c4:#c99ad8; --c5:#e6a15c; --c6:#8fc46f; --c7:#ef8a7c; --c8:#6fc0d2; --c9:#d08cc0; --c10:#b6d36a; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55}
+.wrap{max-width:1000px;margin:0 auto;padding-inline:16px;padding-block:28px 60px;display:grid;gap:26px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent2)}
+h1{font-family:var(--display);font-size:clamp(30px,5.4vw,50px);margin:.1em 0 .2em;line-height:1.1;text-wrap:balance}
+h2{font-family:var(--display);font-size:24px;margin:0 0 .2em}
+.lede{max-width:64ch;color:var(--muted);margin:0}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:14px}
+.note{font-size:14px;color:var(--muted);max-width:66ch;margin:0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button.btn{font:600 15px var(--body);background:var(--accent);color:var(--paper);border:0;border-radius:8px;padding:10px 16px;cursor:pointer}
+button.btn.ghost{background:transparent;border:1px solid var(--accent);color:var(--accent)}
+button.btn.sm{padding:6px 12px;font-size:14px}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:500 13px var(--mono);border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:99px;padding:5px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--sw);display:inline-block}
+.chip[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.chip.dim{opacity:.45}
+.eras .chip{background:var(--paper)}
+.eras .chip[aria-pressed="true"]{background:var(--accent);color:var(--paper);border-color:var(--accent);box-shadow:none}
+.tl{position:relative;border:1px solid var(--line);border-radius:10px;background:var(--soft);overflow:hidden}
+.tl canvas{display:block;width:100%;height:360px;cursor:grab;touch-action:pan-y}
+.tl canvas.drag{cursor:grabbing}
+.tl .hint{position:absolute;right:10px;top:8px;font:12px var(--mono);color:var(--muted);pointer-events:none}
+.ctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.ctl .range{font-family:var(--mono);font-size:13px;color:var(--muted)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+@media (max-width:720px){.two{grid-template-columns:1fr}}
+.pick{border-left:4px solid var(--accent);background:var(--soft);border-radius:8px;padding:14px 16px;display:grid;gap:6px;min-height:120px}
+.pick .who{font-family:var(--display);font-size:22px}
+.pick .when{font-family:var(--mono);font-size:13px;color:var(--muted)}
+.pick .tag{font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.game{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:stretch}
+@media (max-width:620px){.game{grid-template-columns:1fr;gap:8px}.game .vs{padding:0}}
+.game .vs{align-self:center;font-family:var(--display);font-style:italic;color:var(--muted);padding:0 6px;text-align:center}
+.game button{font:inherit;background:var(--paper);border:2px solid var(--line);border-radius:10px;padding:18px 14px;cursor:pointer;color:var(--ink);text-align:left;display:grid;gap:4px;min-height:96px}
+.game button:hover{border-color:var(--accent)}
+.game button.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--paper))}
+.game button.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--paper))}
+.game button b{font-family:var(--display);font-size:20px;font-weight:400}
+.game button span{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.big{font-family:var(--display);font-size:34px;color:var(--accent);line-height:1}
+.streak{display:flex;gap:22px;flex-wrap:wrap;align-items:end}
+.streak div small{display:block;font-family:var(--mono);font-size:12px;color:var(--muted)}
+.what{background:var(--bg);border-radius:8px;padding:12px 14px;margin:0;font-size:15px}
+.what b{color:var(--accent2)}
+.q{display:grid;gap:8px;padding:12px 0;border-top:1px dashed var(--line)}
+.q p{margin:0;font-weight:600}
+.q .opts{display:flex;flex-wrap:wrap;gap:8px}
+.q .opts button{font:15px var(--body);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;color:var(--ink)}
+.q .opts button.right{border-color:var(--ok);color:var(--ok);font-weight:600}
+.q .opts button.wrong{border-color:var(--bad);color:var(--bad)}
+.q .fb{font-size:14px;color:var(--muted);min-height:1.2em}
+footer{font-size:13px;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">PSYN 316 · Modern Psychology in Historical Perspective · The whole story at once</div>
+  <h1>The Psychology Timeline</h1>
+  <p class="lede">Twenty-five centuries of people arguing about the mind, on one ribbon. Zoom in, click a name, and see where each idea sits next to the others. Then test your sense of who came first.</p>
+</header>
+
+<section class="card" aria-labelledby="h-tl">
+  <h2 id="h-tl">The ribbon</h2>
+  <p class="note">Each dot is a birth (or the 1879 lab). The thin line after it is a lifetime. Drag to pan. Use the buttons, ctrl + scroll, or pinch to zoom. Click a dot to read its card.</p>
+  <div class="chips eras" id="eras" role="group" aria-label="Jump to an era"></div>
+  <div class="tl">
+    <canvas id="tl" tabindex="0" aria-label="Interactive timeline of thinkers from ancient Greece to the twentieth century. Use arrow keys to pan and plus or minus to zoom."></canvas>
+    <div class="hint" id="hint">drag · ctrl+scroll</div>
+  </div>
+  <div class="ctl">
+    <div class="row">
+      <button class="btn ghost sm" id="zin" aria-label="Zoom in">+</button>
+      <button class="btn ghost sm" id="zout" aria-label="Zoom out">−</button>
+      <button class="btn ghost sm" id="pl" aria-label="Pan earlier">◀</button>
+      <button class="btn ghost sm" id="pr" aria-label="Pan later">▶</button>
+    </div>
+    <div class="range" id="range">showing 650 BCE to 2000 CE</div>
+  </div>
+  <div class="chips" id="schools" role="group" aria-label="Filter by school"></div>
+  <div class="two">
+    <div class="pick" id="pick" aria-live="polite"></div>
+    <div style="display:grid;gap:10px;align-content:start">
+      <p class="note">Notice how empty the left two thousand years look and how crowded the last two hundred are. Most of what we call psychology happened after 1850, once people had labs, measurement, and Darwin.</p>
+      <p class="note">Big-idea lines are my one-sentence summaries, not quotes. The textbook chapter is where the person gets full treatment in Henley's <i>An Introduction to the History of Psychology</i>.</p>
+    </div>
+  </div>
+  <p class="what"><b>What happened:</b> the same 38 entries at different zooms tell different stories. Zoomed out, psychology is a tiny blip at the end of philosophy. Zoomed in on the 1800s, you can see physiology (Weber, Fechner, Helmholtz) come just before the first labs, which is not a coincidence: measurement came first, then the science.</p>
+</section>
+
+<section class="card" aria-labelledby="h-game">
+  <h2 id="h-game">Who came first?</h2>
+  <p class="note">Two thinkers. Click the one who was born earlier. Keep a streak going.</p>
+  <div class="game" id="game">
+    <button id="gA" aria-label="Choose left thinker"></button>
+    <div class="vs">or</div>
+    <button id="gB" aria-label="Choose right thinker"></button>
+  </div>
+  <div class="streak">
+    <div><div class="big" id="streak">0</div><small>current streak</small></div>
+    <div><div class="big" id="best" style="color:var(--accent2)">0</div><small>best this browser</small></div>
+    <div id="gfb" style="font-family:var(--display);font-style:italic;min-height:1.5em" aria-live="polite">Pick one.</div>
+  </div>
+  <div class="row"><button class="btn ghost" id="gnext">Skip this pair</button></div>
+  <p class="what"><b>What happened:</b> the pairs you miss are usually the ones where two people feel like they belong to the same "chapter" of your mental story, even when a century separates them. Order matters because ideas answer earlier ideas. Locke's blank slate is a reply to Descartes; Kant is a reply to Hume; Watson is a reply to Wundt and Titchener.</p>
+</section>
+
+<section class="card" aria-labelledby="h-check">
+  <h2 id="h-check">Check yourself</h2>
+  <p class="note">Not graded. Click an answer and read the feedback.</p>
+  <div id="quiz"></div>
+  <p class="note" style="margin-top:8px"><b>For your post:</b> pick the one thinker on this ribbon you would most like to argue with. Say what you would tell them, using one real thing from your own life as your evidence, and guess how they would answer you.</p>
+</section>
+<footer>Built for PSYN 316, Dr. Kulic. Your streak stays in your browser.</footer>
+</div>
+
+<script>
+(function(){
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SCHOOLS=[
+ ['anc','Ancient & medieval','--c1'],['rat','Rationalism','--c2'],['emp','Empiricism','--c3'],['rom','Romanticism & existentialism','--c4'],
+ ['phy','Physiology & first labs','--c5'],['evo','Evolution & functionalism','--c6'],['beh','Behaviorism','--c7'],['ges','Gestalt & cognitive','--c8'],
+ ['psa','Psychoanalysis','--c9'],['hum','Humanistic','--c10']];
+const SC=Object.fromEntries(SCHOOLS.map(s=>[s[0],s]));
+/* [name, birth, death, school, big idea (my words), textbook chapter, approx?] */
+const E=[
+ ['Thales',-624,-546,'anc','Explained the world by natural causes (everything comes from water), not by the gods.','Ch. 2, The ancient Greeks',1],
+ ['Pythagoras',-570,-495,'anc','Numbers and harmony are the hidden order behind what the senses show.','Ch. 2, The ancient Greeks',1],
+ ['Hippocrates',-460,-370,'anc','Illness, including madness, comes from the body and nature, not from divine punishment.','Ch. 2, The ancient Greeks',1],
+ ['Plato',-428,-348,'anc','The senses mislead. Real knowledge is of perfect forms, reached by reason.','Ch. 2, The ancient Greeks',1],
+ ['Aristotle',-384,-322,'anc','Start from careful observation. Ideas link by laws of association.','Ch. 2, The ancient Greeks',0],
+ ['Galen',129,216,'anc','Four bodily humors, four temperaments: body chemistry shapes personality.','Ch. 3, Rome and the Middle Ages',1],
+ ['Augustine',354,430,'anc','Look inward. Introspection and the will are the road to truth.','Ch. 3, Rome and the Middle Ages',0],
+ ['Thomas Aquinas',1225,1274,'anc','Reason and faith can work together. Brought Aristotle back into Christian thought.','Ch. 3, Rome and the Middle Ages',0],
+ ['Thomas Hobbes',1588,1679,'emp','Everything, including the mind, is matter in motion. All knowledge starts in the senses.','Ch. 5, Empiricism, sensationalism, positivism',0],
+ ['René Descartes',1596,1650,'rat','"I think, therefore I am." Mind and body are separate but interact. The body runs like a machine.','Ch. 4, Renaissance science and philosophy',0],
+ ['John Locke',1632,1704,'emp','The mind begins as a blank slate. Every idea is built from experience.','Ch. 5, Empiricism, sensationalism, positivism',0],
+ ['Baruch Spinoza',1632,1677,'rat','Mind and body are two sides of one substance. Nature is fully lawful, and so are we.','Ch. 6, Rationalism',0],
+ ['Gottfried Leibniz',1646,1716,'rat','Awareness comes in degrees. Some perceptions are too faint to notice.','Ch. 6, Rationalism',0],
+ ['George Berkeley',1685,1753,'emp','To be is to be perceived. All we ever know is our own perceptions.','Ch. 5, Empiricism, sensationalism, positivism',0],
+ ['David Hume',1711,1776,'emp','Habit, not reason, makes us expect cause and effect. The self is a bundle of perceptions.','Ch. 5, Empiricism, sensationalism, positivism',0],
+ ['Jean-Jacques Rousseau',1712,1778,'rom','People are born good and society corrupts them. Trust feeling and nature.','Ch. 7, Romanticism and existentialism',0],
+ ['Immanuel Kant',1724,1804,'rat','The mind brings its own built-in categories (space, time, cause) that shape every experience.','Ch. 6, Rationalism',0],
+ ['Ernst Weber',1795,1878,'phy','The smallest change you can notice is a constant fraction of where you started.','Ch. 8, Physiology and psychophysics',0],
+ ['Gustav Fechner',1801,1887,'phy','Sensation grows with the logarithm of the stimulus. The first equation linking mind and matter.','Ch. 8, Physiology and psychophysics',0],
+ ['Charles Darwin',1809,1882,'evo','Natural selection. Minds and behaviors exist because they helped ancestors survive.','Ch. 10, Evolution and individual differences',0],
+ ['Søren Kierkegaard',1813,1855,'rom','Truth is lived, not proven. You become yourself through your own free choices.','Ch. 7, Romanticism and existentialism',0],
+ ['Hermann von Helmholtz',1821,1894,'phy','Measured the speed of a nerve signal. Perception is unconscious inference.','Ch. 8, Physiology and psychophysics',0],
+ ['Francis Galton',1822,1911,'evo','Measured how people differ, studied heredity and twins, and laid groundwork for correlation.','Ch. 10, Evolution and individual differences',0],
+ ['Wilhelm Wundt',1832,1920,'phy','Studied conscious experience with controlled introspection and called it a science.','Ch. 9, Early approaches to psychology',0],
+ ['William James',1842,1910,'evo','Consciousness is a stream, and it exists because it is useful. Wrote Principles of Psychology (1890).','Ch. 11, Functionalism',0],
+ ['Friedrich Nietzsche',1844,1900,'rom','Question inherited morals. We are part reason and part passion, and the passion matters.','Ch. 7, Romanticism and existentialism',0],
+ ['Ivan Pavlov',1849,1936,'beh','Dogs learned to salivate to a signal. Conditioning, studied as reflex physiology.','Ch. 12, Behaviorism',0],
+ ['Hermann Ebbinghaus',1850,1909,'phy','Memorized nonsense syllables and plotted the first forgetting curve.','Ch. 9, Early approaches to psychology',0],
+ ['Sigmund Freud',1856,1939,'psa','Unconscious drives and childhood conflicts shape personality. Talking can bring them into the open.','Psychoanalysis chapter (Ch. 16)',0],
+ ['Edward Titchener',1867,1927,'phy','Break consciousness into its basic elements using trained introspection.','Ch. 9, Early approaches to psychology',0],
+ ['Carl Jung',1875,1961,'psa','A shared, inherited unconscious full of archetypes. Introverts and extraverts.','Early alternatives to psychoanalysis chapter (Ch. 17)',0],
+ ['John B. Watson',1878,1958,'beh','Study only observable behavior. Environment, not instinct, makes the person.','Ch. 12, Behaviorism',0],
+ ['Max Wertheimer',1880,1943,'ges','The whole is different from the sum of its parts. Apparent motion (phi) proved it.','Ch. 14, Gestalt psychology',0],
+ ['Wundt opens the Leipzig lab',1879,1879,'phy','The first laboratory devoted to experimental psychology. The usual birthday of the field.','Ch. 9, Early approaches to psychology',0],
+ ['Jean Piaget',1896,1980,'ges','Children think differently at each stage. Knowledge is built by acting on the world.','Cognitive psychology chapter',0],
+ ['Carl Rogers',1902,1987,'hum','People grow when they are accepted without conditions. Client-centered therapy.','Humanistic (third-force) psychology chapter',0],
+ ['B. F. Skinner',1904,1990,'beh','Behavior is selected by its consequences. Reinforcement, operant conditioning.','Ch. 13, Neobehaviorism',0],
+ ['Abraham Maslow',1908,1970,'hum','A hierarchy of needs. Study healthy, self-actualizing people, not only the sick.','Humanistic (third-force) psychology chapter',0],
+].map((r,i)=>({id:i,n:r[0],b:r[1],d:r[2],s:r[3],idea:r[4],ch:r[5],approx:r[6],event:r[1]===r[2]}));
+const fmt=y=>y<0?Math.abs(y)+' BCE':(y<1000?y+' CE':String(y));
+const dates=e=>e.event?fmt(e.b):(e.approx?'c. ':'')+fmt(e.b)+' to '+fmt(e.d);
+
+/* ---- timeline canvas ---- */
+const cv=document.getElementById('tl'),cx=cv.getContext('2d');
+const ERAS=[['All',-650,2000],['Ancient',-650,300],['Medieval',250,1500],['Early modern',1560,1830],['1800s',1785,1905],['1900s',1840,2000]];
+let view={s:-650,e:2000},goal={s:-650,e:2000},active=null,sel=E.find(e=>e.event),born=performance.now(),W=0,H=360,dpr=1,hover=-1;
+const spots=[];
+function size(){dpr=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
+new ResizeObserver(size).observe(cv);size();
+const X=y=>(y-view.s)/(view.e-view.s)*W;
+function ticks(){const span=view.e-view.s;const steps=[1,2,5,10,20,25,50,100,200,250,500,1000];let st=steps.find(s=>span/s<=Math.max(3,W/85))||1000;const out=[];for(let y=Math.ceil(view.s/st)*st;y<=view.e;y+=st)out.push(y);return out}
+function draw(){
+  const t=performance.now();const k=reduce?1:.12;view.s+=(goal.s-view.s)*k;view.e+=(goal.e-view.e)*k;
+  cx.clearRect(0,0,W,H);cx.font='12px '+css('--mono');cx.textBaseline='middle';
+  const axisY=H/2;
+  cx.strokeStyle=css('--line');cx.lineWidth=1;
+  ticks().forEach(y=>{const x=X(y);cx.beginPath();cx.moveTo(x,10);cx.lineTo(x,H-22);cx.stroke();if(x>28&&x<W-28){cx.fillStyle=css('--muted');cx.textAlign='center';cx.fillText(fmt(y),x,H-12)}});
+  cx.strokeStyle=css('--muted');cx.lineWidth=1.5;cx.beginPath();cx.moveTo(0,axisY);cx.lineTo(W,axisY);cx.stroke();
+  /* lanes: alternate above/below, greedy on label overlap */
+  const lanes=[];const L=10;spots.length=0;
+  cx.font='13px '+css('--body');
+  const order=E.slice().sort((a,b)=>a.b-b.b);
+  let maxLane=0;const laneOf={};
+  order.forEach(e=>{const x=X(e.b);if(x<-200||x>W+200)return;const w=cx.measureText(e.n).width+22;let lane=-1;const flip=x+w>W-4,st=flip?x-w:x;
+    for(let i=0;i<L;i++){if(!lanes[i]||lanes[i]<st){lane=i;break}}
+    if(lane>=0){lanes[lane]=flip?x:x+w;maxLane=Math.max(maxLane,lane)}laneOf[e.id]=lane});
+  const laneH=Math.min(44,Math.max(24,(H/2-44)/Math.max(1,Math.ceil((maxLane+1)/2))));
+  order.forEach(e=>{
+    const x=X(e.b);if(x<-200||x>W+200)return;const lane=laneOf[e.id];cx.font='13px '+css('--body');const w=cx.measureText(e.n).width+22;
+    const dim=active&&active!==e.s;
+    const age=Math.min(1,(t-born-e.id*45)/500);const pop=reduce?1:(age<=0?0:1-Math.pow(1-age,3));
+    if(pop<=0)return;
+    const col=css(SC[e.s][2]);
+    const i=lane<0?e.id%L:lane;const dir=i%2?1:-1;const yy=axisY+dir*(22+Math.floor(i/2)*laneH);
+    cx.globalAlpha=dim?.18:1;
+    if(!e.event){cx.strokeStyle=col;cx.lineWidth=3;cx.globalAlpha=(dim?.12:.3)*pop;cx.beginPath();cx.moveTo(x,yy);cx.lineTo(Math.min(W+5,X(e.d)),yy);cx.stroke();cx.globalAlpha=dim?.18:1}
+    const r=(e===sel?8:e.id===hover?7:5.5)*pop;
+    cx.strokeStyle=col;cx.lineWidth=1;cx.beginPath();cx.moveTo(x,axisY);cx.lineTo(x,yy);cx.stroke();
+    cx.fillStyle=col;cx.beginPath();cx.arc(x,yy,r,0,7);cx.fill();
+    if(e===sel){cx.strokeStyle=css('--ink');cx.lineWidth=2;cx.stroke()}
+    if(lane>=0){cx.fillStyle=css('--ink');cx.textAlign='left';cx.font=(e===sel?'600 ':'')+'13px '+css('--body');const flip=x+w>W-4;cx.textAlign=flip?'right':'left';const lx=flip?x-11:x+11;cx.lineWidth=4;cx.strokeStyle=css('--soft');cx.lineJoin='round';cx.strokeText(e.n,lx,yy-10);cx.fillText(e.n,lx,yy-10)}
+    cx.globalAlpha=1;
+    spots.push({x,y:yy,e});
+  });
+  document.getElementById('range').textContent='showing '+fmt(Math.round(view.s))+' to '+fmt(Math.round(view.e));
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+function setGoal(s,e){const span=Math.max(30,Math.min(2650,e-s));s=Math.max(-650,Math.min(2000-span,s));goal={s,e:s+span};markEra()}
+function zoom(f,cxr){const c=cxr==null?(goal.s+goal.e)/2:cxr;setGoal(c-(c-goal.s)*f,c+(goal.e-c)*f)}
+function markEra(){eras.querySelectorAll('.chip').forEach(b=>{const s=+b.dataset.s,e=+b.dataset.e;b.setAttribute('aria-pressed',String(Math.abs(s-goal.s)<2&&Math.abs(e-goal.e)<2))})}
+const eras=document.getElementById('eras');
+ERAS.forEach(([n,s,e])=>{const b=document.createElement('button');b.className='chip';b.textContent=n;b.dataset.s=s;b.dataset.e=e;b.id='era-'+n.toLowerCase().replace(/\W/g,'');b.setAttribute('aria-pressed','false');b.onclick=()=>setGoal(s,e);eras.appendChild(b)});
+markEra();
+document.getElementById('zin').onclick=()=>zoom(.6);document.getElementById('zout').onclick=()=>zoom(1/.6);
+document.getElementById('pl').onclick=()=>{const d=(goal.e-goal.s)*.3;setGoal(goal.s-d,goal.e-d)};
+document.getElementById('pr').onclick=()=>{const d=(goal.e-goal.s)*.3;setGoal(goal.s+d,goal.e+d)};
+cv.addEventListener('keydown',ev=>{const d=(goal.e-goal.s)*.15;if(ev.key==='ArrowLeft'){setGoal(goal.s-d,goal.e-d);ev.preventDefault()}if(ev.key==='ArrowRight'){setGoal(goal.s+d,goal.e+d);ev.preventDefault()}if(ev.key==='+'||ev.key==='=')zoom(.6);if(ev.key==='-')zoom(1/.6)});
+cv.addEventListener('wheel',ev=>{if(!ev.ctrlKey&&!ev.metaKey&&Math.abs(ev.deltaX)<Math.abs(ev.deltaY))return;ev.preventDefault();const r=cv.getBoundingClientRect();
+  if(ev.ctrlKey||ev.metaKey){const yr=goal.s+(ev.clientX-r.left)/W*(goal.e-goal.s);zoom(ev.deltaY>0?1.15:1/1.15,yr)}
+  else{const d=ev.deltaX/W*(goal.e-goal.s);setGoal(goal.s+d,goal.e+d)}},{passive:false});
+/* drag + pinch */
+const ptrs=new Map();let drag=null,pinch=null;
+cv.addEventListener('pointerdown',ev=>{cv.setPointerCapture(ev.pointerId);ptrs.set(ev.pointerId,ev.clientX);
+  if(ptrs.size===1)drag={x0:ev.clientX,s:goal.s,e:goal.e,moved:false};
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d0:Math.abs(a-b),s:goal.s,e:goal.e};drag=null}});
+cv.addEventListener('pointermove',ev=>{const r=cv.getBoundingClientRect();
+  if(ptrs.has(ev.pointerId))ptrs.set(ev.pointerId,ev.clientX);
+  if(pinch&&ptrs.size===2){const [a,b]=[...ptrs.values()];const f=pinch.d0/Math.max(20,Math.abs(a-b));const c=(pinch.s+pinch.e)/2;const half=(pinch.e-pinch.s)/2*f;setGoal(c-half,c+half);return}
+  if(drag){const dx=ev.clientX-drag.x0;if(Math.abs(dx)>4){drag.moved=true;cv.classList.add('drag')}const d=-dx/W*(drag.e-drag.s);setGoal(drag.s+d,drag.e+d);return}
+  const mx=ev.clientX-r.left,my=ev.clientY-r.top;hover=-1;spots.forEach(s=>{if(Math.hypot(s.x-mx,s.y-my)<12)hover=s.e.id});cv.style.cursor=hover>=0?'pointer':'grab'});
+function up(ev){ptrs.delete(ev.pointerId);cv.classList.remove('drag');
+  if(drag&&!drag.moved){const r=cv.getBoundingClientRect();const mx=ev.clientX-r.left,my=ev.clientY-r.top;let best=null,bd=14;spots.forEach(s=>{const d=Math.hypot(s.x-mx,s.y-my);if(d<bd){bd=d;best=s.e}});if(best)select(best)}
+  drag=null;if(ptrs.size<2)pinch=null}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+/* card */
+function select(e){sel=e;const p=document.getElementById('pick');const col=css(SC[e.s][2]);p.style.borderLeftColor=col;
+  p.innerHTML=`<div class="tag" style="color:${col}">${SC[e.s][1]}</div><div class="who">${e.n}</div><div class="when">${dates(e)}</div><div>${e.idea}</div><div class="note">Textbook: ${e.ch}</div>`;
+  if(e.b<goal.s||e.b>goal.e){const span=goal.e-goal.s;setGoal(e.b-span/2,e.b+span/2)}}
+select(sel);
+/* school chips */
+const sch=document.getElementById('schools');
+SCHOOLS.forEach(([k,n,c])=>{const b=document.createElement('button');b.className='chip';b.id='sch-'+k;b.style.setProperty('--sw','var('+c+')');b.innerHTML=`<i></i>${n}`;b.setAttribute('aria-pressed','false');
+  b.onclick=()=>{active=active===k?null:k;sch.querySelectorAll('.chip').forEach(x=>{x.setAttribute('aria-pressed',String(x.id==='sch-'+active));x.classList.toggle('dim',!!active&&x.id!=='sch-'+active)})};sch.appendChild(b)});
+
+/* ---- who came first ---- */
+const people=E.filter(e=>!e.event);let pair=null,streak=0,best=0,locked=false;
+try{best=+localStorage.getItem('tl-best')||0}catch(_){}
+document.getElementById('best').textContent=best;
+function newPair(){let a,b,tries=0;do{a=people[Math.floor(Math.random()*people.length)];b=people[Math.floor(Math.random()*people.length)];tries++}while((a===b||Math.abs(a.b-b.b)<8)&&tries<200);
+  pair=[a,b];locked=false;[['gA',a],['gB',b]].forEach(([id,e])=>{const btn=document.getElementById(id);btn.className='';btn.innerHTML=`<b>${e.n}</b><span>${SC[e.s][1]}</span>`});
+  document.getElementById('gfb').textContent='Pick one.'}
+function guess(i){if(locked)return;locked=true;const [a,b]=pair;const pick=pair[i],other=pair[1-i];const ok=pick.b<other.b;
+  document.getElementById(i?'gB':'gA').classList.add(ok?'right':'wrong');if(!ok)document.getElementById(i?'gA':'gB').classList.add('right');
+  streak=ok?streak+1:0;if(streak>best){best=streak;try{localStorage.setItem('tl-best',best)}catch(_){}}
+  document.getElementById('streak').textContent=streak;document.getElementById('best').textContent=best;
+  const first=a.b<b.b?a:b,second=first===a?b:a;
+  document.getElementById('gfb').textContent=(ok?'Right. ':'No. ')+first.n+' was born '+fmt(first.b)+', '+second.n+' '+fmt(second.b)+' ('+(second.b-first.b)+' years later).';
+  setTimeout(newPair,reduce?1600:1800)}
+document.getElementById('gA').onclick=()=>guess(0);document.getElementById('gB').onclick=()=>guess(1);
+document.getElementById('gnext').onclick=newPair;newPair();
+
+/* ---- check yourself ---- */
+const Q=[
+ ['Which event is usually treated as the birth of psychology as a separate science?',['Descartes publishing on mind and body','Wundt opening his Leipzig laboratory in 1879','Freud beginning psychoanalysis','Darwin publishing on natural selection'],1,'1879 is the usual date. Psychology existed as a topic long before, but a laboratory made it an experimental science.'],
+ ['Put these in order of birth, earliest first.',['Locke, Kant, Hume','Locke, Hume, Kant','Kant, Hume, Locke','Hume, Locke, Kant'],1,'Locke (1632), Hume (1711), Kant (1724). Kant said Hume woke him from his "dogmatic slumber," so Hume had to come first.'],
+ ['Weber, Fechner, and Helmholtz all did their main work before Wundt opened his lab. What does that tell you?',['Psychology grew out of physiology and measurement','They were Wundt\'s students','They were philosophers, not scientists','Nothing; it is a coincidence'],0,'Measurement of sensation came first. Wundt was trained in physiology and built on their methods.'],
+ ['Which pair lived at roughly the same time?',['Aristotle and Galen','Plato and Aristotle','Augustine and Aquinas','Descartes and Kant'],1,'Aristotle was Plato\'s student. Galen came about 500 years after Aristotle, Aquinas about 800 years after Augustine, and Kant over a century after Descartes.'],
+ ['Behaviorism, Gestalt psychology, and psychoanalysis all took shape in the same rough period. When?',['The 1600s','The 1780s','Around 1900 to 1920','The 1960s'],2,'Freud, Pavlov, Watson, and Wertheimer were all publishing their key work between about 1895 and 1920. Three very different answers to "what should psychology study?" arrived at once.'],
+];
+const qz=document.getElementById('quiz');
+Q.forEach(([q,opts,ans,fb],i)=>{const d=document.createElement('div');d.className='q';d.innerHTML=`<p>${i+1}. ${q}</p><div class="opts" role="group" aria-label="Question ${i+1}"></div><div class="fb" aria-live="polite"></div>`;
+  const o=d.querySelector('.opts');opts.forEach((t,j)=>{const b=document.createElement('button');b.id=`q${i}o${j}`;b.textContent=t;b.onclick=()=>{o.querySelectorAll('button').forEach(x=>x.className='');b.className=j===ans?'right':'wrong';if(j!==ans)o.children[ans].className='right';d.querySelector('.fb').textContent=(j===ans?'Yes. ':'Not quite. ')+fb};o.appendChild(b)});qz.appendChild(d)});
+})();
+</script>
+
+</body></html>

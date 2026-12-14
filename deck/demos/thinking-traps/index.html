@@ -1,0 +1,381 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Thinking Traps</title>
+<style>
+/* Layout: five traps in a row, a sticky trap meter that fills as you fall in, then the explanation card and the quiz */
+:root{
+  --bg:#f4f2fb; --panel:#ffffff; --ink:#1a1730; --muted:#615c80; --line:#dcd8ee; --soft:#eeebfa;
+  --accent:#6b3fd6; --hot:#e0457b; --good:#1c9c8a; --warn:#e38b1b; --cardface:#fff8e6; --cardback:#6b3fd6;
+  --display:"Bricolage Grotesque", "Trebuchet MS", sans-serif; --body:"Atkinson Hyperlegible", Verdana, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#110f1f; --panel:#1a1730; --ink:#ece9fa; --muted:#a39fc4; --line:#2f2b4d; --soft:#231f3d; --accent:#a98bff; --hot:#ff6b9a; --good:#3fd1bb; --warn:#f4a640; --cardface:#2b2646; --cardback:#a98bff; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#110f1f; --panel:#1a1730; --ink:#ece9fa; --muted:#a39fc4; --line:#2f2b4d; --soft:#231f3d; --accent:#a98bff; --hot:#ff6b9a; --good:#3fd1bb; --warn:#f4a640; --cardface:#2b2646; --cardback:#a98bff; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.55}
+.wrap{max-width:1000px;margin:0 auto;padding-inline:16px;padding-block:28px 60px;display:grid;gap:24px}
+.kicker{font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--hot)}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(34px,7vw,64px);line-height:1;margin:.1em 0 .25em;letter-spacing:-.03em;text-wrap:balance}
+h2{font-family:var(--display);font-weight:800;font-size:26px;margin:0}
+h3{font-family:var(--display);font-weight:800;font-size:18px;margin:0}
+.lede{color:var(--muted);max-width:62ch;margin:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:14px;scroll-margin-top:70px}
+.num{font-family:var(--display);font-weight:800;color:var(--hot);font-size:15px;letter-spacing:.06em;text-transform:uppercase}
+.stage{border-radius:14px;overflow:hidden;background:var(--soft);position:relative}
+canvas{display:block;width:100%;height:auto}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:700 15px var(--body);border:0;border-radius:10px;padding:10px 16px;cursor:pointer;background:var(--accent);color:#fff}
+button.ghost{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.why{background:var(--bg);border-radius:12px;padding:12px 14px;color:var(--ink);margin:0}
+.why b{color:var(--hot)}
+.big{font-family:var(--display);font-weight:800;font-size:24px}
+.meterbar{position:sticky;top:0;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.06)}
+.meterbar .lab{font-family:var(--display);font-weight:800;font-size:15px;white-space:nowrap}
+.meterbar .track{height:14px;background:var(--soft);border-radius:7px;overflow:hidden;border:1px solid var(--line)}
+.meterbar .fill{height:100%;width:0;background:linear-gradient(90deg,var(--good),var(--warn),var(--hot));transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.meterbar .cnt{font-family:var(--display);font-weight:800;font-size:22px;color:var(--hot);min-width:3ch;text-align:right}
+.verdict{font-weight:700;color:var(--accent);min-height:1.4em}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,170px));gap:12px}
+@media (max-width:560px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pcard{perspective:800px;aspect-ratio:3/4;cursor:pointer;background:none;border:0;padding:0;border-radius:12px}
+.pcard .inner{position:relative;width:100%;height:100%;transition:transform .5s;transform-style:preserve-3d;border-radius:12px}
+.pcard.flipped .inner{transform:rotateY(180deg)}
+.pcard .face,.pcard .back{position:absolute;inset:0;display:grid;place-items:center;border-radius:12px;backface-visibility:hidden;font-family:var(--display);font-weight:800;font-size:clamp(26px,5vw,44px);border:2px solid var(--line)}
+.pcard .face{background:var(--cardface);color:var(--ink)}
+.pcard .back{background:var(--cardback);color:#fff;transform:rotateY(180deg)}
+.pcard.sel .face{border-color:var(--hot);box-shadow:0 0 0 3px var(--hot)}
+.pcard .tick{position:absolute;top:8px;right:10px;font-size:14px;font-family:var(--body);color:var(--hot);font-weight:700}
+.opts{display:grid;gap:8px}
+.opts button{text-align:left;background:var(--soft);color:var(--ink);border:1px solid var(--line);font-weight:700}
+.opts button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.opts button.ok{border-color:var(--good);box-shadow:0 0 0 2px var(--good)}
+.opts button.bad{border-color:var(--hot);box-shadow:0 0 0 2px var(--hot)}
+.frames{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:700px){.frames{grid-template-columns:1fr}}
+.frame{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;background:var(--panel)}
+.frame .t{font-family:var(--display);font-weight:800;color:var(--accent)}
+input[type=number],input[type=text]{font:700 18px var(--body);color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:8px 12px;width:9ch;max-width:100%}
+.pair{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;border-top:1px dashed var(--line);padding-top:10px}
+.pair .vs{font-family:var(--display);font-weight:800;color:var(--muted)}
+.pair button{background:var(--soft);color:var(--ink);border:1px solid var(--line);white-space:normal;line-height:1.3}
+.pair button.ok{border-color:var(--good);box-shadow:0 0 0 2px var(--good)}
+.pair button.bad{border-color:var(--hot);box-shadow:0 0 0 2px var(--hot)}
+.pair .fb{grid-column:1/-1;font-size:14px;color:var(--muted);min-height:1.2em}
+.cq{display:grid;gap:8px;padding:12px 0;border-top:1px dashed var(--line)}
+.cq p{margin:0;font-weight:700}
+.cq .o{display:flex;flex-wrap:wrap;gap:8px}
+.cq .o button{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.cq .o button.right{border-color:var(--good);box-shadow:0 0 0 2px var(--good)}
+.cq .o button.wrong{border-color:var(--hot);box-shadow:0 0 0 2px var(--hot)}
+.fb{font-size:14px;color:var(--muted);min-height:1.2em}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:700px){.two{grid-template-columns:1fr}}
+.two > div{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;align-content:start}
+.two h3 span{color:var(--hot)}
+.two ul{margin:0;padding-left:18px;font-size:15px}
+footer{font-size:13px;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="kicker">PSYN 101 · Chapter 8 · Thinking, language and intelligence</div>
+  <h1>Thinking Traps</h1>
+  <p class="lede">Your brain has shortcuts. They are fast, they usually work, and they fail in ways that are easy to predict. Five traps below. Try to not fall in. Most people fall into at least three.</p>
+</header>
+
+<div class="meterbar" role="status" aria-live="polite" aria-label="Traps fallen into">
+  <span class="lab">Traps fallen into</span>
+  <div class="track" aria-hidden="true"><div class="fill" id="fill"></div></div>
+  <span class="cnt"><span id="cnt">0</span>/5</span>
+</div>
+
+<section class="card" id="s1" aria-labelledby="h1a">
+  <div class="num">Trap 1</div><h2 id="h1a">The four cards</h2>
+  <p class="lede" style="margin:0">Each card has a letter on one side and a number on the other. Rule: <b>if a card has a vowel on one side, it has an even number on the other side.</b> Which card or cards must you turn over to find out whether the rule is broken? Select only the ones you need, then check.</p>
+  <div class="cards" id="wason1"></div>
+  <div class="row"><button id="w1Go">Check my picks</button><span class="verdict" id="w1Out"></span></div>
+  <p class="why" id="w1Why" hidden><b>What happened:</b> the answer is <b>E and 7</b>. E could hide an odd number (rule broken). 7 could hide a vowel (rule broken). K says nothing about vowels. And 4 is the trap: a consonant behind it is fine, and a vowel behind it is fine too, so it can never break the rule. Fewer than 1 in 10 people get this right when the rule is abstract. Most pick E, or E and 4. We look for cases that confirm a rule, not cases that could break it. That is confirmation bias.</p>
+</section>
+
+<section class="card" id="s1b" aria-labelledby="h1b">
+  <div class="num">Trap 1, again</div><h2 id="h1b">Same puzzle, at a bar</h2>
+  <p class="lede" style="margin:0">Each card shows what a person is drinking on one side and their age on the other. Rule: <b>if a person is drinking beer, they must be 21 or older.</b> Which card or cards must you turn over to check for a rule breaker?</p>
+  <div class="cards" id="wason2"></div>
+  <div class="row"><button id="w2Go">Check my picks</button><span class="verdict" id="w2Out"></span></div>
+  <p class="why" id="w2Why" hidden><b>What happened:</b> the answer is <b>beer and 16</b>, and most people get it in seconds. It is the same logic as E and 7. The rule is identical in form; only the story changed. When a problem is about cheaters and rules you already know, the shortcut points the right way. When it is about letters and numbers, the same shortcut points the wrong way. Your reasoning is not one general tool; it leans hard on what the problem is about.</p>
+</section>
+
+<section class="card" id="s2" aria-labelledby="h2a">
+  <div class="num">Trap 2</div><h2 id="h2a">The number that pulls</h2>
+  <p class="lede" style="margin:0" id="ancQ"></p>
+  <div class="row">
+    <div class="opts" style="grid-template-columns:auto auto;display:inline-grid" id="ancAB"></div>
+  </div>
+  <div class="row"><label for="ancEst" style="font-weight:700">Now your best guess, in feet:</label><input type="number" id="ancEst" min="1" max="5000" aria-label="Your estimate of the tallest redwood's height in feet"><button id="ancGo" disabled>Lock it in</button></div>
+  <div class="stage"><canvas id="ancC" width="900" height="300" aria-label="Bar chart comparing your estimate with the typical estimate of people given a low anchor and a high anchor, and the true height"></canvas></div>
+  <span class="verdict" id="ancOut"></span>
+  <p class="why" id="ancWhy" hidden><b>What happened:</b> the first question was a setup. You were randomly given either a low number or a high number to compare against. In the classic version of this study, people who saw the low number guessed around 300 feet on average; people who saw the high number guessed more than twice that. Same tree, same students, different starting number. That is <b>anchoring</b>: the first number you meet becomes a starting point, and you adjust from it, usually not far enough. One person cannot prove it (maybe you just know trees). The gap between the two groups proves it. It works on prices, salaries, and negotiations, and it works even when you know the number is random.</p>
+</section>
+
+<section class="card" id="s3" aria-labelledby="h3a">
+  <div class="num">Trap 3</div><h2 id="h3a">Same choice, two wrappers</h2>
+  <p class="lede" style="margin:0">A dangerous storm is heading for a town of 600 people. The county can afford one evacuation plan. Read the first pair and pick. Then read the second pair and pick.</p>
+  <div class="frames">
+    <div class="frame" id="frameA">
+      <div class="t">Pair 1</div>
+      <div class="opts">
+        <button id="fA1" aria-pressed="false">Plan A: 200 people will be saved for sure.</button>
+        <button id="fA2" aria-pressed="false">Plan B: a 1 in 3 chance that all 600 are saved, and a 2 in 3 chance that nobody is saved.</button>
+      </div>
+    </div>
+    <div class="frame" id="frameB" style="opacity:.45">
+      <div class="t">Pair 2</div>
+      <div class="opts">
+        <button id="fB1" aria-pressed="false" disabled>Plan C: 400 people will die for sure.</button>
+        <button id="fB2" aria-pressed="false" disabled>Plan D: a 1 in 3 chance that nobody dies, and a 2 in 3 chance that all 600 die.</button>
+      </div>
+    </div>
+  </div>
+  <div class="stage"><canvas id="frC" width="900" height="230" aria-label="Bar chart of how people typically choose in the gain frame versus the loss frame"></canvas></div>
+  <span class="verdict" id="frOut"></span>
+  <p class="why" id="frWhy" hidden><b>What happened:</b> A and C are the same plan. 200 saved out of 600 means 400 die. B and D are the same plan too. In the original study most people picked the sure thing when it was worded as lives <i>saved</i> (about 7 in 10), and most picked the gamble when it was worded as people <i>dying</i> (nearly 8 in 10). That is the <b>framing effect</b>. Gains make us play it safe. Losses make us gamble to avoid them. Nothing about the storm changed. Only the wrapper did.</p>
+</section>
+
+<section class="card" id="s4" aria-labelledby="h4a">
+  <div class="num">Trap 4</div><h2 id="h4a">Which one kills more people?</h2>
+  <p class="lede" style="margin:0">For each pair, click the one that causes more deaths in the United States in a typical year. Numbers are rounded and approximate.</p>
+  <div id="avail"></div>
+  <div class="stage"><canvas id="avC" width="900" height="260" aria-label="Bar chart comparing approximate yearly deaths for each pair after you answer"></canvas></div>
+  <span class="verdict" id="avOut"></span>
+  <p class="why" id="avWhy" hidden><b>What happened:</b> the deadlier option in each pair is the boring one. Shark attacks, plane crashes, and tornadoes make the news; deer on the highway and falls at home do not. When you judge how common something is by how easily examples come to mind, you are using the <b>availability heuristic</b>. Dramatic, recent, and vivid things come to mind first, so they feel more common than they are. This is why people fear flying more than driving, even though per mile, driving is far more dangerous.</p>
+</section>
+
+<section class="card" id="s5" aria-labelledby="h5a">
+  <div class="num">Trap 5</div><h2 id="h5a">The bat and the ball</h2>
+  <p class="lede" style="margin:0">A bat and a ball cost <b>$1.10</b> together. The bat costs <b>$1.00 more</b> than the ball. How much does the ball cost? Answer fast, then check.</p>
+  <div class="row"><label for="bb" style="font-weight:700">The ball costs</label><input type="text" id="bb" inputmode="decimal" placeholder="cents" aria-label="Your answer for the ball's price in cents"><span>cents</span><button id="bbGo">Check</button></div>
+  <div class="stage"><canvas id="bbC" width="900" height="200" aria-label="Animated bar showing the bat and ball prices adding up"></canvas></div>
+  <span class="verdict" id="bbOut"></span>
+  <p class="why" id="bbWhy" hidden><b>What happened:</b> the ball costs <b>5 cents</b>. If it cost 10 cents, the bat would cost $1.10 and the pair would cost $1.20. The fast answer (10) pops up because $1.10 splits neatly into $1.00 and $0.10, and it feels right. Checking takes a few seconds of slower, effortful thinking that most people skip. In the original study, even at very selective colleges, around half of students said 10 cents. The lesson is not that people are dumb. It is that the fast system answers first, and the slow system only shows up if you call it.</p>
+</section>
+
+<section class="card" id="s6" aria-labelledby="h6a">
+  <div class="num">The idea behind all five</div><h2 id="h6a">Heuristics vs. algorithms</h2>
+  <p class="lede" style="margin:0">You lost your keys somewhere in a bag with 12 pockets. Two ways to find them. Run both.</p>
+  <div class="two">
+    <div>
+      <h3><span>Algorithm:</span> check every pocket in order</h3>
+      <ul><li>Step by step, no skipping.</li><li>Guaranteed to find the keys.</li><li>Slow. Same time even when you know where they probably are.</li></ul>
+      <div class="stage"><canvas id="algC" width="450" height="160" aria-label="Twelve pockets checked one by one in order"></canvas></div>
+      <div class="row"><button id="algGo" class="ghost">Run the algorithm</button><span class="fb" id="algOut"></span></div>
+    </div>
+    <div>
+      <h3><span>Heuristic:</span> check where you usually put them</h3>
+      <ul><li>A rule of thumb: try the likely pocket first.</li><li>Usually fast. Usually right.</li><li>Not guaranteed. Sometimes you check the same wrong pocket three times.</li></ul>
+      <div class="stage"><canvas id="heuC" width="450" height="160" aria-label="Twelve pockets checked starting with the most likely one"></canvas></div>
+      <div class="row"><button id="heuGo" class="ghost">Run the heuristic</button><span class="fb" id="heuOut"></span></div>
+    </div>
+  </div>
+  <p class="why"><b>What happened:</b> an <b>algorithm</b> is a procedure that always gets the right answer if you follow every step (long division, a recipe, checking every pocket). A <b>heuristic</b> is a mental shortcut: fast, cheap, usually good enough. Anchoring, availability, and the quick "10 cents" are all heuristics doing their normal job. You cannot turn them off, and you would not want to; you would never get through a day. What you can do is learn where they fail and slow down at those spots: when a number was just handed to you, when a risk feels scary, when an answer feels a little too easy.</p>
+</section>
+
+<section class="card" aria-labelledby="h-check">
+  <h2 id="h-check">Check yourself</h2>
+  <p class="lede" style="margin:0">Not graded. Click an answer and read the feedback.</p>
+  <div id="quiz"></div>
+  <p class="lede" style="margin:8px 0 0"><b>For your post:</b> describe one real decision you made this week where a mental shortcut helped you or hurt you. Name the shortcut (anchoring, availability, framing, confirmation bias, or the fast answer), and say what an algorithm for that decision would have looked like.</p>
+</section>
+<footer>Built for PSYN 101, Dr. Kulic. Your answers stay in your browser.</footer>
+</div>
+
+<script>
+(function(){
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id);
+const lerp=(a,b,k)=>a+(b-a)*k;
+function fit(cv,wide,narrow){const cw=cv.clientWidth||900,nar=cw<600;const W=nar?Math.max(300,Math.round(cw)):cv.dataset.w?+cv.dataset.w:cv.width;if(!cv.dataset.w)cv.dataset.w=cv.width;const H=nar?narrow:wide;if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}return nar}
+
+/* ----- trap meter ----- */
+const traps={};
+function fell(key,yes){traps[key]=!!yes;const n=Object.values(traps).filter(Boolean).length;$('cnt').textContent=n;$('fill').style.width=(n/5*100)+'%'}
+
+/* ----- 1. four cards ----- */
+function buildCards(holder,cards,onPick){holder.innerHTML='';return cards.map((c,i)=>{const b=document.createElement('button');b.className='pcard';b.id=holder.id+'-c'+i;b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',`Card showing ${c.f}`);
+  b.innerHTML=`<div class="inner"><div class="face">${c.f}<span class="tick" aria-hidden="true"></span></div><div class="back">${c.b}</div></div>`;
+  b.onclick=()=>{if(b.dataset.locked)return;const s=b.classList.toggle('sel');b.setAttribute('aria-pressed',String(s));b.querySelector('.tick').textContent=s?'turn':'';onPick&&onPick()};holder.appendChild(b);return b})}
+function wason(holderId,cards,answer,goId,outId,whyId,key,names){const H=$(holderId);const bs=buildCards(H,cards);
+  $(goId).onclick=()=>{const picks=bs.map(b=>b.classList.contains('sel'));if(!picks.some(Boolean)){$(outId).textContent='Select at least one card first.';return}
+    const right=picks.every((p,i)=>p===answer[i]);bs.forEach((b,i)=>{b.dataset.locked='1';if(picks[i]||answer[i])setTimeout(()=>b.classList.add('flipped'),reduce?0:i*150)});
+    $(outId).textContent=right?`Correct: ${names}. Nice.`:`Not quite. The cards that matter are ${names}.`;$(whyId).hidden=false;$(goId).disabled=true;if(key)fell(key,!right)}}
+wason('wason1',[{f:'E',b:'3'},{f:'K',b:'8'},{f:'4',b:'A'},{f:'7',b:'U'}],[true,false,false,true],'w1Go','w1Out','w1Why','wason','E and 7');
+wason('wason2',[{f:'beer',b:'17'},{f:'soda',b:'19'},{f:'25',b:'beer'},{f:'16',b:'beer'}],[true,false,false,true],'w2Go','w2Out','w2Why',null,'beer and 16');
+
+/* ----- 2. anchoring ----- */
+const TRUE_H=380,LOW=180,HIGH=1200; // tallest redwood about 380 ft
+const highAnchor=Math.random()<.5,anchor=highAnchor?HIGH:LOW;
+$('ancQ').innerHTML=`First question: is the <b>tallest redwood tree in the world</b> taller or shorter than <b>${anchor.toLocaleString()} feet</b>?`;
+let ancAns=null;
+[['Taller than '+anchor.toLocaleString()+' ft','t'],['Shorter than '+anchor.toLocaleString()+' ft','s']].forEach(([t,v],i)=>{const b=document.createElement('button');b.id='ancAB'+i;b.textContent=t;b.setAttribute('aria-pressed','false');b.onclick=()=>{[...$('ancAB').children].forEach(z=>z.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');ancAns=v;$('ancGo').disabled=!$('ancEst').value};$('ancAB').appendChild(b)});
+$('ancEst').addEventListener('input',()=>{$('ancGo').disabled=!(ancAns&&$('ancEst').value)});
+const ac=$('ancC'),ax=ac.getContext('2d');let ancShown=[0,0,0,0],ancVals=[0,280,840,TRUE_H],ancLocked=false;
+function drawAnc(){const nar=fit(ac,300,300);const W=ac.width,H=ac.height;ax.clearRect(0,0,W,H);const l=nar?16:250,r=nar?60:40,top=nar?36:30,bh=nar?22:40,gap=nar?40:22,mx=1000;
+  const labels=['Your guess','Typical guess, low anchor (about)','Typical guess, high anchor (about)','True height (about)'];
+  const cols=['--hot','--accent','--accent','--good'];
+  ax.font='700 14px '+css('--body');ax.textBaseline='middle';
+  // axis
+  ax.strokeStyle=css('--line');ax.lineWidth=1;for(let v=0;v<=mx;v+=250){const x=l+v/mx*(W-l-r);ax.beginPath();ax.moveTo(x,top-8);ax.lineTo(x,H-28);ax.stroke();ax.fillStyle=css('--muted');ax.font='12px '+css('--body');ax.textAlign='center';ax.fillText(v+' ft',x,H-14)}
+  labels.forEach((lab,i)=>{const target=(i===0&&!ancLocked)?0:ancVals[i];ancShown[i]+=(target-ancShown[i])*(reduce?1:.1);const y=top+i*(bh+gap)+bh/2,w=Math.min(ancShown[i],mx)/mx*(W-l-r);
+    ax.fillStyle=css('--ink');ax.font='700 14px '+css('--body');if(nar){ax.textAlign='left';ax.font='700 13px '+css('--body');ax.fillText(lab,l,y-bh/2-10)}else{ax.textAlign='right';ax.fillText(lab,l-12,y)}
+    ax.fillStyle=css(cols[i]);ax.globalAlpha=(i===0&&!ancLocked)?.3:1;ax.fillRect(l,y-bh/2,w,bh);ax.globalAlpha=1;
+    if(ancLocked||i>0){ax.fillStyle=css('--ink');ax.textAlign='left';ax.fillText(Math.round(ancShown[i])+' ft',l+w+8,y)}
+    else{ax.fillStyle=css('--muted');ax.textAlign='left';ax.fillText('lock in a guess',l+8,y)}});}
+$('ancGo').onclick=()=>{const v=+$('ancEst').value;if(!(v>0))return;ancVals[0]=v;ancLocked=true;$('ancGo').disabled=true;$('ancEst').disabled=true;[...$('ancAB').children].forEach(b=>b.disabled=true);
+  const pulled=highAnchor?v>TRUE_H*1.3:v<TRUE_H*0.75;fell('anchor',pulled);
+  $('ancOut').textContent=`You saw the ${highAnchor?'high':'low'} anchor (${anchor.toLocaleString()} ft) and guessed ${v.toLocaleString()} ft. The tallest known redwood is about ${TRUE_H} ft. `+(pulled?`Your guess leans the way the anchor pulls.`:`Your guess did not lean the anchor's way. Lucky, or you know your trees.`);$('ancWhy').hidden=false};
+
+/* ----- 3. framing ----- */
+let fA=null,fB=null;const fc=$('frC'),fx=fc.getContext('2d');let frShown=[0,0,0,0],frOn=false;
+function pick(id,which,val){const b=$(id);b.onclick=()=>{if(which==='A'){if(fA!==null)return;fA=val;$('fA1').setAttribute('aria-pressed',String(val===1));$('fA2').setAttribute('aria-pressed',String(val===2));$('fA1').disabled=$('fA2').disabled=true;$('frameB').style.opacity=1;$('fB1').disabled=$('fB2').disabled=false;$('frOut').textContent='Now pair 2.'}
+  else{if(fB!==null)return;fB=val;$('fB1').setAttribute('aria-pressed',String(val===1));$('fB2').setAttribute('aria-pressed',String(val===2));$('fB1').disabled=$('fB2').disabled=true;finishFrame()}}}
+pick('fA1','A',1);pick('fA2','A',2);pick('fB1','B',1);pick('fB2','B',2);
+function finishFrame(){const switched=fA!==fB;frOn=true;fell('frame',switched);$('frWhy').hidden=false;
+  $('frOut').textContent=switched?`You picked Plan ${fA===1?'A':'B'} (${fA===1?'the sure thing':'the gamble'}) and then Plan ${fB===1?'C':'D'} (${fB===1?'the sure thing':'the gamble'}). But A and C are the same plan, and so are B and D. You switched because the words changed.`:`You stayed consistent: ${fA===1?'the sure thing':'the gamble'} both times. Most people do not.`}
+function drawFr(){const nar=fit(fc,230,300);const W=fc.width,H=fc.height;fx.clearRect(0,0,W,H);const l=nar?16:230,r=nar?16:60,top=nar?30:24,bh=nar?22:34,gap=nar?40:14;
+  const rows=[['Saved wording: sure thing',72,'--good'],['Saved wording: gamble',28,'--good'],['Dying wording: sure thing',22,'--hot'],['Dying wording: gamble',78,'--hot']];
+  fx.font='700 13px '+css('--body');fx.textBaseline='middle';
+  rows.forEach(([lab,v,c],i)=>{const t=frOn?v:0;frShown[i]+=(t-frShown[i])*(reduce?1:.1);const y=top+i*(bh+gap)+bh/2,w=frShown[i]/100*(W-l-r);
+    fx.fillStyle=css('--ink');if(nar){fx.textAlign='left';fx.fillText(lab,l,y-bh/2-10)}else{fx.textAlign='right';fx.fillText(lab,l-12,y)}fx.fillStyle=css('--line');fx.fillRect(l,y-bh/2,W-l-r,bh);fx.fillStyle=css(c);fx.fillRect(l,y-bh/2,w,bh);
+    const txt=frOn?Math.round(frShown[i])+'% of people':'answer both pairs to see';fx.fillStyle=css('--ink');fx.textAlign='left';const tx=l+w+8;if(nar&&tx>W-r-90){fx.fillStyle='#fff';fx.textAlign='right';fx.fillText(txt,l+w-8,y)}else fx.fillText(txt,tx,y)});
+  fx.fillStyle=css('--muted');fx.font='12px '+css('--body');fx.textAlign='left';fx.fillText('typical split in the classic study (rounded)',l,H-8)}
+
+/* ----- 4. availability ----- */
+const AV=[
+ {a:['Shark attacks',1,'Sharks'],b:['Deer (mostly car collisions)',200,'Deer'],why:'Sharks kill about 1 American a year, often zero. Deer on the road kill roughly 200. Nobody makes a movie about deer.'},
+ {a:['Airline crashes',0,'Planes'],b:['Car crashes',40000,'Cars'],why:'Car crashes kill around 40,000 Americans a year. U.S. airline deaths are usually zero or close to it. Per mile traveled, driving is far riskier than flying.'},
+ {a:['Tornadoes',70,'Tornadoes'],b:['Heat',150,'Heat'],why:'Heat kills more Americans in a typical year than tornadoes, and often more than any other kind of weather. Tornadoes get the footage.'},
+ {a:['House fires',3000,'Fires'],b:['Falls at home',40000,'Falls'],why:'Falls kill tens of thousands of Americans a year, mostly older adults. Home fires kill a few thousand. Nobody fears the stairs.'}];
+const AVH=$('avail');let avDone=0,avWrong=0,avPicked=AV.map(()=>false);
+AV.forEach((p,i)=>{const d=document.createElement('div');d.className='pair';const mk=(side,txt,val)=>{const b=document.createElement('button');b.id=`av${i}${side}`;b.textContent=txt;b.onclick=()=>{if(avPicked[i])return;avPicked[i]=true;const ok=val===Math.max(p.a[1],p.b[1]);if(!ok)avWrong++;b.className=ok?'ok':'bad';d.querySelectorAll('button').forEach(z=>z.disabled=true);d.querySelector('.fb').textContent=(ok?'Right. ':'Nope. ')+p.why;avDone++;
+    if(avDone===AV.length){fell('avail',avWrong>0);$('avOut').textContent=avWrong?`You picked the vivid one ${avWrong} time${avWrong>1?'s':''}. That is the trap.`:'All four right. You did not go with the vivid one.';$('avWhy').hidden=false}};return b};
+  d.appendChild(mk('a',p.a[0],p.a[1]));const vs=document.createElement('span');vs.className='vs';vs.textContent='vs';d.appendChild(vs);d.appendChild(mk('b',p.b[0],p.b[1]));const fb=document.createElement('div');fb.className='fb';fb.setAttribute('aria-live','polite');d.appendChild(fb);AVH.appendChild(d)});
+const avc=$('avC'),avx=avc.getContext('2d');let avShown=AV.map(()=>[0,0]);
+function drawAv(){const nar=fit(avc,260,420);const W=avc.width,H=avc.height;avx.clearRect(0,0,W,H);const n=AV.length,per=nar?2:n,cw=(W-40)/per,rowH=nar?(H-40)/2:H-40;
+  avx.font='700 12px '+css('--body');avx.textBaseline='middle';
+  AV.forEach((p,i)=>{const x0=20+(i%per)*cw,base=(nar?40+Math.floor(i/per)*rowH+rowH:H)-40;const vals=[p.a[1],p.b[1]];const scale=Math.max(vals[0],vals[1],1);
+    vals.forEach((v,j)=>{const t=avPicked[i]?v:0;avShown[i][j]+=(t-avShown[i][j])*(reduce?1:.1);const h=avShown[i][j]/scale*(rowH-60);const bx=x0+14+j*(cw/2-10),bw=cw/2-28;
+      avx.fillStyle=j?css('--good'):css('--hot');avx.fillRect(bx,base-h,bw,h);
+      avx.fillStyle=css('--ink');avx.textAlign='center';if(avPicked[i]){const val=Math.round(avShown[i][j]);avx.fillText(val>=1000?(val/1000).toFixed(0)+'k':String(val),bx+bw/2,base-h-12)}
+      avx.fillStyle=css('--muted');avx.font='11px '+css('--body');const lab=nar?(j?p.b[2]:p.a[2]):(j?p.b[0]:p.a[0]).split(' (')[0];avx.fillText(lab.length>16?lab.slice(0,15)+'…':lab,bx+bw/2,base+14);avx.font='700 12px '+css('--body')});
+    avx.strokeStyle=css('--line');avx.beginPath();avx.moveTo(x0+8,base);avx.lineTo(x0+cw-8,base);avx.stroke()});
+  avx.fillStyle=css('--muted');avx.font='12px '+css('--body');avx.textAlign='left';avx.fillText(nar?'approx. U.S. deaths per year (own scale per pair)':'approximate U.S. deaths per year; each pair on its own scale',20,16)}
+
+/* ----- 5. bat and ball ----- */
+const bc=$('bbC'),bxx=bc.getContext('2d');let bbState=null,bbT=0;
+$('bbGo').onclick=()=>{const raw=$('bb').value.trim().replace('$','').replace('¢','');let c=parseFloat(raw);if(isNaN(c)){$('bbOut').textContent='Type a number of cents.';return}
+  if(c<1&&c>0)c=Math.round(c*100); // typed dollars
+  bbState=c;bbT=0;$('bbGo').disabled=true;$('bb').disabled=true;const right=Math.abs(c-5)<0.01;fell('batball',!right);
+  $('bbOut').textContent=right?'5 cents. Correct. You called in the slow system.':c===10?'10 cents is the fast answer, and it is wrong. Watch the bar: at 10 cents the pair costs $1.20.':`Not ${c} cents. The ball is 5 cents.`;$('bbWhy').hidden=false};
+function drawBB(dt){const nar=fit(bc,200,200);const W=bc.width,H=bc.height;bxx.clearRect(0,0,W,H);bxx.font='700 14px '+css('--body');bxx.textBaseline='middle';
+  const l=nar?12:40,r=nar?118:230,y1=60,y2=130,bh=nar?30:36,scale=(W-l-r)/130; // 130 cents across
+  const ball=bbState===null?10:bbState,bat=ball+100;bbT=Math.min(1,bbT+dt*(reduce?10:.6));
+  const k=bbState===null?1:bbT;
+  // reference line at 110
+  const x110=l+110*scale;bxx.strokeStyle=css('--hot');bxx.setLineDash([5,5]);bxx.beginPath();bxx.moveTo(x110,20);bxx.lineTo(x110,H-20);bxx.stroke();bxx.setLineDash([]);bxx.fillStyle=css('--hot');bxx.textAlign='center';bxx.fillText('$1.10 total',x110,H-10);
+  // row 1: your answer
+  const draw=(y,bv,bl,label,col)=>{const wB=bv*scale*k,wL=bl*scale*k;bxx.fillStyle=css('--accent');bxx.fillRect(l,y-bh/2,wB,bh);bxx.fillStyle=col;bxx.fillRect(l+wB,y-bh/2,wL,bh);
+    bxx.fillStyle='#fff';bxx.textAlign='left';if(wB>70)bxx.fillText('bat $'+(bv/100).toFixed(2),l+8,y);bxx.fillStyle=css('--ink');bxx.font=(nar?'700 12px ':'700 14px ')+css('--body');bxx.fillText(nar?`+${Math.round(bl)}¢ = $${((bv+bl)/100).toFixed(2)}`:`ball ${Math.round(bl)}¢  =  $${((bv+bl)/100).toFixed(2)}`,l+wB+wL+6,y);
+    bxx.fillStyle=css('--muted');bxx.font='12px '+css('--body');bxx.textAlign='left';bxx.fillText(label,l,y-bh/2-10);bxx.font='700 14px '+css('--body')};
+  draw(y1,Math.min(bat,130),Math.min(ball,30),bbState===null?'the fast answer: ball 10¢, so bat is $1.10':`your answer: ball ${Math.round(ball)}¢, so the bat is $${(bat/100).toFixed(2)}`,css('--hot'));
+  draw(y2,105,5,'the right answer: ball 5¢, bat $1.05',css('--good'))}
+
+/* ----- 6. heuristic vs algorithm ----- */
+function pockets(cv,mode,btn,out){const x=cv.getContext('2d');const W=cv.width,H=cv.height;let checked=[],cur=-1,found=-1,running=false,steps=0,keyAt=0,order=[];
+  function draw(){x.clearRect(0,0,W,H);const cols=6,cw=(W-40)/cols,ch=50;for(let i=0;i<12;i++){const cx=20+(i%cols)*cw,cy=25+Math.floor(i/cols)*(ch+16);
+    x.fillStyle=checked.includes(i)?css('--line'):css('--panel');if(i===cur)x.fillStyle=css('--warn');if(i===found)x.fillStyle=css('--good');
+    x.strokeStyle=css('--line');x.beginPath();x.roundRect(cx+4,cy,cw-8,ch,8);x.fill();x.stroke();
+    x.fillStyle=css('--muted');x.font='15px '+css('--body');x.textAlign='center';x.textBaseline='middle';x.fillText(i===found?'keys!':(mode==='heu'&&i===2?'usual':(i+1)),cx+cw/2,cy+ch/2)}}
+  draw();
+  btn.onclick=()=>{if(running)return;running=true;checked=[];found=-1;steps=0;out.textContent='';
+    keyAt=mode==='alg'?(Math.random()<.5?2:Math.floor(Math.random()*12)):(Math.random()<.7?2:Math.floor(Math.random()*12));
+    order=mode==='alg'?[...Array(12).keys()]:[2,...[0,1,3,4,5,6,7,8,9,10,11].sort(()=>Math.random()-.5)];
+    let i=0;const tick=()=>{if(i>0)checked.push(order[i-1]);cur=order[i];steps++;draw();if(order[i]===keyAt){found=order[i];cur=-1;draw();running=false;out.textContent=`Found after ${steps} check${steps>1?'s':''}.`+(mode==='heu'?(steps===1?' First try.':' The usual spot was wrong this time, so it wandered.'):'');return}i++;setTimeout(tick,reduce?40:260)};tick()}}
+pockets($('algC'),'alg',$('algGo'),$('algOut'));pockets($('heuC'),'heu',$('heuGo'),$('heuOut'));
+
+/* ----- quiz ----- */
+const Q=[
+ ['A recipe followed exactly, step by step, is closest to',['a heuristic','an algorithm','a frame'],1,'An algorithm: a procedure that gets the right result every time if you follow every step.'],
+ ['A friend says "flying is way more dangerous than driving, look at all the crashes on the news." That is the',['availability heuristic','framing effect','anchoring effect'],0,'Availability: judging how common something is by how easily examples come to mind. Crashes on the news come to mind easily.'],
+ ['A used-car ad lists a "was $18,000" price crossed out next to "$14,500." The crossed-out number is working as',['an algorithm','an anchor','a mental set'],1,'An anchor. It sets the starting point, and $14,500 feels like a deal by comparison, whatever the car is worth.'],
+ ['"90% fat free" and "10% fat" describe the same food. Choosing differently based on which one you read is',['confirmation bias','the framing effect','functional fixedness'],1,'Framing. Same facts, different wrapper, different choice.'],
+ ['In the four-card task, people tend to flip the card that could confirm the rule instead of the one that could break it. That habit is called',['confirmation bias','the availability heuristic','sublimation'],0,'Confirmation bias: looking for evidence that fits what you already think, and not for evidence that could prove you wrong.'],
+ ['The bat-and-ball problem shows that',['people cannot do math','a fast, intuitive answer arrives first and slower checking often does not happen','anchors always make guesses too high'],1,'The fast answer comes first. The slow check only happens if you make it happen.']];
+const QZ=$('quiz');
+Q.forEach(([q,opts,a,why],n)=>{const d=document.createElement('div');d.className='cq';d.innerHTML=`<p>${n+1}. ${q}</p><div class="o" role="group" aria-label="Answers for question ${n+1}"></div><div class="fb" aria-live="polite"></div>`;
+  const o=d.querySelector('.o'),fb=d.querySelector('.fb');
+  opts.forEach((t,j)=>{const b=document.createElement('button');b.textContent=t;b.id=`q${n}-${j}`;b.onclick=()=>{[...o.children].forEach(z=>z.className='');b.className=j===a?'right':'wrong';fb.textContent=(j===a?'Right. ':'Not quite. ')+why};o.appendChild(b)});QZ.appendChild(d)});
+
+/* ----- loop ----- */
+let prev=performance.now();
+(function loop(now){const dt=Math.min(.05,(now-prev)/1000);prev=now;drawAnc();drawFr();drawAv();drawBB(dt);requestAnimationFrame(loop)})(prev);
+})();
+</script>
+
+</body></html>

@@ -1,0 +1,139 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Unit 1 Redesign</title>
+<style>
+/* Layout: mimics a Blackboard Ultra document column (white page, ~760px). Only elements Ultra's editor supports: headings, paragraphs, real lists, a simple table, links. */
+:root{--page:#ffffff;--ground:#eef0f3;--ink:#262626;--ink2:#5c5f66;--rule:#d8dbe0;--link:#0a6ebd;--band:#f4f6f8;--label:#6b4fa0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--page:#1d2026;--ground:#14161a;--ink:#e8e9ec;--ink2:#a7abb3;--rule:#343842;--link:#6cb6ff;--band:#252932;--label:#c3a3f0;color-scheme:dark}}
+:root[data-theme="dark"]{--page:#1d2026;--ground:#14161a;--ink:#e8e9ec;--ink2:#a7abb3;--rule:#343842;--link:#6cb6ff;--band:#252932;--label:#c3a3f0;color-scheme:dark}
+body{background:var(--ground);color:var(--ink);font:16px/1.6 "Open Sans","Segoe UI",system-ui,sans-serif}
+.note{max-width:760px;margin:18px auto 0;padding-inline:16px;color:var(--ink2);font-size:14px}
+.page{max-width:760px;margin:12px auto 40px;background:var(--page);border:1px solid var(--rule);border-radius:6px;padding:28px clamp(16px,4vw,40px)}
+h2{font-size:26px;margin:0 0 4px;line-height:1.2}
+h3{font-size:19px;margin:28px 0 8px;padding-top:14px;border-top:1px solid var(--rule)}
+p{margin:0 0 10px}
+a{color:var(--link)}
+.meta{color:var(--ink2);margin-bottom:14px}
+ol.steps{padding-left:22px;margin:0}
+ol.steps>li{margin-bottom:12px}
+ol.steps ul{margin:4px 0 0;padding-left:20px}
+ol.steps ul li{margin-bottom:3px}
+.due{background:var(--band);border-radius:6px;padding:10px 14px;margin:6px 0 4px}
+.due ul{margin:4px 0 0;padding-left:20px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--rule)}
+th{font-size:13px;color:var(--ink2);font-weight:600}
+td:first-child{font-weight:600;width:34%}
+.bt{font-size:12px;color:var(--label);font-weight:600}
+</style>
+
+<p class="note">Proposed layout for every unit page, shown with Unit 1. It uses only what the Blackboard editor supports. Every unit gets the same five sections in the same order.</p>
+
+<div class="page">
+<h2>Unit 1: What Is Psychology? Research Methods</h2>
+<p class="meta">Huffman, Chapter 1 · Class: Tuesday, September 8 · About 2 hours outside class</p>
+<p>Psychology is the scientific study of behavior and mental processes. "Scientific" is the key word: psychologists don't just have opinions about people, they test them.</p>
+
+<div class="due"><strong>Due this unit</strong>
+<ul><li>Start Here Acknowledgement Form</li><li>Introduce Yourself! discussion</li></ul></div>
+
+<h3>Do this, in order</h3>
+<ol class="steps">
+<li><strong>Read</strong> Huffman, <em>Psychology in Action</em>, Chapter 1.</li>
+<li><strong>Watch</strong> (20 min)
+<ul><li><a href="#">Crash Course: Intro to Psychology</a> · 10 min</li><li><a href="#">Crash Course: Psychological Research</a> · 10 min</li></ul></li>
+<li><strong>Play</strong> (30 min)
+<ul><li><a href="#">Correlation or Cause?</a> · 15 min · find the hidden third variable behind ice cream and drownings</li><li><a href="#">Research Methods Lab</a> · 15 min · predict, then reveal: variables, sampling, experiments</li><li><a href="#">Unit 1 animations</a> · 5 min · three short looping figures</li></ul></li>
+<li><strong>Check yourself</strong> with the two questions at the bottom of this page.</li>
+</ol>
+
+<h3>Key terms: the big approaches</h3>
+<p>How each one would explain why someone is anxious before a test:</p>
+<div class="tw"><table>
+<tr><th>Approach</th><th>Focuses on</th></tr>
+<tr><td>Biological</td><td>Brain chemistry, genes and the body (a racing heart from adrenaline)</td></tr>
+<tr><td>Psychodynamic</td><td>Unconscious conflicts and early experiences</td></tr>
+<tr><td>Behavioral</td><td>What was learned through rewards and punishments (past tests went badly)</td></tr>
+<tr><td>Humanistic</td><td>Self-image and growth ("I'm not smart enough")</td></tr>
+<tr><td>Cognitive</td><td>Thoughts and interpretations ("If I fail this, my life is over")</td></tr>
+<tr><td>Evolutionary</td><td>Why fear of being judged once helped people survive</td></tr>
+<tr><td>Sociocultural</td><td>Family, culture and pressure to succeed</td></tr>
+</table></div>
+
+<h3>Key terms: research methods</h3>
+<div class="tw"><table>
+<tr><th>Term</th><th>Plain meaning</th></tr>
+<tr><td>Descriptive research</td><td>Describes what happens: observation, surveys, case studies</td></tr>
+<tr><td>Correlational research</td><td>Shows two things are related, but not that one causes the other</td></tr>
+<tr><td>Experiment</td><td>The only method that can show cause and effect</td></tr>
+<tr><td>Independent variable (IV)</td><td>What the researcher changes</td></tr>
+<tr><td>Dependent variable (DV)</td><td>What the researcher measures</td></tr>
+<tr><td>Control group</td><td>Gets everything except the treatment, for comparison</td></tr>
+<tr><td>Random assignment</td><td>Everyone has an equal chance of either group, which rules out other explanations</td></tr>
+<tr><td>Placebo</td><td>A fake treatment that shows how much people improve just from expecting to</td></tr>
+</table></div>
+
+<h3>Check yourself</h3>
+<ol>
+<li>"Students who sit in the front row get better grades." Correlation or experiment? What else could explain it?</li>
+<li>In a study testing whether caffeine improves memory, name the IV, the DV and a good control group.</li>
+</ol>
+</div>
+
+</body></html>

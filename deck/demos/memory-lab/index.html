@@ -1,0 +1,321 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Memory Lab</title>
+<style>
+/* Layout: three stations, each a flashing stage, a place to answer, and a chart drawn from the student's own data */
+:root{
+  --bg:#f4f2fb; --panel:#ffffff; --ink:#1a1730; --muted:#615c80; --line:#dcd8ee; --soft:#eeebfa;
+  --accent:#6b3fd6; --hot:#e0457b; --good:#1c9c8a; --warn:#e38b1b;
+  --display:"Bricolage Grotesque", "Trebuchet MS", sans-serif; --body:"Atkinson Hyperlegible", Verdana, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#110f1f; --panel:#1a1730; --ink:#ece9fa; --muted:#a39fc4; --line:#2f2b4d; --soft:#231f3d; --accent:#a98bff; --hot:#ff6b9a; --good:#3fd1bb; --warn:#f4a640; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#110f1f; --panel:#1a1730; --ink:#ece9fa; --muted:#a39fc4; --line:#2f2b4d; --soft:#231f3d; --accent:#a98bff; --hot:#ff6b9a; --good:#3fd1bb; --warn:#f4a640; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.55}
+.wrap{max-width:1000px;margin:0 auto;padding-inline:16px;padding-block:28px 60px;display:grid;gap:24px}
+.kicker{font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--hot)}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(34px,7vw,64px);line-height:1;margin:.1em 0 .25em;letter-spacing:-.03em;text-wrap:balance}
+h2{font-family:var(--display);font-weight:800;font-size:26px;margin:0}
+.lede{color:var(--muted);max-width:62ch;margin:0}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+nav a{font-weight:700;font-size:14px;color:var(--accent);text-decoration:none;background:var(--soft);padding:6px 12px;border-radius:99px}
+nav a:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:14px;scroll-margin-top:16px}
+.num{font-family:var(--display);font-weight:800;color:var(--hot);font-size:15px;letter-spacing:.06em;text-transform:uppercase}
+.stage{border-radius:14px;overflow:hidden;background:var(--soft);position:relative}
+canvas{display:block;width:100%;height:auto}
+.flash{font-family:var(--display);font-weight:800;font-size:clamp(44px,10vw,96px);text-align:center;padding:26px 12px;min-height:1.4em;line-height:1.2;letter-spacing:.04em;overflow-wrap:anywhere}
+.flash.small{font-size:clamp(18px,3.4vw,30px);letter-spacing:.12em;line-height:1.7}
+.flash .hint{font-family:var(--body);font-weight:400;font-size:17px;letter-spacing:0;color:var(--muted);display:block;line-height:1.4}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:700 15px var(--body);border:0;border-radius:10px;padding:10px 16px;cursor:pointer;background:var(--accent);color:#fff}
+button.ghost{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+input[type=text],textarea{font:17px var(--body);color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;box-sizing:border-box}
+textarea{min-height:90px;resize:vertical}
+.answer{display:grid;gap:10px}
+.answer.hide{display:none}
+.stat{color:var(--muted);font-size:15px}
+.stat b{color:var(--ink)}
+.why{background:var(--bg);border-radius:12px;padding:12px 14px;color:var(--ink);margin:0}
+.why b{color:var(--hot)}
+.big{font-family:var(--display);font-weight:800;font-size:28px}
+.note{font-size:14px;color:var(--muted);margin:0}
+.syl{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:18px}
+.syl span{font-family:var(--display);font-weight:800;font-size:clamp(22px,4vw,36px);text-align:center;background:var(--panel);border-radius:10px;padding:10px 0;letter-spacing:.1em}
+@media (max-width:520px){.syl{grid-template-columns:repeat(2,1fr)}}
+.q{display:grid;gap:8px}.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts button{background:var(--bg);color:var(--ink);font-weight:400;border:1px solid var(--line);text-align:left}
+.opts button.right{background:var(--good);color:#fff;border-color:var(--good)}.opts button.wrong{background:var(--hot);color:#fff;border-color:var(--hot)}
+.fb{font-size:14px;color:var(--muted);min-height:1.4em}
+.post{background:var(--soft);border-radius:14px;padding:14px 16px;margin:0}
+.post b{color:var(--accent)}
+footer{font-size:13px;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="kicker">PSYN 101 · Chapter 7 · Memory &nbsp;·&nbsp; PSYN 316 · Chapter 9 · Ebbinghaus</div>
+  <h1>Memory Lab</h1>
+  <p class="lede">Three stations. Each one collects your own data and draws it for you. Nothing here is a real test of your intelligence; it is a look at how memory works.</p>
+  <nav style="margin-top:14px"><a href="#s1">1 Digit span</a><a href="#s2">2 Serial position</a><a href="#s3">3 Forgetting curve</a><a href="#quiz">Check yourself</a></nav>
+</header>
+
+<section class="card" id="s1" aria-labelledby="h1a">
+  <div class="num">Station 1</div><h2 id="h1a">How many digits can you hold?</h2>
+  <p class="lede" style="margin:0">Digits will flash one at a time. When they stop, type them back in order. The list starts at 4 digits and grows by one each time you get it right. Two misses at the same length ends the run.</p>
+  <div class="stage"><div class="flash" id="dsFlash" aria-live="polite">4 · 9 · 2 · 7<span class="hint">Press Start. Watch the digits, then type them back.</span></div></div>
+  <div class="row"><button id="dsGo">Start</button><span class="stat" id="dsStat">Your longest correct list is your digit span.</span></div>
+  <div class="answer hide" id="dsAns">
+    <input type="text" id="dsIn" inputmode="numeric" autocomplete="off" aria-label="Type the digits you saw, in order" placeholder="Type the digits in order">
+    <div class="row"><button id="dsCheck">Check</button></div>
+  </div>
+  <div class="stage"><canvas id="dsChart" width="900" height="210" aria-label="Number line showing your digit span against the typical range of 5 to 9"></canvas></div>
+  <p class="why"><b>What happened:</b> the digits sat in your <i>short-term memory</i> (also called working memory). It holds only a few items, and only for seconds unless you rehearse. A famous 1956 paper put the typical limit at about seven items, plus or minus two. Most adults land between 5 and 9. If you did better than that, you probably grouped digits into <i>chunks</i>, like a phone number.</p>
+</section>
+
+<section class="card" id="s2" aria-labelledby="h2a">
+  <div class="num">Station 2</div><h2 id="h2a">Which words survive?</h2>
+  <p class="lede" style="margin:0">Fifteen ordinary words will flash, one per second. When the list ends, type every word you can remember, in any order. Run up to three lists; the chart averages them.</p>
+  <div class="stage"><div class="flash" id="spFlash" aria-live="polite">apple<span class="hint">Press the button. Read each word once as it appears.</span></div></div>
+  <div class="row"><button id="spGo">Show list 1</button><span class="stat" id="spStat">No lists yet.</span></div>
+  <div class="answer hide" id="spAns">
+    <textarea id="spIn" aria-label="Type every word you remember, separated by spaces or commas" placeholder="Type the words you remember, any order, separated by spaces"></textarea>
+    <div class="row"><button id="spCheck">Score it</button></div>
+  </div>
+  <div class="stage"><canvas id="spChart" width="900" height="400" aria-label="Line chart of percent recalled by position in the list, your data over a typical U-shaped curve"></canvas></div>
+  <p class="why"><b>What happened:</b> people usually remember the first few words and the last few words best, and lose the middle. That is the <i>serial position effect</i>. The <b>primacy effect</b> (early words) happens because you had time to rehearse them, so some moved into long-term memory. The <b>recency effect</b> (late words) happens because they are still sitting in short-term memory when you start typing. The middle words got neither advantage. If your curve does not look like the typical one, that is fine. One person, one list, is noisy. Three lists averaged will look more like the textbook.</p>
+</section>
+
+<section class="card" id="s3" aria-labelledby="h3a">
+  <div class="num">Station 3</div><h2 id="h3a">The forgetting curve</h2>
+  <p class="lede" style="margin:0">In the 1880s, Hermann Ebbinghaus ran the first careful experiments on memory, using himself as the only subject. He invented <i>nonsense syllables</i> (consonant-vowel-consonant strings like DAX and BUP) so that meaning could not help him. He memorized lists, waited, then measured <i>savings</i>: how much faster he could relearn a list compared with the first time. Most forgetting happened in the first hour. After that it slowed down.</p>
+  <div class="stage"><div class="syl" id="fgList" aria-live="polite"><span>DAX</span><span>BUP</span><span>KEV</span><span>ZOM</span><span>RIF</span><span>TUL</span><span>WEG</span><span>POC</span><span>LUJ</span><span>MEB</span></div></div>
+  <div class="row"><button id="fgGo">Study for 30 seconds</button><button class="ghost" id="fgReady" style="display:none">I'm ready, test me</button><span class="stat" id="fgStat">Example syllables shown. Press Study to get your own set.</span></div>
+  <div class="answer hide" id="fgAns">
+    <textarea id="fgIn" aria-label="Type every syllable you remember, separated by spaces or commas" placeholder="Type the syllables you remember, any order"></textarea>
+    <div class="row"><button id="fgCheck">Score it</button></div>
+  </div>
+  <div class="stage"><canvas id="fgChart" width="900" height="400" aria-label="Forgetting curve: percent remembered over time from one minute to one month, with your own points"></canvas></div>
+  <div class="row"><button class="ghost" id="fgRetest" style="display:none">Retest me now (no peeking)</button><span class="stat" id="fgReturn">Come back tomorrow and press the retest button to add your own delayed point.</span></div>
+  <p class="why"><b>What happened:</b> your first score is what you held right after study. Ebbinghaus's curve says the biggest drop comes fast, within the first hour, and then the line flattens. The syllables you still have tomorrow are the ones that made it into long-term memory. Ebbinghaus measured savings on relearning, not recall, so your point is not exactly the same measure as the curve. The shape is the point: forgetting is fast, then slow. Spacing your study sessions out fights that first steep drop.</p>
+</section>
+
+<section class="card" id="quiz" aria-labelledby="hq">
+  <div class="num">Check yourself · not graded</div><h2 id="hq">Five quick questions</h2>
+  <div class="q" data-a="1"><b>1. You read a chapter three times and remember almost nothing. The most likely problem is…</b>
+    <div class="opts"><button>your short-term memory is too small</button><button>shallow encoding: reading the words without working on their meaning</button><button>your long-term memory is full</button></div><div class="fb"></div></div>
+  <div class="q" data-a="0"><b>2. The digit span task (Station 1) mainly measures…</b>
+    <div class="opts"><button>short-term (working) memory capacity</button><button>long-term memory</button><button>sensory memory</button></div><div class="fb"></div></div>
+  <div class="q" data-a="2"><b>3. Remembering the first words on a list better than the middle ones is called the…</b>
+    <div class="opts"><button>recency effect</button><button>chunking effect</button><button>primacy effect</button></div><div class="fb"></div></div>
+  <div class="q" data-a="0"><b>4. The recency effect is usually explained by…</b>
+    <div class="opts"><button>the last words are still in short-term memory when you recall</button><button>the last words were rehearsed the most</button><button>the last words are more meaningful</button></div><div class="fb"></div></div>
+  <div class="q" data-a="1"><b>5. Ebbinghaus found that forgetting is…</b>
+    <div class="opts"><button>slow at first, then fast</button><button>fast at first, then slow</button><button>the same amount every day</button></div><div class="fb"></div></div>
+  <p class="post"><b>For your post:</b> describe one real memory failure from your week (a name, a word on the tip of your tongue, where you left something, what you studied but could not recall). Which station explains it best, and what would you do differently?</p>
+</section>
+<footer>Built for PSYN 101 and PSYN 316, Dr. Kulic. Your scores stay in your browser.</footer>
+</div>
+
+<script>
+(function(){
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id);
+const ease=(cur,target,k)=>reduce?target:cur+(target-cur)*k;
+function flashSeq(items,el,onDone,msOn,msOff,token){let i=0;
+  function step(){if(token.dead)return;if(i>=items.length){el.textContent='';onDone();return}
+    el.textContent=items[i];setTimeout(()=>{if(token.dead)return;el.textContent='';i++;setTimeout(step,msOff)},msOn)}
+  step()}
+function axis(ctx,x0,y0,x1,y1){ctx.strokeStyle=css('--muted');ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x0,y1);ctx.lineTo(x1,y1);ctx.stroke()}
+
+/* ---------- 1. digit span ---------- */
+const dsFlash=$('dsFlash'),dsStat=$('dsStat'),dsIn=$('dsIn'),dsAns=$('dsAns'),dsGo=$('dsGo');
+let dsLen=4,dsSeq=[],dsFails=0,dsBest=0,dsSpan=null,dsTok={dead:false},dsX=null,dsRunning=false;
+function dsRun(){dsTok.dead=true;dsTok={dead:false};dsAns.classList.add('hide');dsIn.value='';
+  dsSeq=[];for(let i=0;i<dsLen;i++){let d;do{d=Math.floor(Math.random()*10)}while(d===dsSeq[i-1]);dsSeq.push(d)}
+  dsStat.innerHTML=`List of <b>${dsLen}</b>. Watch.`;
+  flashSeq(dsSeq,dsFlash,()=>{dsAns.classList.remove('hide');dsIn.focus();dsStat.innerHTML=`Type the <b>${dsLen}</b> digits in order.`},reduce?1000:750,reduce?300:250,dsTok)}
+function dsFinish(){dsRunning=false;dsSpan=dsBest;dsGo.textContent='Try again';dsGo.disabled=false;dsAns.classList.add('hide');
+  const where=dsSpan<5?'below the typical range. Distraction, speed, or a slip on one list can do that. Try again.':dsSpan>9?'above the typical range. You probably chunked the digits into groups.':'inside the typical range of 5 to 9.';
+  dsFlash.innerHTML=`${dsSpan}<span class="hint">your digit span</span>`;
+  dsStat.innerHTML=`Your digit span: <b>${dsSpan}</b>. That is ${where}`}
+dsGo.onclick=()=>{dsLen=4;dsFails=0;dsBest=0;dsSpan=null;dsRunning=true;dsGo.disabled=true;dsRun()};
+function dsSubmit(){if(!dsRunning)return;const typed=dsIn.value.replace(/\D/g,'');if(!typed)return;
+  if(typed===dsSeq.join('')){dsBest=dsLen;dsLen++;dsFails=0;
+    if(dsLen>12){dsFinish();return}
+    dsStat.innerHTML=`<b>Correct.</b> Next list is ${dsLen} long.`;dsAns.classList.add('hide');setTimeout(dsRun,900)}
+  else{dsFails++;dsStat.innerHTML=`<b>Miss.</b> The list was ${dsSeq.join(' ')}.`;dsAns.classList.add('hide');
+    if(dsFails>=2)setTimeout(dsFinish,1200);else setTimeout(dsRun,1600)}}
+$('dsCheck').onclick=dsSubmit;dsIn.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();dsSubmit()}};
+const dsC=$('dsChart'),dsCx=dsC.getContext('2d');
+function drawDS(){const W=dsC.width,H=dsC.height,L=60,R=60,lo=2,hi=12,X=v=>L+(v-lo)/(hi-lo)*(W-L-R),y=140;
+  dsCx.clearRect(0,0,W,H);
+  dsCx.fillStyle=css('--accent');dsCx.globalAlpha=.18;dsCx.fillRect(X(5)-20,y-52,X(9)-X(5)+40,64);dsCx.globalAlpha=1;
+  dsCx.strokeStyle=css('--muted');dsCx.lineWidth=2;dsCx.beginPath();dsCx.moveTo(X(lo),y);dsCx.lineTo(X(hi),y);dsCx.stroke();
+  dsCx.font='700 20px '+css('--body');dsCx.textAlign='center';dsCx.textBaseline='middle';
+  for(let v=lo;v<=hi;v++){dsCx.strokeStyle=css('--muted');dsCx.beginPath();dsCx.moveTo(X(v),y-8);dsCx.lineTo(X(v),y+8);dsCx.stroke();dsCx.fillStyle=css('--ink');dsCx.fillText(v,X(v),y+28)}
+  dsCx.fillStyle=css('--muted');dsCx.font='19px '+css('--body');dsCx.fillText('digits held in order. Shaded band: the typical range, 7 plus or minus 2.',W/2,y+58);
+  const target=dsSpan==null?7:dsSpan;dsX=dsX==null?X(target):ease(dsX,X(target),.12);
+  if(dsSpan==null){dsCx.fillStyle=css('--muted');dsCx.beginPath();dsCx.arc(X(7),y,7,0,7);dsCx.fill();dsCx.font='19px '+css('--body');dsCx.fillText('your marker appears here',X(7),y-30)}
+  else{dsCx.fillStyle=css('--hot');dsCx.beginPath();dsCx.moveTo(dsX,y-6);dsCx.lineTo(dsX-13,y-30);dsCx.lineTo(dsX+13,y-30);dsCx.fill();dsCx.font='700 22px '+css('--display');dsCx.fillText('you: '+dsSpan,dsX,y-44)}}
+
+/* ---------- 2. serial position ---------- */
+const LISTS=[['apple','chair','river','pencil','window','doctor','garden','bottle','mountain','letter','engine','candle','forest','ticket','blanket'],
+  ['bridge','kitchen','rabbit','summer','coffee','market','soldier','planet','jacket','silver','church','hammer','ocean','teacher','button'],
+  ['castle','orange','pillow','camera','dinner','valley','mirror','wallet','thunder','needle','farmer','island','guitar','shadow','basket']];
+const TYPICAL=[88,74,62,52,45,40,37,35,35,37,41,48,60,76,90];
+const spFlash=$('spFlash'),spStat=$('spStat'),spIn=$('spIn'),spAns=$('spAns'),spGo=$('spGo');
+let spTrials=[],spTok={dead:false},spBusy=false,spProg=0,spAvg=null,spAvgShown=new Array(15).fill(0);
+spGo.onclick=()=>{if(spBusy)return;if(spTrials.length>=3){spTrials=[];spAvg=null;spProg=0}
+  spBusy=true;spGo.disabled=true;spAns.classList.add('hide');spIn.value='';spTok.dead=true;spTok={dead:false};
+  const list=LISTS[spTrials.length];spStat.innerHTML=`List <b>${spTrials.length+1}</b>. Read each word.`;
+  flashSeq(list,spFlash,()=>{spAns.classList.remove('hide');spIn.focus();spFlash.innerHTML='<span class="hint">Type every word you remember.</span>';spStat.textContent='Type your words, then press Score it.'},reduce?1000:800,reduce?200:200,spTok)};
+$('spCheck').onclick=()=>{if(!spBusy)return;const list=LISTS[spTrials.length];const typed=new Set(spIn.value.toLowerCase().split(/[^a-z]+/).filter(Boolean));
+  const hits=list.map(w=>typed.has(w)?1:0);spTrials.push(hits);spBusy=false;spAns.classList.add('hide');
+  const n=spTrials.length,sum=a=>a.reduce((x,y)=>x+y,0);
+  spAvg=Array.from({length:15},(_,i)=>sum(spTrials.map(t=>t[i]))/n*100);spProg=0;
+  const first=sum(hits.slice(0,3)),mid=sum(hits.slice(3,12)),last=sum(hits.slice(12));
+  spStat.innerHTML=`List ${n}: <b>${sum(hits)} of 15</b>. First three: ${first}/3. Middle nine: ${mid}/9. Last three: ${last}/3.`+(n>1?` Chart shows the average of ${n} lists.`:'');
+  spFlash.innerHTML=`${sum(hits)}/15<span class="hint">${n<3?'Run another list to smooth out your curve.':'Three lists done. Press Start over to try again.'}</span>`;
+  spGo.textContent=n<3?`Show list ${n+1}`:'Start over';spGo.disabled=false};
+const spC=$('spChart'),spCx=spC.getContext('2d');
+function drawSP(){const W=spC.width,H=spC.height,L=70,R=30,T=64,B=70,X=i=>L+i/14*(W-L-R),Y=v=>H-B-v/100*(H-T-B);
+  spCx.clearRect(0,0,W,H);spCx.font='18px '+css('--body');spCx.textBaseline='middle';
+  spCx.strokeStyle=css('--line');spCx.lineWidth=1;for(let v=0;v<=100;v+=25){spCx.beginPath();spCx.moveTo(L,Y(v));spCx.lineTo(W-R,Y(v));spCx.stroke();spCx.fillStyle=css('--muted');spCx.textAlign='right';spCx.fillText(v+'%',L-10,Y(v))}
+  axis(spCx,L,T,W-R,H-B);
+  spCx.fillStyle=css('--muted');spCx.textAlign='center';for(let i=0;i<15;i++)spCx.fillText(i+1,X(i),H-B+18);
+  spCx.fillText('position of the word in the list',(L+W-R)/2,H-18);
+  spCx.save();spCx.translate(18,(T+H-B)/2);spCx.rotate(-Math.PI/2);spCx.fillText('% recalled',0,0);spCx.restore();
+  spCx.setLineDash([7,6]);spCx.strokeStyle=css('--muted');spCx.lineWidth=2.5;spCx.beginPath();TYPICAL.forEach((v,i)=>i?spCx.lineTo(X(i),Y(v)):spCx.moveTo(X(i),Y(v)));spCx.stroke();spCx.setLineDash([]);
+  spCx.textAlign='left';spCx.fillStyle=css('--muted');spCx.fillText('typical U shape (illustrative, not real data)',L+12,T-42);
+  if(spAvg){spProg=ease(spProg,1,.05);if(spProg>.995)spProg=1;
+    spTrials.forEach(t=>{spCx.fillStyle=css('--accent');spCx.globalAlpha=.25;t.forEach((h,i)=>{spCx.beginPath();spCx.arc(X(i),Y(h*100),5,0,7);spCx.fill()});spCx.globalAlpha=1});
+    spAvgShown=spAvgShown.map((s,i)=>ease(s,spAvg[i],.12));
+    const upto=spProg*14;spCx.strokeStyle=css('--hot');spCx.lineWidth=4;spCx.lineJoin='round';spCx.beginPath();
+    for(let i=0;i<=Math.floor(upto);i++)i?spCx.lineTo(X(i),Y(spAvgShown[i])):spCx.moveTo(X(i),Y(spAvgShown[i]));
+    if(upto<14){const i=Math.floor(upto),f=upto-i;spCx.lineTo(X(i)+(X(i+1)-X(i))*f,Y(spAvgShown[i])+(Y(spAvgShown[i+1])-Y(spAvgShown[i]))*f)}
+    spCx.stroke();spCx.fillStyle=css('--hot');for(let i=0;i<=Math.floor(upto);i++){spCx.beginPath();spCx.arc(X(i),Y(spAvgShown[i]),6,0,7);spCx.fill()}
+    spCx.fillStyle=css('--hot');spCx.font='700 18px '+css('--body');spCx.textAlign='left';spCx.fillText(`you (average of ${spTrials.length} list${spTrials.length>1?'s':''})`,L+12,T-20)}
+  else{spCx.fillStyle=css('--ink');spCx.font='700 20px '+css('--body');spCx.textAlign='center';spCx.fillText('Your curve will be drawn here after your first list.',(L+W-R)/2,Y(60))}}
+
+/* ---------- 3. forgetting curve ---------- */
+const POOL=['DAX','BUP','KEV','ZOM','RIF','TUL','WEG','POC','LUJ','MEB','VOK','JID','FEP','GUS','NAL','TOV','HIB','RUC','SEZ','PAF','WIM','ZEB','KUP','DOF'];
+const KEY='memlab-forgetting';
+const fgList=$('fgList'),fgStat=$('fgStat'),fgIn=$('fgIn'),fgAns=$('fgAns'),fgGo=$('fgGo'),fgReady=$('fgReady'),fgRetest=$('fgRetest'),fgReturn=$('fgReturn');
+let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){saved=null}
+let fgSyl=saved?saved.syl:[],fgMode='idle',fgTimer=null,fgProg=0,fgPts=[],fgPtsShown=[];
+function fgSave(){try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}}
+function fgRefresh(){fgPts=[];if(saved){fgPts.push({h:1/60,pct:saved.imm,label:'you, right after study'});(saved.re||[]).forEach(r=>fgPts.push({h:r.h,pct:r.pct,label:'you, '+fmtH(r.h)+' later'}))}
+  fgRetest.style.display=saved?'':'none';
+  if(saved){const ago=(Date.now()-saved.t)/36e5;fgReturn.textContent=`You studied your set ${fmtH(ago)} ago. Retest whenever you like; tomorrow is the classic test. No peeking at the syllables.`}}
+function fmtH(h){if(h<1)return Math.max(1,Math.round(h*60))+' min';if(h<48)return (h<10?h.toFixed(1):Math.round(h))+' hours';return (h/24).toFixed(1)+' days'}
+function renderSyl(show){fgList.innerHTML=fgSyl.map(s=>`<span>${show?s:'?'}</span>`).join('')}
+fgGo.onclick=()=>{fgSyl=[...POOL].sort(()=>Math.random()-.5).slice(0,10);renderSyl(true);fgMode='study';fgAns.classList.add('hide');fgIn.value='';
+  fgGo.disabled=true;fgReady.style.display='';let n=30;fgStat.innerHTML=`Study these. <b>${n}</b> seconds left.`;
+  clearInterval(fgTimer);fgTimer=setInterval(()=>{n--;fgStat.innerHTML=`Study these. <b>${n}</b> seconds left.`;if(n<=0)fgTest()},1000)};
+function fgTest(){clearInterval(fgTimer);fgMode='immediate';renderSyl(false);fgReady.style.display='none';fgAns.classList.remove('hide');fgIn.value='';fgIn.focus();fgStat.textContent='Type every syllable you remember, then press Score it.'}
+fgReady.onclick=fgTest;
+function score(){const typed=new Set(fgIn.value.toUpperCase().split(/[^A-Z]+/).filter(Boolean));return fgSyl.filter(s=>typed.has(s)).length}
+$('fgCheck').onclick=()=>{if(fgMode==='idle')return;const k=score(),pct=k*10;fgAns.classList.add('hide');
+  if(fgMode==='immediate'){saved={syl:fgSyl,imm:pct,t:Date.now(),re:[]};fgSave();fgStat.innerHTML=`Right after study: <b>${k} of 10</b>. Your point is on the chart. Come back later and retest.`;renderSyl(true);fgGo.disabled=false;fgGo.textContent='Study a new set'}
+  else{const h=Math.max(1/60,(Date.now()-saved.t)/36e5);saved.re=(saved.re||[]);saved.re.push({h,pct});fgSave();fgStat.innerHTML=`After ${fmtH(h)}: <b>${k} of 10</b> (you had ${saved.imm/10} right after study).`;renderSyl(true)}
+  fgMode='idle';fgRefresh()};
+fgRetest.onclick=()=>{if(!saved)return;fgSyl=saved.syl;fgMode='retest';renderSyl(false);fgAns.classList.remove('hide');fgIn.value='';fgIn.focus();fgStat.textContent='No peeking. Type every syllable you still remember.'};
+fgRefresh();if(saved){fgStat.textContent='Your saved set is loaded (hidden). Press Retest, or Study a new set.';renderSyl(false);fgGo.textContent='Study a new set'}
+const CURVE=[[1/60,100],[1/3,58],[1,44],[9,36],[24,34],[48,28],[144,25],[744,21]];
+const TICKS=[[1/60,'1 min'],[1/3,'20 min'],[1,'1 hr'],[9,'9 hr'],[24,'1 day'],[48,'2 days'],[144,'6 days'],[744,'31 days']];
+const fgC=$('fgChart'),fgCx=fgC.getContext('2d');
+function curveAt(h){const lx=Math.log10(h);for(let i=1;i<CURVE.length;i++){const a=CURVE[i-1],b=CURVE[i];if(h<=b[0]){const f=(lx-Math.log10(a[0]))/(Math.log10(b[0])-Math.log10(a[0]));return a[1]+(b[1]-a[1])*f}}return CURVE[CURVE.length-1][1]}
+function drawFG(){const W=fgC.width,H=fgC.height,L=70,R=40,T=56,B=70,lo=Math.log10(1/60),hi=Math.log10(744),X=h=>L+(Math.log10(h)-lo)/(hi-lo)*(W-L-R),Y=v=>H-B-v/100*(H-T-B);
+  fgCx.clearRect(0,0,W,H);fgCx.font='18px '+css('--body');fgCx.textBaseline='middle';
+  fgCx.strokeStyle=css('--line');fgCx.lineWidth=1;for(let v=0;v<=100;v+=25){fgCx.beginPath();fgCx.moveTo(L,Y(v));fgCx.lineTo(W-R,Y(v));fgCx.stroke();fgCx.fillStyle=css('--muted');fgCx.textAlign='right';fgCx.fillText(v+'%',L-10,Y(v))}
+  axis(fgCx,L,T,W-R,H-B);
+  fgCx.fillStyle=css('--muted');fgCx.textAlign='center';TICKS.forEach(([h,t],i)=>{fgCx.strokeStyle=css('--muted');fgCx.beginPath();fgCx.moveTo(X(h),H-B);fgCx.lineTo(X(h),H-B+6);fgCx.stroke();fgCx.fillText(t,X(h),H-B+20)});
+  fgCx.fillText('time since learning (log scale)',(L+W-R)/2,H-18);
+  fgCx.save();fgCx.translate(18,(T+H-B)/2);fgCx.rotate(-Math.PI/2);fgCx.fillText('% remembered',0,0);fgCx.restore();
+  fgProg=ease(fgProg,1,.03);if(fgProg>.995)fgProg=1;
+  fgCx.strokeStyle=css('--accent');fgCx.lineWidth=4;fgCx.lineJoin='round';fgCx.beginPath();const N=160;
+  for(let i=0;i<=N*fgProg;i++){const lx=lo+(hi-lo)*i/N,h=Math.pow(10,lx);i?fgCx.lineTo(X(h),Y(curveAt(h))):fgCx.moveTo(X(h),Y(curveAt(h)))}fgCx.stroke();
+  fgCx.fillStyle=css('--accent');fgCx.font='700 18px '+css('--body');fgCx.textAlign='left';fgCx.fillText('Ebbinghaus-style curve (illustrative shape, roughly his 1885 savings figures)',L+12,T-30);
+  fgCx.fillStyle=css('--muted');fgCx.font='18px '+css('--body');fgCx.fillText('Your points are % recalled, a related but different measure.',L+12,T-10);
+  while(fgPtsShown.length<fgPts.length)fgPtsShown.push({x:X(fgPts[fgPtsShown.length].h),y:Y(0)});fgPtsShown.length=fgPts.length;
+  fgPts.forEach((p,i)=>{const s=fgPtsShown[i];s.x=ease(s.x,X(p.h),.12);s.y=ease(s.y,Y(p.pct),.12);
+    fgCx.fillStyle=css('--hot');fgCx.beginPath();fgCx.arc(s.x,s.y,8,0,7);fgCx.fill();fgCx.strokeStyle=css('--panel');fgCx.lineWidth=2;fgCx.stroke();
+    fgCx.fillStyle=css('--hot');fgCx.font='700 18px '+css('--body');fgCx.textAlign=s.x>W*.6?'right':'left';fgCx.fillText(`${p.label}: ${p.pct}%`,s.x+(s.x>W*.6?-14:14),s.y+(i%2?22:-22))});
+  if(!fgPts.length){fgCx.fillStyle=css('--ink');fgCx.font='700 20px '+css('--body');fgCx.textAlign='center';fgCx.fillText('Your points will appear here after you study and test.',(L+W-R)/2,Y(72))}}
+
+/* ---------- quiz ---------- */
+const WHY=['Right. Memory depends on encoding. Reading without thinking about meaning is shallow processing, and shallow encoding fades fast.',
+  'Right. Digit span is a classic measure of how much short-term memory can hold at once.',
+  'Right. First on the list, first to be rehearsed, first into long-term memory: primacy.',
+  'Right. The last words were just heard, so they are still in short-term memory when you start writing.',
+  'Right. Steep drop early, then a slow slide. That is why a little review soon after class helps so much.'];
+document.querySelectorAll('.q').forEach((q,qi)=>{const a=+q.dataset.a,bs=[...q.querySelectorAll('.opts button')],fb=q.querySelector('.fb');
+  bs.forEach((b,i)=>{b.id='q'+(qi+1)+'o'+i;b.onclick=()=>{bs.forEach(x=>x.className='');b.className=i===a?'right':'wrong';fb.textContent=i===a?WHY[qi]:'Not quite. Look back at the station above, then pick again.'}})});
+
+function loop(){drawDS();drawSP();drawFG();requestAnimationFrame(loop)}
+loop();
+window.__memlab={get dsSeq(){return dsSeq},get lists(){return LISTS},get syl(){return fgSyl}};
+})();
+</script>
+
+</body></html>

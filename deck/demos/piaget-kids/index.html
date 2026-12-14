@@ -1,0 +1,355 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Piaget's Kids</title>
+<style>
+/* Layout: three animated conservation tasks (predict, then pour/spread/roll, then two kids answer), a peekaboo station, a stage map with an age slider, then a check */
+:root{
+  --bg:#f6f3ee; --panel:#ffffff; --ink:#1f1a2e; --muted:#665e7a; --line:#e2dcd2; --soft:#efe9df;
+  --accent:#5b46d6; --hot:#e0457b; --good:#1c9c8a; --warn:#e38b1b;
+  --juice:#f2a23a; --glass:#8fb6d9; --coin:#e0b03a; --coin2:#a67c1a; --clay:#c9764d; --table:#d9c3a0; --wall:#fbf5ea; --skin:#f0c9a6; --skin2:#c98f6a; --blanket:#6b8fd6; --duck:#f5d020;
+  --k4:#e38b1b; --k8:#1c9c8a;
+  --st0:#e0457b; --st1:#e38b1b; --st2:#1c9c8a; --st3:#5b46d6;
+  --display:"Bricolage Grotesque", "Trebuchet MS", sans-serif; --body:"Atkinson Hyperlegible", Verdana, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141220; --panel:#1d1a2e; --ink:#efeafc; --muted:#a8a1c2; --line:#332e4a; --soft:#26223a;
+  --accent:#a08cff; --hot:#ff6b9a; --good:#3fd1bb; --warn:#f4a640;
+  --juice:#f7b352; --glass:#7ea6cf; --coin:#f0c24a; --coin2:#b58a25; --clay:#d98a5e; --table:#4f4130; --wall:#2a2438; --skin:#e0b48f; --skin2:#b87a55; --blanket:#7aa0ea; --duck:#ffd93a;
+  --k4:#f4a640; --k8:#3fd1bb; --st0:#ff6b9a; --st1:#f4a640; --st2:#3fd1bb; --st3:#a08cff; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141220; --panel:#1d1a2e; --ink:#efeafc; --muted:#a8a1c2; --line:#332e4a; --soft:#26223a;
+  --accent:#a08cff; --hot:#ff6b9a; --good:#3fd1bb; --warn:#f4a640;
+  --juice:#f7b352; --glass:#7ea6cf; --coin:#f0c24a; --coin2:#b58a25; --clay:#d98a5e; --table:#4f4130; --wall:#2a2438; --skin:#e0b48f; --skin2:#b87a55; --blanket:#7aa0ea; --duck:#ffd93a;
+  --k4:#f4a640; --k8:#3fd1bb; --st0:#ff6b9a; --st1:#f4a640; --st2:#3fd1bb; --st3:#a08cff; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.55}
+.wrap{max-width:1000px;margin:0 auto;padding-inline:16px;padding-block:28px 60px;display:grid;gap:24px}
+.kicker{font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--hot)}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(34px,7vw,64px);line-height:1;margin:.1em 0 .25em;letter-spacing:-.03em;text-wrap:balance}
+h2{font-family:var(--display);font-weight:800;font-size:26px;margin:0}
+h3{font-family:var(--display);font-weight:800;font-size:18px;margin:0}
+.lede{color:var(--muted);max-width:62ch;margin:0}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+nav a{font-weight:700;font-size:14px;color:var(--accent);text-decoration:none;background:var(--soft);padding:6px 12px;border-radius:99px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:14px;scroll-margin-top:16px}
+.num{font-family:var(--display);font-weight:800;color:var(--hot);font-size:15px;letter-spacing:.06em;text-transform:uppercase}
+.stage{border-radius:14px;overflow:hidden;background:var(--wall);position:relative}
+canvas{display:block;width:100%;height:auto}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:700 15px var(--body);border:0;border-radius:10px;padding:10px 16px;cursor:pointer;background:var(--accent);color:#fff}
+button.ghost{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+button.pick{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+button.pick.on{background:var(--warn);color:#fff;border-color:transparent}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.why{background:var(--bg);border-radius:12px;padding:12px 14px;color:var(--ink);margin:0}
+.why b{color:var(--hot)}
+.ask{font-weight:700;margin:0}
+.kids{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:620px){.kids{grid-template-columns:1fr}}
+.kid{display:grid;grid-template-columns:54px 1fr;gap:10px;align-items:start;opacity:.35;transition:opacity .4s}
+.kid.show{opacity:1}
+.face{width:54px;height:54px;border-radius:50%;background:var(--skin);position:relative;border:3px solid var(--k4)}
+.face.eight{border-color:var(--k8)}
+.face:before,.face:after{content:"";position:absolute;top:20px;width:6px;height:6px;border-radius:50%;background:#2a1a10}
+.face:before{left:15px}.face:after{right:15px}
+.face i{position:absolute;left:18px;right:18px;top:32px;height:8px;border:2px solid #2a1a10;border-top:0;border-radius:0 0 10px 10px}
+.bubble{background:var(--soft);border-radius:12px;padding:10px 12px;position:relative;font-size:15px}
+.bubble b{display:block;font-family:var(--display);font-size:14px;letter-spacing:.04em;text-transform:uppercase}
+.k4 .bubble b{color:var(--k4)}.k8 .bubble b{color:var(--k8)}
+.verdict{font-weight:700;min-height:1.4em}
+.map{display:grid;gap:8px}
+.bar{position:relative;height:38px;border-radius:10px;background:var(--soft);overflow:hidden}
+.bar span{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding:0 10px;font-weight:700;font-size:14px;color:#fff;border-radius:10px;opacity:.45;transition:opacity .3s,transform .3s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar span.on{opacity:1}
+.bar em{font-style:normal}.bar .sm{display:none}
+@media (max-width:620px){.bar .lg{display:none}.bar .sm{display:inline}.bar span{padding:0 6px;font-size:12px}}
+.axis{position:relative;height:18px;font-size:12px;color:var(--muted)}
+.axis i{position:absolute;transform:translateX(-50%);font-style:normal}
+.stageCard{border-radius:14px;padding:14px;display:grid;gap:8px;border:2px solid var(--line)}
+.stageCard h3{font-size:22px}
+.stageCard ul{margin:0;padding-left:18px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:620px){.grid2{grid-template-columns:1fr}}
+.can{color:var(--good)}.cant{color:var(--hot)}
+.big{font-family:var(--display);font-weight:800;font-size:28px;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.note{font-size:14px;color:var(--muted);margin:0}
+.q{display:grid;gap:8px}.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts button{background:var(--bg);color:var(--ink);font-weight:400;border:1px solid var(--line)}
+.opts button.right{background:var(--good);color:#fff}.opts button.wrong{background:var(--hot);color:#fff}
+.fb{font-size:14px;color:var(--muted);min-height:1.3em}
+.post{border-left:4px solid var(--warn);padding-left:12px;font-size:15px;margin:0}
+footer{font-size:13px;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="kicker">PSYN 101 · Chapter 9 · Development &nbsp;·&nbsp; PSYN 316 · Chapter 19 · Cognitive psychology</div>
+  <h1>Piaget's Kids</h1>
+  <p class="lede">Jean Piaget spent decades asking children simple questions and taking their wrong answers seriously. Run his classic tasks. Predict first, then see what a 4-year-old and an 8-year-old say.</p>
+  <nav style="margin-top:14px"><a href="#s1">1 Juice</a><a href="#s2">2 Coins</a><a href="#s3">3 Clay</a><a href="#s4">4 Peekaboo</a><a href="#s5">5 Stage map</a><a href="#s6">Check yourself</a></nav>
+</header>
+
+<section class="card" id="s1" aria-labelledby="h1a">
+  <div class="num">Station 1 · Conservation of liquid</div><h2 id="h1a">Which glass has more juice?</h2>
+  <p class="lede" style="margin:0">Two identical glasses hold the same juice. We pour one into a tall, thin glass. Nothing is added or spilled.</p>
+  <div class="stage"><canvas id="cLiq" width="900" height="440" aria-label="Two short wide glasses of juice; one is poured into a tall thin glass"></canvas></div>
+  <p class="ask">After the pour, which has more juice?</p>
+  <div class="row" id="pLiq"><button class="pick">The tall glass</button><button class="pick">The short glass</button><button class="pick">Same amount</button></div>
+  <div class="row"><button id="goLiq" disabled>Pour it</button><button class="ghost" id="rsLiq">Reset</button><span class="verdict" id="vLiq"></span></div>
+  <div class="kids" id="kLiq">
+    <div class="kid k4"><div class="face"><i></i></div><div class="bubble"><b>Age 4</b>"The tall one! Look how high it goes."</div></div>
+    <div class="kid k8"><div class="face eight"><i></i></div><div class="bubble"><b>Age 8</b>"Same. You just poured it. It's taller but it's skinnier."</div></div>
+  </div>
+  <p class="why"><b>What happened:</b> the 4-year-old is in Piaget's <b>preoperational</b> stage. She <i>centers</i> on one feature, height, and ignores width. She also cannot mentally reverse the pour to see that the juice would fit back in the short glass. The 8-year-old is <b>concrete operational</b>: he understands <b>conservation</b>, the idea that amount stays the same when only the shape of the container changes.</p>
+</section>
+
+<section class="card" id="s2" aria-labelledby="h2a">
+  <div class="num">Station 2 · Conservation of number</div><h2 id="h2a">Which row has more coins?</h2>
+  <p class="lede" style="margin:0">Two rows of six coins, lined up. We spread the bottom row out. No coins are added.</p>
+  <div class="stage"><canvas id="cNum" width="900" height="260" aria-label="Two rows of six coins; the bottom row gets spread out"></canvas></div>
+  <p class="ask">After spreading, which row has more coins?</p>
+  <div class="row" id="pNum"><button class="pick">The long row</button><button class="pick">The short row</button><button class="pick">Same number</button></div>
+  <div class="row"><button id="goNum" disabled>Spread them</button><button class="ghost" id="rsNum">Reset</button><span class="verdict" id="vNum"></span></div>
+  <div class="kids" id="kNum">
+    <div class="kid k4"><div class="face"><i></i></div><div class="bubble"><b>Age 4</b>"The long one has more. It's bigger."</div></div>
+    <div class="kid k8"><div class="face eight"><i></i></div><div class="bubble"><b>Age 8</b>"Same. Six and six. You only moved them apart."</div></div>
+  </div>
+  <p class="why"><b>What happened:</b> same trap, different material. The preoperational child sees a longer row and reads it as "more," even if she can count to six. The concrete-operational child can hold two ideas at once (longer, but also more spread out) and knows the count did not change.</p>
+</section>
+
+<section class="card" id="s3" aria-labelledby="h3a">
+  <div class="num">Station 3 · Conservation of mass</div><h2 id="h3a">Which has more clay?</h2>
+  <p class="lede" style="margin:0">Two equal balls of clay. We roll one into a long snake.</p>
+  <div class="stage"><canvas id="cClay" width="900" height="260" aria-label="Two balls of clay; one gets rolled into a snake"></canvas></div>
+  <p class="ask">After rolling, which has more clay?</p>
+  <div class="row" id="pClay"><button class="pick">The snake</button><button class="pick">The ball</button><button class="pick">Same amount</button></div>
+  <div class="row"><button id="goClay" disabled>Roll it</button><button class="ghost" id="rsClay">Reset</button><span class="verdict" id="vClay"></span></div>
+  <div class="kids" id="kClay">
+    <div class="kid k4"><div class="face"><i></i></div><div class="bubble"><b>Age 4</b>"The snake. It's longer, so it's more."</div></div>
+    <div class="kid k8"><div class="face eight"><i></i></div><div class="bubble"><b>Age 8</b>"Same. You could roll it back into a ball."</div></div>
+  </div>
+  <p class="why"><b>What happened:</b> the 8-year-old's answer shows <b>reversibility</b>: he can run the action backward in his head. That is the mental "operation" that gives the concrete operational stage its name. Piaget found that kids do not master every conservation task at once. Number usually comes first, then liquid and mass, then weight and volume later.</p>
+</section>
+
+<section class="card" id="s4" aria-labelledby="h4a">
+  <div class="num">Station 4 · Object permanence</div><h2 id="h4a">Peekaboo</h2>
+  <p class="lede" style="margin:0">A baby is watching a toy duck. We cover it with a blanket. Does the baby know the duck is still there?</p>
+  <div class="row"><span style="font-weight:700">Baby's age:</span><button class="pick on" id="age5">5 months</button><button class="pick" id="age10">10 months</button></div>
+  <div class="stage"><canvas id="cPeek" width="900" height="320" aria-label="A baby, a toy duck, and a blanket that slides over the duck"></canvas></div>
+  <div class="row"><button id="goPeek">Cover the duck</button><button class="ghost" id="rsPeek">Reset</button><span class="verdict" id="vPeek"></span></div>
+  <p class="why"><b>What happened:</b> <b>object permanence</b> is knowing that things keep existing when you cannot see them. In Piaget's account it develops during the <b>sensorimotor</b> stage. A young infant who loses sight of the duck acts as if it is gone and does not search. By around 8 to 12 months the baby reaches for the blanket. That is why peekaboo is thrilling to a baby and boring to a 3-year-old.</p>
+</section>
+
+<section class="card" id="s5" aria-labelledby="h5a">
+  <div class="num">Station 5 · The four stages</div><h2 id="h5a">Stage map</h2>
+  <p class="lede" style="margin:0">Drag the age slider. Ages are approximate. Piaget's claim was about the order of the stages, not exact birthdays.</p>
+  <div class="row"><span class="big" id="ageOut">4 years old</span></div>
+  <input type="range" id="age" min="0" max="16" step="0.5" value="4" aria-label="Child's age in years">
+  <div class="map" aria-hidden="true">
+    <div class="axis" id="axis"></div>
+    <div class="bar" id="bars"></div>
+  </div>
+  <div class="stageCard" id="stageCard"></div>
+  <p class="why"><b>What happened:</b> each stage is a different way of thinking, not just more knowledge. Piaget said children build these ways of thinking themselves, by acting on the world. Later research has pushed back on two points. First, with simpler tasks children often show abilities earlier than Piaget thought (babies show some object permanence well before 8 months, and preschoolers can conserve small numbers). Second, the stages are less rigid than his map suggests: a child can reason well on one task and poorly on a similar one, and many adults do not use formal operational thinking on every problem.</p>
+</section>
+
+<section class="card" id="s6" aria-labelledby="h6a">
+  <h2 id="h6a">Check yourself</h2>
+  <p class="lede" style="margin:0">Not graded. Click an answer.</p>
+  <div class="q" data-a="1"><b>1. A 4-year-old says the tall glass has more juice. Piaget would say she is:</b><div class="opts"><button>sensorimotor</button><button>preoperational</button><button>concrete operational</button><button>formal operational</button></div><div class="fb"></div></div>
+  <div class="q" data-a="2"><b>2. "You could just roll it back into a ball." This shows:</b><div class="opts"><button>egocentrism</button><button>object permanence</button><button>reversibility</button><button>centration</button></div><div class="fb"></div></div>
+  <div class="q" data-a="0"><b>3. A 6-month-old stops looking for a toy once it is covered. This is a gap in:</b><div class="opts"><button>object permanence</button><button>conservation</button><button>abstract reasoning</button><button>pretend play</button></div><div class="fb"></div></div>
+  <div class="q" data-a="3"><b>4. Reasoning about "what if" situations that have never happened is the hallmark of:</b><div class="opts"><button>sensorimotor</button><button>preoperational</button><button>concrete operational</button><button>formal operational</button></div><div class="fb"></div></div>
+  <div class="q" data-a="0"><b>5. Focusing on the height of the glass and ignoring its width is called:</b><div class="opts"><button>centration</button><button>reversibility</button><button>assimilation</button><button>conservation</button></div><div class="fb"></div></div>
+  <div class="q" data-a="2"><b>6. A common criticism of Piaget is that:</b><div class="opts"><button>he studied too many children</button><button>he ignored infants</button><button>children often show abilities earlier than he thought</button><button>his stages come in the wrong order</button></div><div class="fb"></div></div>
+  <p class="post"><b>For your post:</b> pick a real kid you know (a sibling, cousin, a child you babysit, or yourself at that age from a family story). Quote one thing they said or did, name the stage it fits, and say which task in this lab it reminds you of.</p>
+</section>
+<footer>Built for PSYN 101 and PSYN 316, Dr. Kulic. The kids' lines are typical answers written for this lab, not quotes from Piaget's records.</footer>
+</div>
+
+<script>
+(function(){
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id);
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rr=(x,c,y,w,h,r)=>{x.beginPath();x.roundRect(c,y,w,h,r);};
+const fsOf=cv=>(cv.clientWidth||900)<600?1.7:1;
+
+/* ---------- shared task engine ---------- */
+const tasks=[];
+function makeTask(o){const T={p:0,run:false,done:false,pick:-1,...o};const picks=[...$(o.pickId).querySelectorAll('button')];
+  picks.forEach((b,i)=>{b.id=o.pickId+'_'+i;b.onclick=()=>{if(T.run||T.done)return;T.pick=i;picks.forEach(z=>z.classList.remove('on'));b.classList.add('on');$(o.goId).disabled=false;$(o.vId).textContent=''}});
+  $(o.goId).onclick=()=>{if(T.pick<0||T.run||T.done)return;T.run=true;$(o.goId).disabled=true;picks.forEach(b=>b.disabled=true);T.t0=performance.now()};
+  $(o.rsId).onclick=()=>{T.p=0;T.run=false;T.done=false;T.pick=-1;picks.forEach(b=>{b.classList.remove('on');b.disabled=false});$(o.goId).disabled=true;$(o.vId).textContent='';$(o.kidsId).querySelectorAll('.kid').forEach(k=>k.classList.remove('show'));T.draw(0)};
+  T.finish=()=>{T.done=true;T.run=false;$(o.kidsId).querySelectorAll('.kid').forEach(k=>k.classList.add('show'));
+    $(o.vId).textContent=T.pick===T.correct?'You answered like the 8-year-old. '+o.right:'You answered like the 4-year-old. '+o.wrong};
+  T.draw(0);tasks.push(T);return T}
+function tick(){const now=performance.now();for(const T of tasks){if(T.run){T.p=reduce?1:clamp((now-T.t0)/T.dur,0,1);T.draw(T.p);if(T.p>=1)T.finish()}}}
+
+/* ---------- 1. liquid ---------- */
+const liq=$('cLiq'),lx=liq.getContext('2d');
+function glass(x,c,y,w,h,fill,juiceCol,side){/* c,y = top-left of glass; fill 0..1 of height; side: juice sits against the right wall (glass is tipped) */
+  if(fill>0){x.fillStyle=juiceCol;if(side)x.fillRect(c+w-3-(w-6)*Math.min(1,fill*1.6),y+4,(w-6)*Math.min(1,fill*1.6),h-7);else x.fillRect(c+3,y+h-h*fill,w-6,h*fill-3)}
+  x.strokeStyle=css('--glass');x.lineWidth=4;x.lineJoin='round';x.beginPath();x.moveTo(c,y);x.lineTo(c,y+h);x.lineTo(c+w,y+h);x.lineTo(c+w,y);x.stroke();
+  x.globalAlpha=.18;x.fillStyle=css('--glass');x.fillRect(c,y,w,h);x.globalAlpha=1}
+function drawLiq(p){const W=900,H=440;lx.clearRect(0,0,W,H);lx.fillStyle=css('--wall');lx.fillRect(0,0,W,H);lx.fillStyle=css('--table');lx.fillRect(0,380,W,60);
+  const J=css('--juice');const A={c:110,y:260,w:150,h:120},B={c:330,y:260,w:150,h:120},C={c:650,y:180,w:60,h:200};
+  const ratio=(B.w-6)/(C.w-6)*(B.h/C.h); /* same volume: level fraction in C = level fraction in B x this */
+  const lvl=.55;
+  glass(lx,A.c,A.y,A.w,A.h,lvl,J);
+  const e=ease(p);const pour=clamp((e-.3)/.5,0,1);
+  const bFill=lvl*(1-pour),cFill=clamp(lvl*ratio*pour,0,1);
+  glass(lx,C.c,C.y,C.w,C.h,cFill,J);
+  /* glass B: its top-right corner (the lip) travels to just above C's mouth while the glass tips past 90 degrees */
+  const lift=clamp(e/.3,0,1)*(1-clamp((e-.8)/.2,0,1));
+  const lip0=[B.c+B.w,B.y],lip1=[C.c+C.w/2+2,C.y-16];
+  const lipx=lip0[0]+(lip1[0]-lip0[0])*lift,lipy=lip0[1]+(lip1[1]-lip0[1])*lift,ang=lift*1.66;
+  lx.save();lx.translate(lipx,lipy);lx.rotate(ang);lx.translate(-lipx,-lipy);glass(lx,lipx-B.w,lipy,B.w,B.h,bFill,J,ang>.8);lx.restore();
+  if(pour>0&&pour<1&&lift>.99){lx.fillStyle=J;lx.fillRect(lipx-8,lipy,8,C.y+C.h-cFill*C.h-lipy-2)}
+  lx.fillStyle=css('--ink');lx.font='700 '+Math.round(16*fsOf(liq))+'px '+css('--body');lx.textAlign='center';lx.fillText('short glass',A.c+A.w/2,415);lx.fillText(p<.1?'short glass (same)':p>=1?'empty now':'',B.c+B.w/2,415);lx.fillText('tall thin glass',C.c+C.w/2,415)}
+makeTask({pickId:'pLiq',goId:'goLiq',rsId:'rsLiq',vId:'vLiq',kidsId:'kLiq',correct:2,dur:3200,draw:drawLiq,right:'The amount did not change.',wrong:'Height fooled you. Width matters too.'});
+
+/* ---------- 2. number ---------- */
+const num=$('cNum'),nx=num.getContext('2d');
+function coin(x,cx,cy,r){x.fillStyle=css('--coin2');x.beginPath();x.arc(cx,cy+3,r,0,7);x.fill();x.fillStyle=css('--coin');x.beginPath();x.arc(cx,cy,r,0,7);x.fill();x.strokeStyle=css('--coin2');x.lineWidth=2;x.beginPath();x.arc(cx,cy,r*.62,0,7);x.stroke()}
+function drawNum(p){const W=900,H=260;nx.clearRect(0,0,W,H);nx.fillStyle=css('--table');nx.fillRect(0,0,W,H);
+  const e=ease(p),gap=70+e*50,x0=450-2.5*gap;
+  for(let i=0;i<6;i++)coin(nx,450-2.5*70+i*70,85,26);
+  for(let i=0;i<6;i++)coin(nx,x0+i*gap,180,26);
+  nx.fillStyle=css('--ink');nx.font='700 '+Math.round(15*fsOf(num))+'px '+css('--body');nx.textAlign='left';nx.fillText('top row',24,60);nx.fillText('bottom row',24,155)}
+makeTask({pickId:'pNum',goId:'goNum',rsId:'rsNum',vId:'vNum',kidsId:'kNum',correct:2,dur:2200,draw:drawNum,right:'Six is still six.',wrong:'Length fooled you. Count them.'});
+
+/* ---------- 3. clay ---------- */
+const clay=$('cClay'),kx=clay.getContext('2d');
+function drawClay(p){const W=900,H=260;kx.clearRect(0,0,W,H);kx.fillStyle=css('--table');kx.fillRect(0,0,W,H);
+  const e=ease(p),r=62;
+  kx.fillStyle=css('--clay');kx.beginPath();kx.arc(230,140,r,0,7);kx.fill();
+  const len=r*2+e*400,ht=r*2*Math.sqrt(1/(1+e*(400/(r*2))));
+  const cx=600,cy=140;kx.beginPath();kx.roundRect(cx-len/2,cy-ht/2,len,ht,ht/2);kx.fill();
+  kx.strokeStyle='rgba(0,0,0,.18)';kx.lineWidth=2;for(let i=1;i<6;i++){const xx=cx-len/2+len*i/6;kx.beginPath();kx.moveTo(xx,cy-ht/2+4);kx.lineTo(xx,cy+ht/2-4);kx.stroke()}
+  kx.fillStyle=css('--ink');kx.font='700 '+Math.round(15*fsOf(clay))+'px '+css('--body');kx.textAlign='center';kx.fillText('ball',230,235);kx.fillText(e>.5?'snake':'ball',600,235)}
+makeTask({pickId:'pClay',goId:'goClay',rsId:'rsClay',vId:'vClay',kidsId:'kClay',correct:2,dur:2400,draw:drawClay,right:'Longer and thinner, same clay.',wrong:'Length fooled you. It got thinner too.'});
+
+/* ---------- 4. peekaboo ---------- */
+const peek=$('cPeek'),px=peek.getContext('2d');let babyAge=5,peekP=0,peekRun=false,peekT0=0,peekDone=false;
+$('age5').onclick=()=>{babyAge=5;$('age5').classList.add('on');$('age10').classList.remove('on');resetPeek()};
+$('age10').onclick=()=>{babyAge=10;$('age10').classList.add('on');$('age5').classList.remove('on');resetPeek()};
+function resetPeek(){peekP=0;peekRun=false;peekDone=false;$('vPeek').textContent='';$('goPeek').disabled=false;drawPeek(0)}
+$('rsPeek').onclick=resetPeek;$('goPeek').onclick=()=>{if(peekRun||peekDone)return;peekRun=true;peekT0=performance.now();$('goPeek').disabled=true};
+function duck(x,cx,cy,s){x.fillStyle=css('--duck');x.beginPath();x.ellipse(cx,cy,26*s,18*s,0,0,7);x.fill();x.beginPath();x.arc(cx+16*s,cy-18*s,13*s,0,7);x.fill();x.fillStyle=css('--warn');x.beginPath();x.moveTo(cx+27*s,cy-20*s);x.lineTo(cx+40*s,cy-15*s);x.lineTo(cx+27*s,cy-11*s);x.fill();x.fillStyle='#222';x.beginPath();x.arc(cx+20*s,cy-21*s,2.2*s,0,7);x.fill()}
+function drawPeek(p){const W=900,H=320;px.clearRect(0,0,W,H);px.fillStyle=css('--wall');px.fillRect(0,0,W,H);px.fillStyle=css('--table');px.fillRect(0,230,W,90);
+  const e=ease(p);const cover=clamp(e/.45,0,1),react=clamp((e-.55)/.45,0,1);
+  const dx=490,dy=215;duck(px,dx,dy,1.1);
+  /* blanket slides from the right over the duck */
+  const bx=650-cover*250;px.fillStyle=css('--blanket');rr(px,bx,180,230,60,12);px.fill();px.strokeStyle='rgba(0,0,0,.15)';px.lineWidth=2;for(let i=1;i<5;i++){px.beginPath();px.moveTo(bx+i*46,184);px.lineTo(bx+i*46,236);px.stroke()}
+  /* baby */
+  const look=babyAge===5?react:0;/* 5 months: eyes and head drift away */
+  const reach=babyAge===10?react:0;/* 10 months: arm reaches to blanket */
+  const hx=230,hy=150;
+  px.fillStyle='#e05a8a';rr(px,hx-55,hy+50,110,100,30);px.fill();/* onesie, sitting on the table */
+  /* arm */
+  const ax=hx+40,ay=hy+80;px.strokeStyle=css('--skin');px.lineWidth=18;px.lineCap='round';px.beginPath();px.moveTo(ax,ay);
+  const tx=ax+reach*(bx+12-ax),ty=ay+reach*(196-ay);px.lineTo(reach?tx:ax+40,reach?ty:ay+30);px.stroke();
+  if(reach>.95){px.fillStyle=css('--blanket');rr(px,bx-4,172,44,18,6);px.fill()}
+  /* head turns away for the young baby */
+  const shift=-look*40;px.fillStyle=css('--skin');px.beginPath();px.arc(hx+shift,hy,58,0,7);px.fill();
+  px.fillStyle='#4a2f1e';px.beginPath();px.arc(hx+shift,hy-40,16,0,7);px.fill();
+  const ex=hx+shift+(1-look)*10-look*18;[ -16,16].forEach(o=>{px.fillStyle='#fff';px.beginPath();px.ellipse(ex+o,hy-6,9,8,0,0,7);px.fill();px.fillStyle='#222';px.beginPath();px.arc(ex+o+(1-look)*4-look*3,hy-6,4.5,0,7);px.fill()});
+  px.strokeStyle='#8a4b3a';px.lineWidth=3;px.beginPath();if(babyAge===10&&react>.5){px.arc(hx+shift,hy+22,12,0.1,Math.PI-.1)}else{px.moveTo(hx+shift-8,hy+24);px.lineTo(hx+shift+8,hy+24)}px.stroke();
+  /* thought */
+  const fs=fsOf(peek);if(react>.3){px.fillStyle=css('--panel');rr(px,hx+70,20,300*fs,54*fs,14);px.fill();px.strokeStyle=css('--line');px.lineWidth=2;px.stroke();px.fillStyle=css('--ink');px.font='700 '+Math.round(16*fs)+'px '+css('--body');px.textAlign='left';
+    const l1=babyAge===5?'Duck? What duck.':'It\u2019s under there!',l2=babyAge===5?'looks away, does not search':'reaches for the blanket';
+    px.fillText(l1,hx+86,20+23*fs);px.font='400 '+Math.round(13*fs)+'px '+css('--body');px.fillStyle=css('--muted');px.fillText(l2,hx+86,20+42*fs)}
+  px.fillStyle=css('--muted');px.font='700 '+Math.round(14*fs)+'px '+css('--body');px.textAlign='left';px.fillText(babyAge+' months old',24,18+10*fs)}
+function peekTick(){if(peekRun){peekP=reduce?1:clamp((performance.now()-peekT0)/3000,0,1);drawPeek(peekP);if(peekP>=1){peekRun=false;peekDone=true;
+  $('vPeek').textContent=babyAge===5?'Out of sight, out of mind. The baby does not search.':'The baby knows the duck still exists and goes after it.'}}}
+drawPeek(0);
+
+/* ---------- 5. stage map ---------- */
+const STAGES=[
+  {n:'Sensorimotor',short:'S-M',a:0,b:2,c:'--st0',hall:'Object permanence',blurb:'Learns through senses and movement: looking, grabbing, mouthing, dropping things on purpose.',can:['Track a moving toy','Search for a hidden object (later in the stage)','Start using words and simple pretend'],cant:['Picture things that are out of sight (early in the stage)','Use symbols to think ahead','Follow a rule that is only spoken']},
+  {n:'Preoperational',short:'Preop',a:2,b:7,c:'--st1',hall:'Symbolic thought; cannot conserve',blurb:'Uses words and pretend play, but thinking is intuitive. Centers on one feature at a time and sees the world from her own view (egocentrism).',can:['Pretend a banana is a phone','Talk about yesterday and tomorrow','Count objects'],cant:['Conserve liquid, number or mass','Reverse an action in her head','Reliably take another person’s point of view']},
+  {n:'Concrete operational',short:'Concrete',a:7,b:11,c:'--st2',hall:'Conservation and reversibility',blurb:'Reasons logically about real, concrete things. Can sort, order and reverse in his head.',can:['Pass every task in this lab','Sort by two features at once','Understand that 8 + 5 undoes 13 − 5'],cant:['Reason well about purely hypothetical situations','Test ideas systematically','Think about thinking itself']},
+  {n:'Formal operational',short:'Formal',a:11,b:17,c:'--st3',hall:'Abstract, hypothetical reasoning',blurb:'Reasons about ideas, not just objects. Can ask "what if," form and test hypotheses, and argue about justice or infinity.',can:['Solve a problem by testing one variable at a time','Reason about hypothetical worlds','Debate abstract ideas like fairness'],cant:['Be sure of using this on every problem (most adults do not)','Escape everyday reasoning shortcuts']}];
+const bars=$('bars'),axis=$('axis');const MAX=16;
+STAGES.forEach((s,i)=>{const sp=document.createElement('span');sp.style.left=(s.a/MAX*100)+'%';sp.style.width=((Math.min(s.b,MAX)-s.a)/MAX*100)+'%';sp.style.background='var('+s.c+')';sp.innerHTML='<em class="lg">'+s.n+'</em><em class="sm">'+s.short+'</em>';sp.id='bar'+i;bars.appendChild(sp)});
+[0,2,7,11,16].forEach(a=>{const i=document.createElement('i');i.style.left=(a/MAX*100)+'%';i.textContent=a===16?'16+':a;axis.appendChild(i)});
+function showAge(){const age=+$('age').value;$('ageOut').textContent=age<1?(age===0?'newborn':Math.round(age*12)+' months old'):(Number.isInteger(age)?age+' years old':Math.floor(age)+'½ years old');
+  const si=STAGES.findIndex(s=>age<s.b);const idx=si<0?3:si;const s=STAGES[idx];
+  STAGES.forEach((z,i)=>$('bar'+i).classList.toggle('on',i===idx));
+  const card=$('stageCard');card.style.borderColor='var('+s.c+')';
+  card.innerHTML=`<h3 style="color:var(${s.c})">${s.n} <span style="font:400 15px var(--body);color:var(--muted)">about ${s.a} to ${s.b>MAX?'adulthood':s.b+' years'}</span></h3><p style="margin:0"><b>Hallmark:</b> ${s.hall}. ${s.blurb}</p><div class="grid2"><div><b class="can">Usually can</b><ul>${s.can.map(x=>'<li>'+x+'</li>').join('')}</ul></div><div><b class="cant">Usually cannot yet</b><ul>${s.cant.map(x=>'<li>'+x+'</li>').join('')}</ul></div></div>`}
+$('age').oninput=showAge;showAge();
+
+/* ---------- loop ---------- */
+(function loop(){tick();peekTick();requestAnimationFrame(loop)})();
+const redraw=()=>{tasks.forEach(T=>T.draw(T.p));drawPeek(peekP)};matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redraw);let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(redraw,120)});requestAnimationFrame(redraw);
+
+/* ---------- quiz ---------- */
+const why=['Right. Centering on height and missing that the amount is conserved is classic preoperational thinking.','Right. Running the action backward in your head is reversibility, a concrete operational skill.','Right. The baby does not yet act as if the hidden toy still exists.','Right. Hypothetical, abstract "what if" reasoning defines the formal operational stage.','Right. Centration is locking onto one feature and ignoring the rest.','Right. Simpler tasks reveal object permanence and conservation earlier than Piaget reported, and stages blur at the edges.'];
+const nope=['Which stage covers ages 2 to 7 on the map?','Which term means undoing an action in your head?','Which idea is Station 4 about?','Check the stage map for "what if" thinking.','Station 1: what did the 4-year-old focus on?','Reread the note under the stage map.'];
+document.querySelectorAll('.q').forEach((q,qi)=>{const a=+q.dataset.a,bs=[...q.querySelectorAll('.opts button')],fb=q.querySelector('.fb');
+  bs.forEach((b,i)=>{b.id='q'+(qi+1)+'o'+i;b.onclick=()=>{bs.forEach(z=>z.className='');b.className=i===a?'right':'wrong';fb.textContent=i===a?why[qi]:'Not quite. '+nope[qi]}})});
+})();
+</script>
+
+</body></html>

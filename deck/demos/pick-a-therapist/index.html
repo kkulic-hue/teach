@@ -1,0 +1,324 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Pick a Therapist</title>
+<style>
+/* One client, five therapists. Section 1 plays a short session for each approach. Section 2 builds an exposure ladder. */
+:root{
+  --bg:#f4f2fb; --panel:#ffffff; --ink:#1a1730; --muted:#615c80; --line:#dcd8ee; --soft:#eeebfa;
+  --accent:#6b3fd6; --hot:#e0457b; --good:#1c9c8a; --warn:#e38b1b; --client:#dfe9ff; --ther:#e6f7f3;
+  --display:"Bricolage Grotesque", "Trebuchet MS", sans-serif; --body:"Atkinson Hyperlegible", Verdana, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#110f1f; --panel:#1a1730; --ink:#ece9fa; --muted:#a39fc4; --line:#2f2b4d; --soft:#231f3d; --accent:#a98bff; --hot:#ff6b9a; --good:#3fd1bb; --warn:#f4a640; --client:#22304f; --ther:#1e3a36; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#110f1f; --panel:#1a1730; --ink:#ece9fa; --muted:#a39fc4; --line:#2f2b4d; --soft:#231f3d; --accent:#a98bff; --hot:#ff6b9a; --good:#3fd1bb; --warn:#f4a640; --client:#22304f; --ther:#1e3a36; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.55}
+.wrap{max-width:1000px;margin:0 auto;padding-inline:16px;padding-block:28px 60px;display:grid;gap:24px}
+.kicker{font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--hot)}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(34px,7vw,64px);line-height:1;margin:.1em 0 .25em;letter-spacing:-.03em;text-wrap:balance}
+h2{font-family:var(--display);font-weight:800;font-size:26px;margin:0}
+h3{font-family:var(--display);font-weight:800;font-size:18px;margin:0}
+.lede{color:var(--muted);max-width:62ch;margin:0}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+nav a{font-weight:700;font-size:14px;color:var(--accent);text-decoration:none;background:var(--soft);padding:6px 12px;border-radius:99px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:14px;scroll-margin-top:16px}
+.num{font-family:var(--display);font-weight:800;color:var(--hot);font-size:15px;letter-spacing:.06em;text-transform:uppercase}
+.stage{border-radius:14px;overflow:hidden;background:var(--soft);position:relative}
+canvas{display:block;width:100%;height:auto}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:700 15px var(--body);border:0;border-radius:10px;padding:10px 16px;cursor:pointer;background:var(--accent);color:#fff}
+button.ghost{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.why{background:var(--bg);border-radius:12px;padding:12px 14px;color:var(--ink);margin:0}
+.why b{color:var(--hot)}
+.note{border:1px solid var(--warn);background:var(--soft);border-radius:12px;padding:12px 14px;font-size:15px;margin:0}
+.client{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start;background:var(--soft);border-radius:14px;padding:16px}
+.client svg{width:84px;height:84px}
+.client .who{font-family:var(--display);font-weight:800;font-size:22px}
+.picks{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.picks button{padding:12px 8px;font-size:14px;background:var(--soft);color:var(--ink);border:2px solid var(--line);line-height:1.2}
+.picks button[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:#fff}
+.session{display:grid;grid-template-columns:1fr 300px;gap:14px}
+.room{background:var(--soft);border-radius:14px;padding:16px;min-height:340px;display:grid;align-content:start;gap:10px}
+.bub{max-width:88%;padding:10px 14px;border-radius:16px;font-size:15px;line-height:1.4;opacity:0;transform:translateY(8px);transition:opacity .4s,transform .4s;position:relative}
+.bub.show{opacity:1;transform:none}
+.bub .n{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.bub.c{background:var(--client);border-bottom-left-radius:4px;justify-self:start}
+.bub.t{background:var(--ther);border-bottom-right-radius:4px;justify-self:end}
+.bub.typing{width:60px;height:36px;padding:0;display:flex;align-items:center;justify-content:center;gap:5px}
+.bub.typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:blink 1s infinite}
+.bub.typing i:nth-child(2){animation-delay:.2s}.bub.typing i:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.3}40%{opacity:1}}
+.info{background:var(--bg);border-radius:14px;padding:14px 16px;display:grid;gap:10px;align-content:start;font-size:14px}
+.info .t{font-family:var(--display);font-weight:800;font-size:20px}
+.info b{color:var(--hot);display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.ladderWrap{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.steps{display:grid;gap:8px;list-style:none;margin:0;padding:0}
+.steps li{background:var(--soft);border:2px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;cursor:grab;font-size:15px}
+.steps li.sel{border-color:var(--accent)}
+.steps li.ok{border-color:var(--good)}
+.steps li.bad{border-color:var(--hot)}
+.steps li.done{background:var(--ther)}
+.steps li.ok.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.steps li .k{font-family:var(--display);font-weight:800;font-size:18px;color:var(--muted);width:24px;text-align:center}
+.steps li .mv{display:flex;flex-direction:column;gap:2px}
+.steps li .mv button{padding:2px 8px;font-size:13px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+.big{font-family:var(--display);font-weight:800;font-size:22px}
+.q{display:grid;gap:8px}.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts button{background:var(--bg);color:var(--ink);font-weight:400;border:1px solid var(--line)}
+.opts button.right{background:var(--good);color:#fff}.opts button.wrong{background:var(--hot);color:#fff}
+.fb{font-size:14px;color:var(--muted);min-height:1.3em}
+.post{border-left:4px solid var(--warn);padding-left:12px;font-size:15px;margin:0}
+footer{font-size:13px;color:var(--muted)}
+@media (max-width:760px){.picks{grid-template-columns:1fr 1fr}.session{grid-template-columns:1fr}.ladderWrap{grid-template-columns:1fr}.client{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){.bub{transition:none}.bub.typing i{animation:none;opacity:1}}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="kicker">PSYN 101 · Chapter 15 · Therapy</div>
+  <h1>Pick a Therapist</h1>
+  <p class="lede">One client, five ways to help. Watch how each kind of therapist runs the first session, then build the treatment plan a behavior therapist would use.</p>
+  <nav style="margin-top:14px"><a href="#s1">1 Meet Jae</a><a href="#s2">2 Five sessions</a><a href="#s3">3 The ladder</a><a href="#s4">Check yourself</a></nav>
+  <p class="note" style="margin-top:14px"><b>Before you start:</b> Jae is made up, and so are the therapists. This lab can't diagnose anyone. If something here hits close to home, talk to someone you trust or Mercy's counseling center.</p>
+</header>
+
+<section class="card" id="s1" aria-labelledby="h1a">
+  <div class="num">Section 1</div><h2 id="h1a">Meet Jae</h2>
+  <div class="client">
+    <svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="40" fill="var(--client)"/><circle cx="42" cy="34" r="15" fill="var(--accent)"/><path d="M14 74c4-16 16-24 28-24s24 8 28 24" fill="var(--accent)"/></svg>
+    <div>
+      <div class="who">Jae, 20, sophomore</div>
+      <p style="margin:6px 0 0">"Three months ago I was on the subway to campus and out of nowhere my heart started slamming. I couldn't get a full breath. My hands went numb and I was sure I was going to pass out in front of everyone. I got off two stops early and walked. It happened again the next week, and once in a lecture hall. Now I take a bus that adds an hour each way, and I sit by the door in every class. My doctor checked my heart and said it's fine. I keep waiting for the next one. I'm tired of planning my whole day around not having one."</p>
+      <p style="margin:8px 0 0;color:var(--muted);font-size:14px">Sleeping okay, eating okay, grades slipping from missed mornings. Wants to be able to ride the subway again. Has never been in therapy.</p>
+    </div>
+  </div>
+</section>
+
+<section class="card" id="s2" aria-labelledby="h2a">
+  <div class="num">Section 2</div><h2 id="h2a">Five first sessions</h2>
+  <p class="lede" style="margin:0">Pick an approach. The session plays out in the room. The card next to it tells you what that therapist is aiming for and what the research says.</p>
+  <div class="picks" id="picks" role="group" aria-label="Choose a therapy approach"></div>
+  <div class="session">
+    <div class="room" id="room" aria-live="polite"></div>
+    <div class="info" id="info"></div>
+  </div>
+  <div class="row"><button class="ghost" id="replay">Replay this session</button><span id="seen" style="color:var(--muted);font-size:14px"></span></div>
+  <p class="why"><b>What happened:</b> same client, same first sentence, five different second sentences. Psychodynamic looks for meaning and patterns from the past. Person-centered listens and lets Jae lead. Behavioral treats the avoidance directly with exposure. Cognitive goes after the thought "I'm going to pass out." Biomedical treats the body's alarm system with medication. For panic, cognitive-behavioral therapy with exposure has the strongest research support, medication also helps, and across every approach the quality of the relationship between client and therapist predicts how well things go. Many real therapists blend approaches.</p>
+</section>
+
+<section class="card" id="s3" aria-labelledby="h3a">
+  <div class="num">Section 3</div><h2 id="h3a">Build Jae's exposure ladder</h2>
+  <p class="lede" style="margin:0">A behavior therapist and Jae would build a ladder of feared situations from easiest to hardest, then climb it one rung at a time. The rungs are shuffled. Put them in order from least scary (top) to most scary (bottom). Drag, or use the arrows.</p>
+  <div class="ladderWrap">
+    <div>
+      <ol class="steps" id="steps" aria-label="Exposure steps, reorder from least to most scary"></ol>
+      <div class="row" style="margin-top:10px"><button id="checkLadder">Check my order</button><button class="ghost" id="shuffle">Shuffle again</button><span id="ladderOut" style="font-weight:700"></span></div>
+    </div>
+    <div>
+      <div class="stage"><canvas id="curve" width="600" height="360" aria-label="Line chart of anxiety over minutes during repeated exposure trials"></canvas></div>
+      <div class="row" style="margin-top:10px"><button id="expose" disabled>Run this rung</button><span class="big" id="rungOut" aria-live="polite">Order the ladder first</span></div>
+    </div>
+  </div>
+  <p class="why"><b>What happened:</b> anxiety in a feared situation climbs fast, peaks, and then comes down on its own if you stay put instead of escaping. Do the same rung again and the peak is lower and the drop is faster. That is <i>habituation</i>, and it is why leaving the subway two stops early kept Jae's fear alive: the escape got the credit for the relief. The curves are illustrative, not data from a real person.</p>
+</section>
+
+<section class="card" id="s4" aria-labelledby="h4a">
+  <h2 id="h4a">Check yourself</h2>
+  <p class="lede" style="margin:0">Not graded. Click an answer.</p>
+  <div class="q" data-a="1"><b>1. A therapist asks Jae to rate the evidence for and against "I am going to pass out." That is most typical of:</b><div class="opts"><button>psychodynamic therapy</button><button>cognitive therapy</button><button>person-centered therapy</button><button>biomedical treatment</button></div><div class="fb"></div></div>
+  <div class="q" data-a="3"><b>2. "It sounds like you have been carrying this alone for a while, and you are worn out." That reflection, with no advice attached, is the signature of:</b><div class="opts"><button>behavioral therapy</button><button>biomedical treatment</button><button>cognitive therapy</button><button>person-centered therapy</button></div><div class="fb"></div></div>
+  <div class="q" data-a="0"><b>3. Why does a behavior therapist want Jae to stay on the platform until the anxiety drops instead of leaving at the peak?</b><div class="opts"><button>Leaving at the peak teaches the brain that escape is what brings relief</button><button>Staying is a punishment for avoidance</button><button>It lets the therapist observe a panic attack</button><button>Anxiety cannot come down while you are still in the situation</button></div><div class="fb"></div></div>
+  <div class="q" data-a="2"><b>4. Which approach would explore what the subway and "no way out" might mean to Jae, including patterns from earlier in life?</b><div class="opts"><button>behavioral</button><button>biomedical</button><button>psychodynamic</button><button>cognitive</button></div><div class="fb"></div></div>
+  <div class="q" data-a="1"><b>5. Across all approaches, which factor consistently predicts better outcomes?</b><div class="opts"><button>the therapist's age</button><button>a good working relationship between client and therapist</button><button>the length of the first session</button><button>whether the office has a couch</button></div><div class="fb"></div></div>
+  <div class="q" data-a="3"><b>6. A common first-choice medication for panic disorder is:</b><div class="opts"><button>an antibiotic</button><button>a stimulant</button><button>an antipsychotic</button><button>an SSRI-type antidepressant</button></div><div class="fb"></div></div>
+  <p class="post"><b>For your post:</b> if you or a friend needed help with something like Jae's problem, which of the five approaches would you want to start with, and why? Name one thing from that session that made you trust it and one thing that made you hesitate. You do not need to share anything personal.</p>
+</section>
+<footer>Built for PSYN 101, Dr. Kulic. Jae and the therapists are fictional. Anxiety curves are illustrative.</footer>
+</div>
+
+<script>
+(function(){
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id);
+
+/* ---------- Section 2: five sessions ---------- */
+const OPEN='I keep waiting for the next one. I\'m tired of planning my whole day around not having one.';
+const A=[
+ {name:'Psychodynamic',t:'Dr. Okafor',lines:[
+   ['t','That sounds exhausting. Before we talk about the subway, I\'m curious about the feeling itself. When the doors close and you can\'t get off, what is that like for you?'],
+   ['c','Trapped. Like nobody would help. Like I\'d be making a scene and everyone would just look.'],
+   ['t','Trapped, and alone with it, and watched. Has that combination shown up anywhere else in your life, maybe long before the subway?'],
+   ['c','...My parents fought a lot when I was a kid. I used to sit in my room and not make a sound.'],
+   ['t','So being stuck somewhere you can\'t leave, staying quiet, hoping no one notices. I wonder if your body on the subway is reacting to something older than the subway. We can take our time with that.']],
+  goal:'Uncover the meaning of the panic and the patterns underneath it, often rooted in early relationships, so Jae understands it rather than just fighting it.',
+  tech:'Open-ended exploration, following feelings and associations, noticing patterns that repeat (including in the relationship with the therapist), linking present reactions to past experiences.',
+  len:'Often months to a year or more, weekly. Modern short-term versions exist.',
+  res:'Evidence supports psychodynamic therapy for some conditions, especially depression and long-standing relationship patterns. For panic specifically, the research base is smaller than for CBT. Insight can be valuable; it may not stop the attacks by itself.'},
+ {name:'Person-centered',t:'Dr. Alvarez',lines:[
+   ['t','You have been carrying this by yourself for three months, and it sounds like you are worn out from the planning alone.'],
+   ['c','Yeah. Nobody knows. I don\'t want to be the person who can\'t ride a train.'],
+   ['t','You don\'t want this to become who you are. And at the same time, you came here today, which took something.'],
+   ['c','I guess I just want to be normal again.'],
+   ['t','Normal again. I\'d like to hear what that looks like for you. There\'s no rush, and nothing you say here is going to sound ridiculous to me.']],
+  goal:'Help Jae feel fully heard and accepted, so Jae\'s own capacity for growth can do the work. The client leads; the therapist follows.',
+  tech:'Empathy, unconditional positive regard, genuineness. Reflecting feelings back rather than giving advice or techniques.',
+  len:'Open-ended, often weekly for several months. Length is set by the client.',
+  res:'The core conditions (empathy, warmth, genuineness) predict good outcomes in every kind of therapy, and person-centered therapy helps many people feel better. For panic attacks specifically, it has less direct evidence than approaches that target the fear and avoidance.'},
+ {name:'Behavioral',t:'Dr. Chen',lines:[
+   ['t','The attacks are awful, and the thing keeping them in charge is the avoiding. Every time you take the bus, your brain learns "the subway was dangerous and I escaped." We are going to teach it something else.'],
+   ['c','You want me to just get on the train? I can\'t.'],
+   ['t','Not yet. We build a ladder. Bottom rung might be standing outside the station for five minutes. We only climb when the rung below feels boring. And we practice the body stuff here first: I\'ll have you breathe through a straw so a racing heart stops being a surprise.'],
+   ['c','Boring? The subway is never going to be boring.'],
+   ['t','Give it three weeks. Right now, rate standing at the station entrance, zero to a hundred.']],
+  goal:'Reduce the fear and end the avoidance by changing what Jae\'s nervous system has learned. Panic is treated as a learned alarm that can be unlearned.',
+  tech:'Graded exposure (the ladder), interoceptive exposure (deliberately bringing on dizziness or a fast heartbeat in the office until it stops being scary), relaxation and breathing skills, homework between sessions.',
+  len:'Short: often 8 to 16 weekly sessions.',
+  res:'Exposure-based treatment is among the best-supported treatments for panic and other anxiety problems. Gains tend to hold after therapy ends. Dropping out early is the main risk, because the first rungs are uncomfortable.'},
+ {name:'Cognitive (CBT)',t:'Dr. Patel',lines:[
+   ['t','Let\'s slow down the moment on the train. Heart slams, breath gets short. What is the exact thought that goes through your head?'],
+   ['c','"I\'m going to pass out in front of everyone."'],
+   ['t','Okay. Three attacks so far. How many times have you passed out?'],
+   ['c','...Zero.'],
+   ['t','Zero for three. And here is a fact: during panic your blood pressure goes up, and fainting needs it to go down. Your body is doing the opposite of fainting. We\'ll test that thought against evidence, and then we\'ll test it on the actual subway.']],
+  goal:'Change the catastrophic interpretation of body sensations ("racing heart means I\'ll faint") that turns normal arousal into panic. Then act on the new interpretation.',
+  tech:'Identifying automatic thoughts, weighing evidence, education about what panic does and does not do to the body, behavioral experiments, thought records as homework. Almost always combined with exposure, which is why it is usually called CBT.',
+  len:'Short: often 8 to 16 weekly sessions, with homework.',
+  res:'CBT for panic disorder has strong support in many controlled studies. Most people who complete it improve a lot, and the benefits usually last. It is a standard first-line treatment for panic.'},
+ {name:'Biomedical',t:'Dr. Morgan, psychiatrist',lines:[
+   ['t','I read your cardiologist\'s note. Heart is healthy, which fits: what you are describing is a panic attack, a false alarm from the body\'s threat system. It is very treatable.'],
+   ['c','Is there something I can take so it just stops?'],
+   ['t','There is. The usual first choice is an SSRI, a kind of antidepressant that also works well for panic. It takes a few weeks to build up, and some people get side effects early on that usually fade. I\'d want to see you in two weeks to check.'],
+   ['c','And that\'s it?'],
+   ['t','Medication turns down the alarm. It does not teach you the subway is safe. I\'d strongly suggest pairing it with a therapist who does CBT. We can also talk about what happens when you eventually stop the medication, because we plan for that from the start.']],
+  goal:'Reduce the frequency and intensity of panic attacks by acting on the brain systems involved in the alarm response.',
+  tech:'Medication, most often an SSRI-type antidepressant taken daily; sometimes other medication classes. Prescribed by a psychiatrist, physician, or nurse practitioner, with follow-up visits to adjust.',
+  len:'Weeks to see the effect; often continued for many months, then tapered with the prescriber.',
+  res:'SSRIs are effective for panic disorder and are a standard first-line option. Symptoms can return when medication stops, so it is often combined with CBT, whose gains tend to last after treatment ends. Fast-acting sedatives exist but are generally avoided for long-term use because of dependence risk.'}
+];
+const picks=$('picks'),room=$('room'),info=$('info');let cur=0,timer=[],seen=new Set();
+A.forEach((a,i)=>{const b=document.createElement('button');b.textContent=a.name;b.id='pick'+i;b.setAttribute('aria-pressed',i===0);b.onclick=()=>{cur=i;picks.querySelectorAll('button').forEach((z,j)=>z.setAttribute('aria-pressed',j===i));play()};picks.appendChild(b)});
+function bubble(kind,text,name){const d=document.createElement('div');d.className='bub '+kind;d.innerHTML=`<span class="n">${name}</span>${text}`;room.appendChild(d);requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('show')));return d}
+function play(){timer.forEach(clearTimeout);timer=[];room.innerHTML='';const a=A[cur];seen.add(cur);$('seen').textContent=seen.size<5?`Seen ${seen.size} of 5 approaches.`:'You have watched all five.';
+  info.innerHTML=`<div class="t">${a.name}</div><div><b>Goal</b>${a.goal}</div><div><b>Techniques</b>${a.tech}</div><div><b>Typical length</b>${a.len}</div><div><b>What the research says</b>${a.res}</div>`;
+  const seq=[['c',OPEN],...a.lines];let t=0;
+  seq.forEach(([k,txt],i)=>{const name=k==='c'?'Jae':a.t;if(reduce){bubble(k,txt,name);return}
+    timer.push(setTimeout(()=>{const ty=document.createElement('div');ty.className='bub '+k+' typing';ty.innerHTML='<i></i><i></i><i></i>';room.appendChild(ty);requestAnimationFrame(()=>requestAnimationFrame(()=>ty.classList.add('show')));
+      timer.push(setTimeout(()=>{ty.remove();bubble(k,txt,name);room.scrollTop=room.scrollHeight},k==='c'?900:1400))},t));
+    t+=(k==='c'?900:1400)+Math.min(2200,700+txt.length*18)})}
+$('replay').onclick=play;play();
+
+/* ---------- Section 3: ladder ---------- */
+const STEPS=[['Look at photos and a map of the subway line at home',10],['Stand at the station entrance for five minutes',25],['Wait on the platform while three trains pass',40],['Ride one stop with a friend',55],['Ride one stop alone',70],['Ride the full trip to campus alone at rush hour',90]];
+let order=[],sel=null,locked=false,rung=0,trial=0;const list=$('steps');
+function shuffle(){do{order=STEPS.map((s,i)=>i).sort(()=>Math.random()-.5)}while(order.every((v,i)=>v===i));locked=false;rung=0;trial=0;$('expose').disabled=true;$('rungOut').textContent='Order the ladder first';$('ladderOut').textContent='';curves=[];render()}
+function render(){list.innerHTML='';order.forEach((si,pos)=>{const li=document.createElement('li');li.draggable=!locked;li.dataset.pos=pos;li.innerHTML=`<span class="k">${pos+1}</span><span>${STEPS[si][0]}</span><span class="mv"><button aria-label="Move up" data-d="-1">▲</button><button aria-label="Move down" data-d="1">▼</button></span>`;
+    if(sel===pos)li.classList.add('sel');if(locked){li.classList.add('ok');if(pos<rung)li.classList.add('done');if(pos===rung)li.classList.add('sel')}
+    li.querySelectorAll('.mv button').forEach(b=>{b.disabled=locked;b.onclick=e=>{e.stopPropagation();move(pos,pos+(+b.dataset.d))}});
+    li.onclick=()=>{if(locked)return;if(sel===null){sel=pos}else{swap(sel,pos);sel=null}render()};
+    li.ondragstart=e=>{if(locked){e.preventDefault();return}e.dataTransfer.setData('text/plain',pos);sel=pos;li.classList.add('sel')};
+    li.ondragover=e=>{if(!locked)e.preventDefault()};
+    li.ondrop=e=>{e.preventDefault();const from=+e.dataTransfer.getData('text/plain');if(from!==pos){const it=order.splice(from,1)[0];order.splice(pos,0,it)}sel=null;render()};
+    list.appendChild(li)})}
+function swap(a,b){[order[a],order[b]]=[order[b],order[a]]}
+function move(pos,to){if(to<0||to>=order.length)return;swap(pos,to);sel=null;render()}
+$('shuffle').onclick=shuffle;
+$('checkLadder').onclick=()=>{const bad=order.map((v,i)=>v!==i);const n=bad.filter(Boolean).length;[...list.children].forEach((li,i)=>li.classList.toggle('bad',bad[i]));
+  if(n===0){locked=true;rung=0;trial=0;render();$('ladderOut').textContent='Correct. Now climb it.';$('expose').disabled=false;$('rungOut').textContent='Rung 1: '+STEPS[0][0].toLowerCase()}
+  else $('ladderOut').textContent=n+' rung'+(n>1?'s':'')+' out of place (marked in pink).'};
+
+/* anxiety curve */
+const cc=$('curve'),cx=cc.getContext('2d');let curves=[],anim=null;
+const W=600,H=360,L=60,R=80,T=40,B=50;
+const xOf=m=>L+(W-L-R)*m/30,yOf=a=>H-B-(H-T-B)*a/100;
+function curveVal(c,m){const k=Math.max(0,m-1);return m<1?c.peak*m:c.peak*Math.exp(-k/c.tau)+c.peak*.1*Math.exp(-k/40)}
+function drawCurve(prog){cx.clearRect(0,0,W,H);
+  cx.strokeStyle=css('--line');cx.lineWidth=1;cx.fillStyle=css('--muted');cx.font='700 12px '+css('--body');cx.textAlign='right';cx.textBaseline='middle';
+  for(let a=0;a<=100;a+=25){const y=yOf(a);cx.beginPath();cx.moveTo(L,y);cx.lineTo(W-R,y);cx.stroke();cx.fillText(a,L-8,y)}
+  cx.textAlign='center';cx.textBaseline='top';for(let m=0;m<=30;m+=10){cx.fillText(m,xOf(m),H-B+8)}
+  cx.fillText('Minutes in the situation',(L+W-R)/2,H-B+24);
+  cx.save();cx.translate(14,(T+H-B)/2);cx.rotate(-Math.PI/2);cx.textBaseline='middle';cx.fillText('Anxiety (0 to 100)',0,0);cx.restore();
+  cx.fillStyle=css('--ink');cx.textAlign='left';cx.font='800 15px '+css('--display');cx.fillText(locked?'Rung '+(rung+1)+' of 6':'Anxiety over one exposure (illustrative)',L,12);
+  // escape marker
+  curves.forEach((c,i)=>{const last=i===curves.length-1;const p=last?prog:30;cx.strokeStyle=last?css('--hot'):css('--accent');cx.globalAlpha=last?1:.35+.1*i;cx.lineWidth=last?4:2.5;cx.beginPath();
+    for(let m=0;m<=p;m+=.25){const y=yOf(curveVal(c,m));m===0?cx.moveTo(xOf(m),y):cx.lineTo(xOf(m),y)}cx.stroke();cx.globalAlpha=1;
+    if(!last){cx.fillStyle=css('--accent');cx.font='700 12px '+css('--body');cx.textAlign='left';cx.textBaseline='middle';cx.fillText('try '+(i+1),xOf(30)-40,yOf(curveVal(c,30))-10)}});
+  if(curves.length){const c=curves[curves.length-1];const v=curveVal(c,prog);cx.fillStyle=css('--hot');cx.beginPath();cx.arc(xOf(prog),yOf(v),6,0,7);cx.fill();
+    cx.font='700 13px '+css('--body');cx.textAlign='left';cx.textBaseline='middle';cx.fillStyle=css('--ink');cx.fillText('try '+curves.length+': '+Math.round(v),xOf(prog)+10,yOf(v))}}
+function runTrial(){if(anim)cancelAnimationFrame(anim);const base=STEPS[rung][1];const peak=Math.max(base*.3,base-trial*base*.3+(Math.random()*4-2));curves.push({peak,tau:Math.max(5,12-trial*2.5)});trial++;
+  $('expose').disabled=true;const t0=performance.now();
+  (function step(){const p=reduce?30:Math.min(30,(performance.now()-t0)/3000*30);drawCurve(p);if(p<30){anim=requestAnimationFrame(step)}else{done()}})()}
+function done(){const b=$('expose');const peakNow=curves[curves.length-1].peak;
+  if(trial>=3||(trial>=2&&peakNow<STEPS[rung][1]*.6)){rung++;trial=0;curves=[];if(rung>=STEPS.length){locked=true;render();$('rungOut').textContent='Top of the ladder. Jae rode to campus at rush hour.';b.textContent='Start over';b.onclick=()=>{rung=0;trial=0;curves=[];render();drawCurve(0);b.textContent='Run this rung';b.onclick=runTrial;$('rungOut').textContent='Rung 1: '+STEPS[0][0].toLowerCase()};b.disabled=false;drawCurve(0);return}
+    render();$('rungOut').textContent='Rung '+rung+' done. Next: '+STEPS[rung][0].toLowerCase();b.textContent='Run this rung';b.disabled=false;drawCurve(0);setTimeout(()=>{$('rungOut').textContent='Rung '+(rung+1)+': '+STEPS[rung][0].toLowerCase()},2500)}
+  else{$('rungOut').textContent='Peak was '+Math.round(peakNow)+'. Same rung again.';b.textContent='Repeat this rung';b.disabled=false}}
+$('expose').onclick=runTrial;
+shuffle();
+// meaningful first frame: a sample curve
+curves=[{peak:65,tau:12}];drawCurve(30);curves=[];
+
+/* ---------- Check yourself ---------- */
+const why=['Right. Weighing the evidence for a specific thought is the core cognitive move.','Right. Reflecting the feeling and holding back advice is what person-centered therapists do.','Right. If you leave at the peak, relief follows escape, and escape gets stronger. Staying lets anxiety fall on its own, so the situation itself loses its power.','Right. Looking for meaning and for patterns from earlier in life is psychodynamic.','Right. The working relationship (often called the therapeutic alliance) predicts outcome in every approach.','Right. SSRIs, a class of antidepressant, are a standard first choice for panic disorder.'];
+const nope=['Watch Dr. Patel\'s session again.','Which therapist in Section 2 never gave a single instruction?','Reread the "What happened" under the ladder.','Which therapist asked about Jae\'s childhood?','Reread the "What happened" under Section 2.','Watch Dr. Morgan\'s session again.'];
+document.querySelectorAll('.q').forEach((q,qi)=>{const a=+q.dataset.a,bs=[...q.querySelectorAll('.opts button')],fb=q.querySelector('.fb');
+  bs.forEach((b,i)=>{b.id='q'+(qi+1)+'o'+i;b.onclick=()=>{bs.forEach(z=>z.className='');b.className=i===a?'right':'wrong';fb.textContent=i===a?why[qi]:'Not quite. '+nope[qi]}})});
+})();
+</script>
+
+</body></html>

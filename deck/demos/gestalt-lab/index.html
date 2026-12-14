@@ -1,0 +1,333 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Gestalt Lab</title>
+<style>
+/* Layout: a notebook of perception demos. Each card is one demo with its controls beside it and the explanation under it. */
+:root{
+  --bg:#f4f1ea; --paper:#fbfaf6; --ink:#1f1c17; --muted:#6a6358; --line:#d9d2c4;
+  --accent:#23507a; --accent2:#9a3b2a; --soft:#ebe5d8; --ok:#2e6b3f; --bad:#9a3b2a;
+  --dark:#221f19; --lamp:#f2c14e; --lampoff:#3a3529; --fig:#23507a; --gnd:#ebe5d8; --neutral:#a89f8c;
+  --display:"Libre Caslon Text", Georgia, serif; --body:"Source Sans 3", "Segoe UI", sans-serif; --mono:"IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#16140f; --paper:#1f1c16; --ink:#ece6da; --muted:#a79f90; --line:#39342a; --accent:#7fb0dd; --accent2:#e08a73; --soft:#2a261e; --ok:#7fc48f; --bad:#e08a73;
+  --dark:#0e0d0a; --lamp:#f6cf6a; --lampoff:#2a271f; --fig:#7fb0dd; --gnd:#2a261e; --neutral:#5e574a; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#16140f; --paper:#1f1c16; --ink:#ece6da; --muted:#a79f90; --line:#39342a; --accent:#7fb0dd; --accent2:#e08a73; --soft:#2a261e; --ok:#7fc48f; --bad:#e08a73;
+  --dark:#0e0d0a; --lamp:#f6cf6a; --lampoff:#2a271f; --fig:#7fb0dd; --gnd:#2a261e; --neutral:#5e574a; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55}
+.wrap{max-width:1000px;margin:0 auto;padding-inline:16px;padding-block:28px 60px;display:grid;gap:26px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent2)}
+h1{font-family:var(--display);font-size:clamp(30px,5.4vw,50px);margin:.1em 0 .2em;line-height:1.1;text-wrap:balance}
+h2{font-family:var(--display);font-size:24px;margin:0 0 .2em}
+.lede{max-width:64ch;color:var(--muted);margin:0}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:14px}
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:22px;align-items:start}
+@media (max-width:720px){.two{grid-template-columns:1fr}}
+.note{font-size:14px;color:var(--muted);max-width:62ch;margin:0}
+.what{border-top:1px dashed var(--line);padding-top:10px;font-size:15px;max-width:70ch;margin:0}
+.what b{font-family:var(--mono);font-weight:500;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--accent2)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button.btn{font:600 15px var(--body);background:var(--accent);color:var(--paper);border:0;border-radius:8px;padding:10px 16px;cursor:pointer}
+button.btn.ghost{background:transparent;border:1px solid var(--accent);color:var(--accent)}
+button.btn:focus-visible,button.tog:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+button.tog{font:600 14px var(--body);background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer}
+button.tog:hover{border-color:var(--accent)}
+button.tog[aria-pressed="true"]{background:var(--accent);color:var(--paper);border-color:var(--accent)}
+canvas{width:100%;height:auto;display:block;border-radius:10px}
+#phi{background:var(--dark)}
+#field{background:var(--soft);border:1px solid var(--line)}
+#kan{background:var(--paper);border:1px solid var(--line)}
+label{font-weight:600;font-size:14px;display:grid;gap:4px}
+label .v{font-family:var(--mono);font-weight:400;color:var(--accent)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.read{font-family:var(--display);font-style:italic;color:var(--accent);min-height:1.5em;margin:0}
+.big{font-family:var(--display);font-size:30px;color:var(--accent);line-height:1.1}
+.stats{display:flex;gap:22px;flex-wrap:wrap}
+.stats small{display:block;font-family:var(--mono);font-size:12px;color:var(--muted)}
+.rubin{width:100%;max-width:420px;margin:0 auto;display:block;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.rubin .vase{fill:var(--neutral)}.rubin .face{fill:var(--neutral)}
+.rubin[data-mode="vase"] .vase{fill:var(--fig)}.rubin[data-mode="vase"] .face{fill:var(--gnd)}
+.rubin[data-mode="faces"] .face{fill:var(--fig)}.rubin[data-mode="faces"] .vase{fill:var(--gnd)}
+.rubin[data-mode="neutral"] .vase{fill:var(--paper)}.rubin[data-mode="neutral"] .face{fill:var(--ink)}
+.rubin .vase,.rubin .face{transition:fill .35s}
+@media (prefers-reduced-motion: reduce){.rubin .vase,.rubin .face{transition:none}}
+.cq{display:grid;gap:8px;padding:14px 0;border-top:1px dashed var(--line)}
+.cq p{margin:0;font-weight:600}
+.cq .pic{width:100%;max-width:360px;height:auto;display:block;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+.cq .opts{display:flex;flex-wrap:wrap;gap:8px}
+.cq .opts button{font:15px var(--body);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;color:var(--ink)}
+.cq .opts button:hover{border-color:var(--accent)}
+.cq .opts button:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+.cq .opts button.right{border-color:var(--ok);color:var(--ok);font-weight:600}
+.cq .opts button.wrong{border-color:var(--bad);color:var(--bad)}
+.cq .fb{font-size:14px;color:var(--muted);min-height:1.2em}
+footer{font-size:13px;color:var(--muted)}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">PSYN 316 · Ch. 14 · Gestalt psychology &nbsp;·&nbsp; also PSYN 101 · Ch. 4 · Perception</div>
+  <h1>Gestalt Lab</h1>
+  <p class="lede">Your eyes take in dots, edges, and patches of color. You see objects, groups, and motion. The Gestalt psychologists argued that the jump from one to the other is not learned or reasoned out. It is built into how perception works. Every demo on this page shows your brain adding something that is not on the screen.</p>
+</header>
+
+<section class="card" aria-labelledby="h-phi">
+  <h2 id="h-phi">1. Two lights, one motion</h2>
+  <p class="note">Two lamps blink in turn. Nothing on this screen ever moves. Drag the slider to change the gap between one lamp going off and the other coming on, and watch what you see.</p>
+  <div class="two">
+    <canvas id="phi" width="600" height="220" aria-label="Two lamps flashing alternately on a dark field"></canvas>
+    <div style="display:grid;gap:14px;align-content:start">
+      <label for="isi">Gap between flashes <span class="v" id="isiV">60 ms</span>
+        <input id="isi" type="range" min="0" max="400" step="10" value="60" aria-label="Gap between flashes in milliseconds"></label>
+      <label for="dur">How long each lamp stays on <span class="v" id="durV">120 ms</span>
+        <input id="dur" type="range" min="40" max="400" step="10" value="120" aria-label="Lamp on-time in milliseconds"></label>
+      <p class="read" id="phiRead" aria-live="polite">Most people see one light jumping back and forth.</p>
+      <div class="row"><button class="btn ghost" id="phiPause" aria-pressed="false">Pause</button></div>
+      <p class="note">Rough guide. Near 0 ms both lamps look on at once. Around 30 to 100 ms one lamp seems to move. Past about 200 ms you see two lamps blinking in turn. The exact numbers depend on distance, brightness, and your screen's refresh rate.</p>
+    </div>
+  </div>
+  <p class="what"><b>What happened:</b> in 1912 Max Wertheimer published experiments on exactly this, using a tachistoscope (a device that shows images for controlled fractions of a second). Two stationary stimuli shown one after the other, with the right gap, produced a clear experience of movement. He called the pure movement experience the phi phenomenon. His point was that the motion cannot be assembled out of the parts, because no part moves. The experience of the whole comes first. That paper is usually taken as the start of Gestalt psychology, and every movie and animated sign you have ever watched runs on the same effect.</p>
+</section>
+
+<section class="card" aria-labelledby="h-grp">
+  <h2 id="h-grp">2. Grouping: how dots become groups</h2>
+  <p class="note">Start with a plain grid of dots. Pick a principle and the dots rearrange. Notice how quickly you stop seeing 48 dots and start seeing rows, columns, teams, or shapes.</p>
+  <div class="row" role="group" aria-label="Grouping principle" id="togs">
+    <button class="tog" data-mode="none" aria-pressed="true" id="tgNone">Plain grid</button>
+    <button class="tog" data-mode="prox" aria-pressed="false" id="tgProx">Proximity</button>
+    <button class="tog" data-mode="color" aria-pressed="false" id="tgColor">Similarity (color)</button>
+    <button class="tog" data-mode="shape" aria-pressed="false" id="tgShape">Similarity (shape)</button>
+    <button class="tog" data-mode="fate" aria-pressed="false" id="tgFate">Common fate</button>
+    <button class="tog" data-mode="closure" aria-pressed="false" id="tgClosure">Closure</button>
+    <button class="tog" data-mode="cont" aria-pressed="false" id="tgCont">Continuity</button>
+  </div>
+  <div class="two">
+    <canvas id="field" width="600" height="360" aria-label="A field of dots that rearrange to show a grouping principle"></canvas>
+    <div style="display:grid;gap:10px;align-content:start">
+      <div class="big" id="grpTitle">Plain grid</div>
+      <p class="note" id="grpText">Even spacing, same color, same shape. You probably see rows and columns equally, or a single block. Nothing is pulling the dots into groups.</p>
+    </div>
+  </div>
+  <p class="what"><b>What happened:</b> the dots never changed what they are. Only the relationships between them changed, and your perception of "what goes with what" flipped instantly, without effort. Wertheimer listed these principles in 1923: things that are close together, look alike, move together, form a smooth line, or nearly close a shape get grouped. You did not decide to group them. You could not stop yourself if you tried.</p>
+</section>
+
+<section class="card" aria-labelledby="h-fg">
+  <h2 id="h-fg">3. Figure and ground</h2>
+  <p class="note">A vase, or two faces in profile? The drawing has one boundary. Whichever side you assign it to becomes the figure, and the other side melts into background. Use the buttons to push it one way or the other, then set it back to neutral and try to see both at once.</p>
+  <div class="two">
+    <svg class="rubin" id="rubin" data-mode="neutral" viewBox="0 0 320 320" role="img" aria-label="Reversible figure: a vase in the middle, or two faces in profile looking at each other">
+      <rect x="0" y="0" width="320" height="320" fill="var(--paper)"/>
+      <path class="face" id="faceL" d=""/>
+      <path class="face" id="faceR" d=""/>
+      <path class="vase" id="vase" d=""/>
+    </svg>
+    <div style="display:grid;gap:12px;align-content:start">
+      <div class="row" role="group" aria-label="Tint the figure">
+        <button class="tog" id="fgVase" aria-pressed="false">Tint the vase</button>
+        <button class="tog" id="fgFaces" aria-pressed="false">Tint the faces</button>
+        <button class="tog" id="fgNeutral" aria-pressed="true">Neutral</button>
+      </div>
+      <p class="read" id="fgRead" aria-live="polite">Neutral. The boundary belongs to whichever side wins.</p>
+      <p class="note">Edgar Rubin, a Danish psychologist, made this figure famous around 1915. His rule: the figure has a shape and seems in front; the ground has no shape and seems to continue behind. The line between them belongs to the figure. That is why you can see the vase or the faces, and why you cannot see both at the same instant.</p>
+    </div>
+  </div>
+  <p class="what"><b>What happened:</b> the pixels did not change when the tint did. What changed was which region got to own the edge. Once the vase owns it, the faces stop being faces and turn into empty space. Perception organizes the scene into a thing and a background before you are aware of anything at all, and it will re-organize when the evidence tips.</p>
+</section>
+
+<section class="card" aria-labelledby="h-whole">
+  <h2 id="h-whole">4. The whole is different from the sum of its parts</h2>
+  <p class="note">Three discs, each with a wedge cut out. Line the wedges up and a white triangle appears, brighter than the page, with edges you can almost trace. Rotate the wedges and it is gone. Nothing in any disc is a triangle.</p>
+  <div class="two">
+    <canvas id="kan" width="600" height="380" aria-label="Three notched discs that form an illusory triangle when the notches line up"></canvas>
+    <div style="display:grid;gap:14px;align-content:start">
+      <label for="rot">Rotate the notches <span class="v" id="rotV">0°</span>
+        <input id="rot" type="range" min="0" max="180" step="2" value="0" aria-label="Rotation of the notches in degrees"></label>
+      <p class="read" id="kanRead" aria-live="polite">The triangle is there. Its edges are not.</p>
+      <p class="note">This figure is named for Gaetano Kanizsa, who studied it in the 1950s. The triangle has no drawn edges, but most people report seeing them, and even report the inside as whiter than the outside.</p>
+    </div>
+  </div>
+  <p class="what"><b>What happened:</b> this is the Gestalt slogan in one picture. Add up the parts (three notched discs) and you get three notched discs. Perception gives you a triangle sitting on top of three whole circles, because that is the simplest arrangement that explains the pattern. Kurt Koffka, one of the founders, objected to the popular phrasing "the whole is more than the sum of its parts." His version (paraphrased) was that the whole is something <i>different</i> from the sum. The triangle is not an extra piece added to the discs. It is a different thing than the discs. The same idea explains why a melody is still the same melody in a different key: every note changes, and the whole stays.</p>
+</section>
+
+<section class="card" aria-labelledby="h-check">
+  <h2 id="h-check">Check yourself</h2>
+  <p class="note">Not graded. Each picture shows something from everyday life. Name the grouping principle doing the work, then read the feedback.</p>
+  <div id="quiz"></div>
+  <p class="note" style="margin-top:8px"><b>For your post:</b> describe one place in your own life where your brain grouped things that were not really together: two strangers you took for a couple, a shape you saw in a ceiling, a sound you heard as a word. Name the principle that did it.</p>
+</section>
+<footer>Built for PSYN 316 and PSYN 101, Dr. Kulic. Nothing here leaves your browser.</footer>
+</div>
+
+<script>
+(function(){
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id);
+const ease=(c,g,k)=>c+(g-c)*(reduce?1:k);
+
+/* ---------- 1. phi ---------- */
+const pc=$('phi'),px=pc.getContext('2d'),isi=$('isi'),dur=$('dur');let phiPaused=false,phase=0,phaseStart=performance.now();
+function phiDescribe(){const g=+isi.value;$('isiV').textContent=g+' ms';$('durV').textContent=dur.value+' ms';
+  $('phiRead').textContent=g<=20?'With almost no gap, many people see both lamps flickering at once.':g<=100?'Most people see one light jumping back and forth.':g<=200?'Getting weaker. Motion comes and goes.':'Most people see two separate lamps, blinking in turn.'}
+isi.oninput=phiDescribe;dur.oninput=phiDescribe;phiDescribe();
+$('phiPause').onclick=()=>{phiPaused=!phiPaused;$('phiPause').setAttribute('aria-pressed',String(phiPaused));$('phiPause').textContent=phiPaused?'Resume':'Pause'};
+function drawPhi(now){
+  const W=pc.width,H=pc.height,on=+dur.value,gap=+isi.value;
+  if(!phiPaused){const el=now-phaseStart;const len=phase%2===0?on:gap;if(el>=len){phase=(phase+1)%4;phaseStart=now}}
+  const aOn=phase===0,bOn=phase===2;
+  px.clearRect(0,0,W,H);
+  [[W*.3,aOn],[W*.7,bOn]].forEach(([x,o])=>{
+    px.beginPath();px.arc(x,H/2,34,0,7);px.fillStyle=o?css('--lamp'):css('--lampoff');px.fill();
+    if(o){px.beginPath();px.arc(x,H/2,48,0,7);px.fillStyle=css('--lamp');px.globalAlpha=.25;px.fill();px.globalAlpha=1}
+    px.strokeStyle=css('--muted');px.lineWidth=1.5;px.beginPath();px.arc(x,H/2,36,0,7);px.stroke()});
+  px.font='12px '+css('--mono');px.fillStyle=css('--muted');px.textAlign='center';px.fillText('A',W*.3,H-18);px.fillText('B',W*.7,H-18);
+  px.textAlign='left';px.fillText(phiPaused?'paused':'gap '+gap+' ms · on '+on+' ms',14,22);
+}
+
+/* ---------- 2. grouping ---------- */
+const fc=$('field'),fx=fc.getContext('2d');const COLS=8,ROWS=6,FW=fc.width,FH=fc.height;
+const dots=[];for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)dots.push({c,r,x:0,y:0,tx:0,ty:0,col:0,tcol:0,sq:0,tsq:0,fate:0,s:1,ts:1});
+let mode='none',modeT=0;
+const GT={
+ none:['Plain grid','Even spacing, same color, same shape. You probably see rows and columns equally, or a single block. Nothing is pulling the dots into groups.'],
+ prox:['Proximity','Same dots, but columns now sit in pairs. You see four vertical strips, not eight columns. Whatever is closer together belongs together.'],
+ color:['Similarity (color)','The spacing is even again, but alternate rows changed color. Now you see six horizontal stripes. Things that look alike get grouped, even across equal distances.'],
+ shape:['Similarity (shape)','Same colors, even spacing, but alternate columns are squares. Now the columns win. Shape works the same way color does.'],
+ fate:['Common fate','Even grid, one color, one shape. But a diagonal band of dots bobs up and down together. Anything that moves together is seen as one unit, which is how you spot a flock of birds against the sky.'],
+ closure:['Closure','The dots arrange along a circle with four gaps. You see a circle, not four arcs. Perception closes gaps to complete a familiar shape.'],
+ cont:['Continuity','The dots line up along two smooth paths that cross. You see one wave crossing one straight line, even though the dots could just as well be read as six short pieces that meet at the crossings. The eye follows the smoothest path.']};
+function layout(m){
+  const gx=(c)=>70+c*(FW-140)/(COLS-1),gy=(r)=>50+r*(FH-100)/(ROWS-1);
+  dots.forEach((d,i)=>{d.tx=gx(d.c);d.ty=gy(d.r);d.tcol=0;d.tsq=0;d.fate=0;d.ts=1;
+    if(m==='prox'){const pair=Math.floor(d.c/2),side=d.c%2;d.tx=90+pair*(FW-180)/3+(side?20:-20)}
+    if(m==='color')d.tcol=d.r%2;
+    if(m==='shape')d.tsq=d.c%2;
+    if(m==='fate')d.fate=(d.c-d.r===1||d.c-d.r===2)?1:0;
+    if(m==='closure'){const a=i/dots.length*Math.PI*2,gapq=(i%12)<3;d.tx=FW/2+130*Math.cos(a);d.ty=FH/2+130*Math.sin(a);d.ts=gapq?0:1}
+    if(m==='cont'){if(i<24){const t=i/23;d.tx=60+t*(FW-120);d.ty=FH/2+95*Math.sin(t*Math.PI*2)}else{const t=(i-24)/23;d.tx=60+t*(FW-120);d.ty=FH/2}}
+  });
+}
+layout('none');dots.forEach(d=>{d.x=d.tx;d.y=d.ty});
+document.querySelectorAll('#togs .tog').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;modeT=performance.now();document.querySelectorAll('#togs .tog').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));layout(mode);$('grpTitle').textContent=GT[mode][0];$('grpText').textContent=GT[mode][1]});
+function drawField(now){
+  fx.clearRect(0,0,FW,FH);const t=(now-modeT)/1000;
+  dots.forEach(d=>{d.x=ease(d.x,d.tx,.1);d.y=ease(d.y,d.ty,.1);d.col=ease(d.col,d.tcol,.12);d.sq=ease(d.sq,d.tsq,.12);d.s=ease(d.s,d.ts,.12);
+    const bob=d.fate?(reduce?10:Math.sin(t*2.2)*16):0;
+    if(d.s<.02)return;
+    const c1=css('--accent'),c2=css('--accent2');fx.fillStyle=d.col>.5?c2:c1;fx.globalAlpha=Math.min(1,d.s);
+    const r=9*Math.max(0,d.s);
+    if(d.sq>.5){fx.fillRect(d.x-r,d.y+bob-r,r*2,r*2)}else{fx.beginPath();fx.arc(d.x,d.y+bob,r,0,7);fx.fill()}
+    fx.globalAlpha=1});
+}
+
+/* ---------- 3. Rubin vase ---------- */
+/* right edge of the vase as a face profile looking left (x = offset from centre, y down the page) */
+const prof=[[88,8],[76,22],[62,44],[54,70],[50,92],[58,104],[44,116],[30,130],[40,142],[36,154],[48,164],[40,176],[50,190],[64,208],[82,232],[90,256],[84,280],[98,300],[106,312]];
+function catmull(pts){let d='M'+pts[0][0]+' '+pts[0][1];for(let i=0;i<pts.length-1;i++){const p0=pts[Math.max(0,i-1)],p1=pts[i],p2=pts[i+1],p3=pts[Math.min(pts.length-1,i+2)];
+  const c1=[p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6],c2=[p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6];d+=' C'+c1.map(v=>v.toFixed(1)).join(' ')+' '+c2.map(v=>v.toFixed(1)).join(' ')+' '+p2[0]+' '+p2[1]}return d}
+const CX=160;const right=prof.map(([x,y])=>[CX+x,y]),left=prof.map(([x,y])=>[CX-x,y]);
+const rightUp=right.slice().reverse();
+$('vase').setAttribute('d',catmull(left)+' L'+right[right.length-1].join(' ')+' '+catmull(rightUp).replace(/^M[^C]*/,'')+' Z');
+$('faceL').setAttribute('d','M0 0 L'+left[0].join(' ')+' '+catmull(left).replace(/^M[^C]*/,'')+' L0 320 Z');
+$('faceR').setAttribute('d','M320 0 L'+right[0].join(' ')+' '+catmull(right).replace(/^M[^C]*/,'')+' L320 320 Z');
+const FG={vase:'The vase is the figure. The faces are gone; that is just background now.',faces:'Two faces are the figure. The vase is gone; that is just the space between them.',neutral:'Neutral. The boundary belongs to whichever side wins.'};
+[['fgVase','vase'],['fgFaces','faces'],['fgNeutral','neutral']].forEach(([id,m])=>$(id).onclick=()=>{$('rubin').dataset.mode=m;['fgVase','fgFaces','fgNeutral'].forEach(x=>$(x).setAttribute('aria-pressed',String(x===id)));$('fgRead').textContent=FG[m]});
+
+/* ---------- 4. Kanizsa ---------- */
+const kc=$('kan'),kx=kc.getContext('2d'),rot=$('rot');let rotCur=0;
+rot.oninput=()=>{const v=+rot.value;$('rotV').textContent=v+'°';$('kanRead').textContent=v<12?'The triangle is there. Its edges are not.':v<50?'Fading. The wedges no longer agree on one shape.':'Gone. Three notched discs, nothing more.'};
+function drawKan(){
+  const W=kc.width,H=kc.height,cx=W/2,cy=H/2+18,R=112,rad=64;rotCur=ease(rotCur,+rot.value,.15);
+  kx.clearRect(0,0,W,H);
+  const pts=[0,1,2].map(i=>{const a=-Math.PI/2+i*Math.PI*2/3;return [cx+R*Math.cos(a),cy+R*Math.sin(a),a]});
+  pts.forEach(([x,y,a])=>{
+    /* the notch is a 60° wedge that points at the triangle's centre, then rotated by the slider */
+    const toward=a+Math.PI+rotCur*Math.PI/180;
+    kx.beginPath();kx.moveTo(x,y);kx.arc(x,y,rad,toward+Math.PI/6,toward-Math.PI/6+Math.PI*2);kx.closePath();kx.fillStyle=css('--ink');kx.fill();
+  });
+  kx.font='12px '+css('--mono');kx.fillStyle=css('--muted');kx.textAlign='center';kx.fillText('notches turned '+Math.round(rotCur)+'°',cx,H-14);
+}
+
+/* ---------- check yourself ---------- */
+const NS='http://www.w3.org/2000/svg';
+const PICS={
+ band:`<g fill="var(--ink)">${[0,1,2,3,4,5].map(i=>`<g transform="translate(${40+i*46} 60)"><circle r="8"/><rect x="-7" y="10" width="14" height="26" rx="3"/><line x1="-14" y1="14" x2="-7" y2="30" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/><line x1="14" y1="14" x2="7" y2="30" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/><line x1="-5" y1="36" x2="-12" y2="58" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/><line x1="5" y1="36" x2="12" y2="58" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/></g>`).join('')}</g><text x="180" y="132" text-anchor="middle" font-family="var(--mono)" font-size="11" fill="var(--muted)">six players stepping in time, same direction</text>`,
+ jerseys:`${[[40,40,'a'],[90,70,'b'],[140,38,'a'],[70,110,'b'],[200,90,'a'],[250,50,'b'],[300,100,'a'],[170,120,'b'],[280,130,'b'],[120,95,'a']].map(([x,y,t])=>`<g transform="translate(${x} ${y})"><circle r="7" fill="var(--ink)"/><rect x="-9" y="9" width="18" height="20" rx="4" fill="${t==='a'?'var(--accent)':'var(--accent2)'}"/></g>`).join('')}<text x="180" y="156" text-anchor="middle" font-family="var(--mono)" font-size="11" fill="var(--muted)">two teams, all mixed up on the field</text>`,
+ ring:`<g fill="none" stroke="var(--accent)" stroke-width="16" stroke-linecap="round">${[0,1,2,3,4].map(i=>{const a0=i*72*Math.PI/180+.22,a1=(i+1)*72*Math.PI/180-.22;const x0=180+50*Math.cos(a0),y0=76+50*Math.sin(a0),x1=180+50*Math.cos(a1),y1=76+50*Math.sin(a1);return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A50 50 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}"/>`}).join('')}</g><text x="180" y="156" text-anchor="middle" font-family="var(--mono)" font-size="11" fill="var(--muted)">a company logo made of five separate arcs</text>`,
+ roads:`<path d="M20 130 C120 130 160 30 340 30" fill="none" stroke="var(--ink)" stroke-width="10"/><path d="M20 30 C120 30 160 130 340 130" fill="none" stroke="var(--ink)" stroke-width="10"/><path d="M20 130 C120 130 160 30 340 30 M20 30 C120 30 160 130 340 130" fill="none" stroke="var(--paper)" stroke-width="2" stroke-dasharray="10 8"/><text x="180" y="156" text-anchor="middle" font-family="var(--mono)" font-size="11" fill="var(--muted)">two roads seen from above</text>`,
+ arrow:`<rect x="60" y="30" width="90" height="100" fill="var(--ink)"/><rect x="200" y="30" width="60" height="100" fill="var(--ink)"/><polygon points="150,30 200,80 150,130" fill="var(--ink)"/><polygon points="150,55 175,80 150,105" fill="var(--paper)"/><polygon points="120,55 150,55 150,105 120,105" fill="var(--paper)"/><text x="180" y="156" text-anchor="middle" font-family="var(--mono)" font-size="11" fill="var(--muted)">a logo. look at the light shape between the dark ones</text>`,
+ lights:`${[0,1].map(i=>`<rect x="${40+i*200}" y="20" width="60" height="120" rx="10" fill="var(--ink)"/>${[0,1,2].map(j=>`<circle cx="${70+i*200}" cy="${42+j*38}" r="13" fill="${j===2?'var(--accent2)':'var(--soft)'}"/>`).join('')}`).join('')}<text x="180" y="156" text-anchor="middle" font-family="var(--mono)" font-size="11" fill="var(--muted)">six lamps at an intersection</text>`};
+const OPTS=['Proximity','Similarity','Closure','Continuity','Common fate','Figure-ground'];
+const CQ=[
+ ['A marching band. You see one line of players, even though each one is a separate person.','band',4,'Common fate. They move together in step, so they group as one unit. If one player turned and walked the other way, they would instantly become "the rest" and "that one."'],
+ ['A pickup game. You can pick out your team at a glance, even with everyone scattered.','jerseys',1,'Similarity. The jerseys share a color, so the players group across distance. Proximity is working against you here and similarity still wins.'],
+ ['A logo made of arcs. You read it as one ring.','ring',2,'Closure. The gaps are real, but perception closes them into a circle. Logo designers use this constantly because a closed shape looks finished.'],
+ ['Two roads crossing on a map. You see two smooth roads, not four dead ends meeting in the middle.','roads',3,'Continuity. Each road follows the smoothest path through the crossing. Nothing on the drawing says which branch continues into which. Your eye decides.'],
+ ['A logo with a hidden arrow. Most people do not see it until it is pointed out. Then they cannot unsee it.','arrow',5,'Figure-ground. At first the dark shapes are the figure and the light gap is ground. Once the arrow becomes figure, the boundary flips to belong to it.'],
+ ['Six lamps at an intersection. You see two traffic signals, not six lights.','lights',0,'Proximity. Three lamps in a housing sit close together, far from the other three. Closeness makes them one object each.']];
+const qz=$('quiz');
+CQ.forEach(([q,pic,a,fb],i)=>{const d=document.createElement('div');d.className='cq';
+  d.innerHTML=`<p>${i+1}. ${q}</p><svg class="pic" viewBox="0 0 360 165" role="img" aria-label="Illustration for question ${i+1}">${PICS[pic]}</svg><div class="opts" role="group" aria-label="Check question ${i+1}"></div><div class="fb" aria-live="polite"></div>`;
+  const o=d.querySelector('.opts');OPTS.forEach((t,j)=>{const b=document.createElement('button');b.id=`c${i}o${j}`;b.textContent=t;b.onclick=()=>{o.querySelectorAll('button').forEach(x=>x.className='');b.className=j===a?'right':'wrong';if(j!==a)o.children[a].className='right';d.querySelector('.fb').textContent=(j===a?'Yes. ':'Not quite. ')+fb};o.appendChild(b)});qz.appendChild(d)});
+
+/* ---------- loop ---------- */
+(function loop(now){drawPhi(now);drawField(now);drawKan();requestAnimationFrame(loop)})(performance.now());
+})();
+</script>
+
+</body></html>

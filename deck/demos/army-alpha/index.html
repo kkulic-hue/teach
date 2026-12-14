@@ -1,0 +1,355 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Army Alpha Test</title>
+<style>
+/* Layout: 243 lab bench. Panel 1 is the timed test booklet, panel 2 the reveal + score chart, panel 3 a timeline instrument. */
+:root{
+  --bg:#f4f3ef; --panel:#ffffff; --ink:#1c1a15; --muted:#645f54; --line:#dcd8cf;
+  --accent:#8a5a12; --accent2:#2f6f8f; --bad:#b83a2a; --good:#2b7a4b; --soft:#efe9dc;
+  --display:"Archivo", "Helvetica Neue", Arial, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#15130f; --panel:#1e1b16; --ink:#ece7db; --muted:#a59e8f; --line:#3a3428;
+  --accent:#e0a84a; --accent2:#6fb6d8; --bad:#f07a63; --good:#5fc78c; --soft:#2a261e; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#15130f; --panel:#1e1b16; --ink:#ece7db; --muted:#a59e8f; --line:#3a3428;
+  --accent:#e0a84a; --accent2:#6fb6d8; --bad:#f07a63; --good:#5fc78c; --soft:#2a261e; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--display);line-height:1.5}
+.wrap{max-width:1040px;margin:0 auto;padding-inline:16px;padding-block:28px 60px;display:grid;gap:28px}
+header h1{font-size:clamp(28px,5vw,44px);font-weight:800;letter-spacing:-.02em;margin:0;text-wrap:balance}
+header p{color:var(--muted);max-width:64ch;margin:.4em 0 0}
+.tag{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+section.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;display:grid;gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px}
+@media (max-width:760px){.grid2{grid-template-columns:1fr}}
+h2{margin:0 0 4px;font-size:22px;letter-spacing:-.01em}
+h3{margin:0;font-size:16px}
+.panel p{margin:.3em 0;max-width:62ch}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+canvas{width:100%;height:auto;display:block;border-radius:10px;background:var(--soft)}
+.ctrl{display:grid;gap:14px;align-content:start}
+.readout{font-family:var(--mono);font-size:40px;font-weight:600;color:var(--accent);line-height:1;font-variant-numeric:tabular-nums}
+.readout small{font-size:13px;color:var(--muted);display:block;margin-top:6px;font-weight:400}
+.pill{display:inline-block;font-family:var(--mono);font-size:12px;padding:3px 9px;border-radius:99px;background:var(--soft);color:var(--ink)}
+.pill.cult{color:var(--bad)}
+button{font:600 14px var(--display);background:var(--accent);color:var(--panel);border:0;border-radius:8px;padding:10px 14px;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+/* booklet */
+.booklet{border:1px solid var(--line);border-radius:12px;background:var(--soft);padding:16px;display:grid;gap:12px;min-height:240px;align-content:start;align-self:start}
+.timer{height:14px;border-radius:7px;background:var(--panel);border:1px solid var(--line);overflow:hidden;position:relative}
+.timer i{position:absolute;left:0;top:0;bottom:0;background:var(--accent);width:100%}
+.timer.low i{background:var(--bad)}
+.tline{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;color:var(--muted)}
+.item{display:grid;gap:10px}
+.item .sub{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent2)}
+.item .stem{font-size:20px;font-weight:600;line-height:1.35}
+.item .stem.mono{font-family:var(--mono);letter-spacing:.12em}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts button{background:var(--panel);color:var(--ink);font-weight:400;border:1px solid var(--line);padding:9px 13px}
+.opts button.right{background:var(--good);color:var(--panel);border-color:var(--good)}
+.opts button.wrong{background:var(--bad);color:var(--panel);border-color:var(--bad)}
+.shapes{display:flex;gap:14px;align-items:center}
+.shapes span{display:inline-block;width:30px;height:30px;border:2px solid var(--ink)}
+.shapes span.c{border-radius:50%}
+.fb{font-size:14px;color:var(--muted);min-height:1.4em}
+.review{display:grid;gap:6px;font-size:14px}
+.review div{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:baseline;border-bottom:1px solid var(--line);padding:5px 0}
+.review .ok{color:var(--good);font-weight:600}.review .no{color:var(--bad);font-weight:600}
+.review .tp{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:right;white-space:nowrap}
+.hidden{display:none}
+
+/* timeline */
+.tl{position:relative;padding:36px 0 56px;margin:0 8px}
+.tl .track{position:absolute;left:0;right:0;top:50%;height:4px;background:var(--line);border-radius:2px;overflow:hidden}
+.tl .track i{display:block;height:100%;width:0;background:var(--accent);transition:width 2.4s ease-out}
+.tl.on .track i{width:100%}
+.dot{position:absolute;top:50%;transform:translate(-50%,-50%) scale(0);width:20px;height:20px;border-radius:50%;background:var(--panel);border:4px solid var(--accent);padding:0;cursor:pointer;transition:transform .35s cubic-bezier(.34,1.56,.64,1),background .2s}
+.tl.on .dot{transform:translate(-50%,-50%) scale(1)}
+.dot.sel{background:var(--accent);transform:translate(-50%,-50%) scale(1.35)}
+.dot b{position:absolute;left:50%;transform:translateX(-50%);font:600 12px var(--mono);color:var(--ink);white-space:nowrap;top:-30px}
+.dot span{position:absolute;left:50%;transform:translateX(-50%);font:12px var(--display);color:var(--muted);white-space:nowrap;top:26px;max-width:90px;white-space:normal;text-align:center;line-height:1.2;width:90px}
+.dot:nth-child(odd) span{top:26px}
+.dot:nth-child(even) span{top:auto;bottom:26px}
+.dot:nth-child(even) b{top:auto;bottom:-30px}
+.tlcard{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--soft);min-height:96px;display:grid;gap:4px}
+.tlcard .yr{font-family:var(--mono);font-size:26px;font-weight:600;color:var(--accent)}
+@media (max-width:640px){.dot span{width:60px;font-size:10px}.dot b{font-size:11px}}
+
+/* quiz */
+.quiz{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;display:grid;gap:18px}
+.q{display:grid;gap:8px}
+.q b{font-weight:600}
+.q .opts button{background:var(--soft);border-color:var(--soft)}
+.q .opts button.right{background:var(--good);color:var(--panel);border-color:var(--good)}
+.q .opts button.wrong{background:var(--bad);color:var(--panel);border-color:var(--bad)}
+.post{border-left:4px solid var(--accent2);padding:8px 14px;background:var(--soft);border-radius:0 10px 10px 0}
+footer{font-size:13px;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="tag">PSYN 243 · Unit 1 · The nature and history of testing</div>
+  <h1>Take the 1917 Army Test</h1>
+  <p>In World War I the U.S. Army gave group intelligence tests to about 1.75 million recruits: the Army Alpha for men who could read English, and the pictorial Army Beta for men who could not. Take a short timed test written in the style of the Alpha, then see what your score does and does not mean.</p>
+</header>
+
+<section class="panel" aria-labelledby="t1">
+  <div>
+    <h2 id="t1">1. The test</h2>
+    <p class="muted small">Twelve items, two minutes. Each item is <b>modeled on</b> one of the eight Alpha subtests; none is a reproduction. The examiner read directions aloud and the whole room worked against the clock. Answer fast. Skipped items count as wrong.</p>
+  </div>
+  <div class="grid2">
+    <div class="booklet" id="booklet">
+      <div class="tline"><span id="prog">Ready</span><span id="clock">2:00</span></div>
+      <div class="timer" id="timer" role="progressbar" aria-label="Time remaining" aria-valuemin="0" aria-valuemax="120" aria-valuenow="120"><i id="tbar"></i></div>
+      <div class="item" id="itemBox">
+        <div class="sub">Sample · Following directions</div>
+        <div class="stem">When the examiner says "go", click the circle. Do nothing else.</div>
+        <div class="shapes" aria-hidden="true"><span class="c"></span><span></span><span class="c"></span></div>
+        <div class="opts"><button disabled>Circle</button><button disabled>Square</button></div>
+      </div>
+      <div class="row"><button id="start">Begin the test</button><button class="ghost hidden" id="again">Take it again</button></div>
+    </div>
+    <div class="ctrl">
+      <div class="readout" id="score">– / 12<small id="grade">Army-style letter grade appears here</small></div>
+      <p class="muted small">The real Alpha had 212 items across 8 subtests, with a few minutes per subtest. Recruits were sorted into letter grades from A down to E, and those grades were used to help decide who was fit for officer training and who was assigned to labor battalions.</p>
+      <div class="review" id="review" aria-live="polite"></div>
+    </div>
+  </div>
+  <p class="muted small" id="what1"><b>What happened:</b> You just took a speeded group test with a stranger's instructions and no chance to ask questions. That format, not the items alone, was the Army's invention: one examiner, hundreds of men, pencils, and a stopwatch.</p>
+</section>
+
+<section class="panel" aria-labelledby="t2">
+  <div>
+    <h2 id="t2">2. What the scores were used to say</h2>
+    <p class="muted small">Four of your twelve items were "general information" questions about American brands, ballplayers, and ads from the 1910s. The chart splits your score into the reasoning items and those culture-bound items.</p>
+  </div>
+  <div class="grid2">
+    <div><canvas id="chart" width="640" height="360" aria-label="Bar chart comparing percent correct on reasoning items and on culture-bound items"></canvas></div>
+    <div class="ctrl">
+      <div class="readout" id="gap" style="font-size:30px">Take the test<small id="gapSub">to fill the chart</small></div>
+      <p class="small">A recruit who had gone through American schools and read the newspaper every day had seen Crisco ads and box scores. A recruit who arrived from Italy or Poland two years earlier, or who grew up on a farm with three years of schooling, had not. Both got the same "information" items, and both were timed.</p>
+      <p class="small">After the war, psychologists published the Army data broken down by the recruits' country of birth. Some argued the differences showed inborn differences in intelligence between national groups, and that argument was cited in the political debate leading to the Immigration Act of 1924, which set quotas favoring northern and western Europe. The data themselves pointed elsewhere: scores rose steadily with years lived in the United States and with years of schooling, and later critics showed that many men taking the Beta did not understand its pantomimed directions. The psychologist who wrote the best-known book making the hereditary argument publicly withdrew it in 1930.</p>
+    </div>
+  </div>
+  <p class="muted small"><b>What happened:</b> The Alpha measured reasoning <i>and</i> familiarity with American life <i>and</i> reading speed <i>and</i> schooling, all in one number. A single score cannot tell you which of those it is picking up. That is the first lesson of the course: a test is only as meaningful as the interpretation you can justify.</p>
+</section>
+
+<section class="panel" aria-labelledby="t3">
+  <div>
+    <h2 id="t3">3. Where the Alpha sits in the story</h2>
+    <p class="muted small">Six landmarks, in order (spacing is not to scale). Click a dot, or press Play to walk through them.</p>
+  </div>
+  <div class="tl" id="tl"><div class="track"><i></i></div></div>
+  <div class="tlcard" id="tlcard"><div class="yr">1884</div><h3>Galton's Anthropometric Laboratory</h3><p class="small muted" style="margin:0">Francis Galton opened a lab in London where visitors paid to have their reaction time, grip strength, hearing, and head size measured. He believed such measures would reflect mental ability. They did not correlate with school success, but the idea of measuring people in bulk and comparing them to a distribution stuck.</p></div>
+  <div class="row"><button id="play">Play</button><span class="muted small" id="playNote">Each dot is one turning point for the field.</span></div>
+  <p class="muted small"><b>What happened:</b> The Army test sits in the middle. Before it, testing was one child at a time with a trained examiner. After it, mass testing of adults with paper booklets became normal, and it spread to schools, colleges, and employers within a decade.</p>
+</section>
+
+<section class="quiz" aria-labelledby="t4">
+  <div><div class="tag">Check yourself · not graded</div><h2 id="t4">Four quick questions</h2></div>
+  <div class="q" data-a="1"><b>1. Army Beta was designed for recruits who…</b>
+    <div class="opts"><button>scored an A on Alpha</button><button>could not read English</button><button>were officers</button></div><div class="fb"></div></div>
+  <div class="q" data-a="2"><b>2. A question about which city made the Overland car mostly measures…</b>
+    <div class="opts"><button>reasoning ability</button><button>memory span</button><button>exposure to American culture</button></div><div class="fb"></div></div>
+  <div class="q" data-a="0"><b>3. Immigrants' Alpha scores rose with years spent in the United States. That pattern points to…</b>
+    <div class="opts"><button>language and schooling, not heredity</button><button>inborn national differences</button><button>a scoring error</button></div><div class="fb"></div></div>
+  <div class="q" data-a="1"><b>4. Which came first?</b>
+    <div class="opts"><button>Stanford-Binet</button><button>Binet-Simon scale</button><button>Wechsler-Bellevue</button></div><div class="fb"></div></div>
+  <div class="post"><b>For your post:</b> Describe a test, tryout, interview, or evaluation in your own life that measured the wrong thing. What did it claim to measure, what did it actually pick up, and who was disadvantaged?</div>
+</section>
+<footer>Built for PSYN 243, Dr. Kulic. Test items are modeled on the style of the 1917 Army Alpha; they are not the original items and produce no real score.</footer>
+</div>
+
+<script>
+(function(){
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id);
+
+/* ---------- items (modeled on Alpha subtests; not reproductions) ---------- */
+const ITEMS=[
+ {t:'Following directions',c:'r',q:'If a soldier has two arms, click the circle. If not, click the square.',shapes:true,o:['Circle','Square'],a:0},
+ {t:'Arithmetic',c:'r',q:'A company marched 8 miles a day for 5 days. How many miles did it march?',o:['13','35','40','45'],a:2},
+ {t:'Practical judgment',c:'r',q:'Why should a soldier keep his rifle clean? Because…',o:['it looks better','it will fire straight and not jam','the sergeant likes clean rifles'],a:1},
+ {t:'Same or opposite',c:'r',q:'Do these two words mean the same or the opposite? WET — DRY',o:['Same','Opposite'],a:1},
+ {t:'General information',c:'c',q:'The Overland car is made in',o:['Buffalo','Detroit','Flint','Toledo'],a:3,why:'Overland cars were built by Willys-Overland in Toledo, Ohio.'},
+ {t:'Disarranged sentence',c:'r',q:'Put the words in order. Is the sentence true or false? "grow trees on rivers"',o:['True','False'],a:1},
+ {t:'Number series',c:'r',q:'3   6   9   12   15   ?',mono:true,o:['16','17','18','21'],a:2},
+ {t:'General information',c:'c',q:'Crisco is a',o:['patent medicine','disinfectant','toothpaste','food product'],a:3,why:'Crisco shortening was introduced in 1911 and heavily advertised.'},
+ {t:'Arithmetic',c:'r',q:'If 24 men are divided into squads of 8, how many squads are there?',o:['2','3','4','6'],a:1},
+ {t:'Analogies',c:'r',q:'gun is to soldier as needle is to',o:['thread','tailor','cloth','pin'],a:1},
+ {t:'General information',c:'c',q:'Christy Mathewson is famous as a',o:['writer','artist','baseball player','comedian'],a:2,why:'Mathewson was a star pitcher for the New York Giants.'},
+ {t:'General information',c:'c',q:'"Velvet Joe" appears in advertisements for',o:['tooth powder','dry goods','tobacco','soap'],a:2,why:'Velvet Joe was the character in Velvet pipe tobacco ads.'}
+];
+const LIMIT=120;
+let idx=0,answers=[],running=false,t0=0,raf=0,done=false;
+
+const box=$('itemBox'),prog=$('prog'),clock=$('clock'),tbar=$('tbar'),timer=$('timer');
+function fmtT(s){s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function renderItem(){
+  const it=ITEMS[idx];
+  prog.textContent='Item '+(idx+1)+' of '+ITEMS.length;
+  box.innerHTML='';
+  const sub=document.createElement('div');sub.className='sub';sub.textContent=it.t+' · modeled on Alpha';box.appendChild(sub);
+  const stem=document.createElement('div');stem.className='stem'+(it.mono?' mono':'');stem.textContent=it.q;box.appendChild(stem);
+  if(it.shapes){const s=document.createElement('div');s.className='shapes';s.setAttribute('aria-hidden','true');s.innerHTML='<span class="c"></span><span></span><span class="c"></span>';box.appendChild(s)}
+  const opts=document.createElement('div');opts.className='opts';
+  it.o.forEach((o,i)=>{const b=document.createElement('button');b.textContent=o;b.id='opt'+idx+'_'+i;b.setAttribute('aria-label','Answer: '+o);b.onclick=()=>pick(i);opts.appendChild(b)});
+  box.appendChild(opts);
+  const first=opts.querySelector('button');if(first)first.focus({preventScroll:true});
+}
+function pick(i){if(!running)return;answers[idx]=i;idx++;if(idx>=ITEMS.length)finish();else renderItem()}
+function tick(){
+  const el=(performance.now()-t0)/1000,left=LIMIT-el;
+  clock.textContent=fmtT(left);
+  tbar.style.width=Math.max(0,left/LIMIT*100)+'%';
+  timer.setAttribute('aria-valuenow',Math.max(0,Math.round(left)));
+  timer.classList.toggle('low',left<20);
+  if(left<=0){finish(true);return}
+  raf=requestAnimationFrame(tick);
+}
+function start(){
+  idx=0;answers=[];running=true;done=false;t0=performance.now();
+  $('start').classList.add('hidden');$('again').classList.add('hidden');
+  $('score').firstChild.nodeValue='– / 12';$('grade').textContent='working…';$('review').innerHTML='';
+  renderItem();cancelAnimationFrame(raf);tick();
+}
+function grade(n){return n>=11?'A':n>=9?'B':n>=7?'C+':n>=5?'C':n>=3?'C−':n>=1?'D':'D−'}
+function finish(timeout){
+  running=false;done=true;cancelAnimationFrame(raf);
+  if(timeout){clock.textContent='0:00';tbar.style.width='0%'}
+  let n=0,r=0,c=0,rT=0,cT=0;
+  const rev=$('review');rev.innerHTML='';
+  ITEMS.forEach((it,i)=>{const ok=answers[i]===it.a;if(ok)n++;
+    if(it.c==='r'){rT++;if(ok)r++}else{cT++;if(ok)c++}
+    const d=document.createElement('div');
+    d.innerHTML='<span class="'+(ok?'ok':'no')+'">'+(ok?'✓':'✗')+'</span><span>'+(answers[i]==null?'(no answer) ':'')+it.o[it.a]+(it.why?' <span class="muted">· '+it.why+'</span>':'')+'</span><span class="tp">'+(it.c==='c'?'culture':'reasoning')+'</span>';
+    rev.appendChild(d)});
+  prog.textContent=timeout?'Time is up':'Finished with '+clock.textContent+' left';
+  box.innerHTML='<div class="sub">Result</div><div class="stem">'+n+' of 12 correct. '+(timeout?'You ran out of time; the Army counted blank items as wrong.':'You beat the clock.')+'</div><p class="muted small" style="margin:0">Scroll to section 2 to see what the four "general information" items did to your score.</p>';
+  $('again').classList.remove('hidden');
+  $('score').firstChild.nodeValue=n+' / 12';
+  $('grade').textContent='Army-style grade '+grade(n)+' (rough mapping for this mini-test)';
+  setChart(r/rT*100,c/cT*100,r,rT,c,cT);
+}
+$('start').onclick=start;$('again').onclick=start;
+
+/* ---------- chart ---------- */
+const cv=$('chart'),cx=cv.getContext('2d');
+let barA={r:0,c:0},barT={r:0,c:0},have=false;
+function setChart(rp,cp,r,rT,c,cT){
+  barT={r:rp,c:cp};have=true;if(reduce)barA={r:rp,c:cp};
+  const gap=Math.round(rp-cp);
+  $('gap').firstChild.nodeValue=Math.round(rp)+'% vs '+Math.round(cp)+'%';
+  $('gapSub').textContent=r+' of '+rT+' reasoning items, '+c+' of '+cT+' culture-bound items'+(gap>0?'. The gap is culture, not ability.':gap<0?'. You know your 1910s trivia.':'. No gap this time.');
+}
+function sizeChart(){const w=Math.max(300,Math.round(cv.clientWidth||640));const h=Math.round(w*(w<480?0.82:0.58));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}}
+function drawChart(){
+  sizeChart();
+  const W=cv.width,H=cv.height,padL=Math.round(W*0.09)+(W<480?24:10),padB=54,padT=28,top=H-padB,Y=v=>top-(v/100)*(top-padT);
+  barA.r+=(barT.r-barA.r)*.08;barA.c+=(barT.c-barA.c)*.08;
+  cx.clearRect(0,0,W,H);
+  cx.strokeStyle=css('--line');cx.fillStyle=css('--muted');cx.font='12px '+css('--mono');cx.textAlign='right';cx.lineWidth=1;
+  for(let v=0;v<=100;v+=25){cx.beginPath();cx.moveTo(padL,Y(v));cx.lineTo(W-14,Y(v));cx.stroke();cx.fillText(v+'%',padL-6,Y(v)+4)}
+  cx.save();cx.translate(12,(top+padT)/2);cx.rotate(-Math.PI/2);cx.textAlign='center';cx.font='11px '+css('--mono');cx.fillText('percent correct',0,0);cx.restore();
+  const inner=W-padL-14,bw=Math.min(150,inner*0.32),xs=[padL+inner*0.25-bw/2,padL+inner*0.75-bw/2],vals=[barA.r,barA.c],cols=[css('--accent2'),css('--bad')],labs=W<480?['Reasoning (8)','Culture-bound (4)']:['Reasoning items (8)','Culture-bound items (4)'];
+  vals.forEach((v,i)=>{cx.fillStyle=cols[i];cx.globalAlpha=have?1:.25;cx.fillRect(xs[i],Y(v),bw,top-Y(v));cx.globalAlpha=1;
+    cx.fillStyle=css('--ink');cx.font='600 13px '+css('--display');cx.textAlign='center';cx.fillText(labs[i],xs[i]+bw/2,top+22);
+    if(have){cx.font='600 16px '+css('--mono');cx.fillText(Math.round(v)+'%',xs[i]+bw/2,Y(v)-8)}});
+  if(!have){cx.fillStyle=css('--muted');cx.font='13px '+css('--display');cx.textAlign='center';cx.fillText(W<480?'Take the test to fill these bars':'Take the test in section 1 to fill these bars',padL+inner/2,(top+padT)/2)}
+  cx.textAlign='center';cx.fillStyle=css('--muted');cx.font='12px '+css('--mono');cx.fillText('your score, split by item type',padL+inner/2,H-10);
+}
+
+/* ---------- timeline ---------- */
+const EV=[
+ {y:1884,n:'Galton',h:"Galton's Anthropometric Laboratory",d:'Francis Galton opened a lab in London where visitors paid to have their reaction time, grip strength, hearing, and head size measured. He believed such measures would reflect mental ability. They did not correlate with school success, but the idea of measuring people in bulk and comparing them to a distribution stuck.'},
+ {y:1905,n:'Binet-Simon',h:'Binet-Simon scale',d:'Alfred Binet and Théodore Simon built a scale for Paris schools to find children who needed extra help. Items were ordered by the age at which most children passed them. The goal was practical: identify who needed support, not rank everyone.'},
+ {y:1916,n:'Stanford-Binet',h:'Stanford-Binet',d:"Lewis Terman at Stanford revised and standardized Binet's scale for American children and popularized the intelligence quotient: mental age divided by chronological age, times 100. Terman also promoted the tests for sorting students, a use Binet had not intended."},
+ {y:1917,n:'Army Alpha / Beta',h:'Army Alpha and Beta',d:'A committee led by Robert Yerkes wrote group tests in weeks after the United States entered the war. Alpha for readers of English, Beta for everyone else. About 1.75 million men were tested. The Army made limited use of the results, but mass testing took off afterward in schools and industry.'},
+ {y:1939,n:'Wechsler',h:'Wechsler-Bellevue scale',d:'David Wechsler published an adult intelligence scale with separate verbal and performance parts, scored by comparing a person to others of the same age instead of using mental age. Its descendants (WAIS, WISC) are the most used intelligence tests today.'},
+ {y:1943,n:'MMPI',h:'MMPI',d:'Starke Hathaway and J. C. McKinley at the University of Minnesota published a personality inventory whose items were chosen because they separated clinical groups from normal groups, not because they looked relevant. Empirical keying is still a core idea in test construction.'}
+];
+const tl=$('tl'),card=$('tlcard');let sel=0,playing=null;
+const y0=1876,y1=1951;
+EV.forEach((e,i)=>{const b=document.createElement('button');b.className='dot';b.id='dot'+i;b.style.left=(6+i*17.6)+'%';
+  b.setAttribute('aria-label',e.y+' '+e.h);b.innerHTML='<b>'+e.y+'</b><span>'+e.n+'</span>';b.onclick=()=>{stopPlay();show(i)};tl.appendChild(b)});
+function show(i){sel=i;document.querySelectorAll('.dot').forEach((d,j)=>d.classList.toggle('sel',j===i));
+  const e=EV[i];card.innerHTML='<div class="yr">'+e.y+'</div><h3>'+e.h+'</h3><p class="small muted" style="margin:0">'+e.d+'</p>'}
+function stopPlay(){if(playing){clearInterval(playing);playing=null;$('play').textContent='Play'}}
+$('play').onclick=()=>{if(playing){stopPlay();return}$('play').textContent='Stop';show(0);let k=0;playing=setInterval(()=>{k++;if(k>=EV.length){stopPlay();return}show(k)},reduce?1500:2600)};
+setTimeout(()=>{tl.classList.add('on');show(0)},reduce?0:150);
+
+/* ---------- quiz ---------- */
+const WHY=['Right. Beta used pictures and pantomimed directions for men who could not read English (or could not read at all).','Right. It is an information item: you know it if you lived around American ads and cars.','Right. Heredity does not change with years of residence; language, schooling, and familiarity do.','Right. Binet-Simon 1905, then Stanford-Binet 1916, then Wechsler-Bellevue 1939.'];
+document.querySelectorAll('.q').forEach((q,qi)=>{const a=+q.dataset.a,bs=[...q.querySelectorAll('.opts button')],fb=q.querySelector('.fb');
+  bs.forEach((b,i)=>{b.id='q'+qi+'_'+i;b.onclick=()=>{bs.forEach(x=>x.className='');b.className=i===a?'right':'wrong';fb.textContent=i===a?WHY[qi]:'Not quite. Look back at the section above, then pick again.'}})});
+
+function loop(){drawChart();requestAnimationFrame(loop)}
+loop();
+})();
+</script>
+
+</body></html>

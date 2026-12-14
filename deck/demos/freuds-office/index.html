@@ -1,0 +1,449 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Freud's Office</title>
+<style>
+/* Layout: a consulting-room notebook. The iceberg plate first, then three voices around a table, a sorting desk, a split card, and a ledger. */
+:root{
+  --bg:#f4f1ea; --paper:#fbfaf6; --ink:#1f1c17; --muted:#6a6358; --line:#d9d2c4;
+  --accent:#23507a; --accent2:#9a3b2a; --soft:#ebe5d8; --ok:#2e6b3f; --bad:#9a3b2a;
+  --sky:#e9eef2; --water:#5b8db3; --deep:#1e3d5c; --ice:#f7fbff; --icemid:#cfe3f2; --icedeep:#8fb6d3;
+  --id:#b8322e; --ego:#5c7a3a; --super:#23507a;
+  --display:"Libre Caslon Text", Georgia, serif; --body:"Source Sans 3", "Segoe UI", sans-serif; --mono:"IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#16140f; --paper:#1f1c16; --ink:#ece6da; --muted:#a79f90; --line:#39342a; --accent:#7fb0dd; --accent2:#e08a73; --soft:#2a261e; --ok:#7fc48f; --bad:#e08a73;
+  --sky:#242a33; --water:#2f5a7c; --deep:#0e1f30; --ice:#e6f0f8; --icemid:#9dbdd6; --icedeep:#5b86a8;
+  --id:#e0605b; --ego:#9cc06a; --super:#7fb0dd; color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#16140f; --paper:#1f1c16; --ink:#ece6da; --muted:#a79f90; --line:#39342a; --accent:#7fb0dd; --accent2:#e08a73; --soft:#2a261e; --ok:#7fc48f; --bad:#e08a73;
+  --sky:#242a33; --water:#2f5a7c; --deep:#0e1f30; --ice:#e6f0f8; --icemid:#9dbdd6; --icedeep:#5b86a8;
+  --id:#e0605b; --ego:#9cc06a; --super:#7fb0dd; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55}
+.wrap{max-width:1000px;margin:0 auto;padding-inline:16px;padding-block:28px 60px;display:grid;gap:26px}
+.wrap>*,.card>*,.two>*{min-width:0}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent2)}
+h1{font-family:var(--display);font-size:clamp(30px,5.4vw,50px);margin:.1em 0 .2em;line-height:1.1;text-wrap:balance}
+h2{font-family:var(--display);font-size:24px;margin:0 0 .2em}
+h3{font-family:var(--display);font-size:18px;margin:0;font-weight:400}
+.lede{max-width:64ch;color:var(--muted);margin:0}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:14px}
+.note{font-size:14px;color:var(--muted);max-width:66ch;margin:0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button.btn{font:600 15px var(--body);background:var(--accent);color:var(--paper);border:0;border-radius:8px;padding:10px 16px;cursor:pointer}
+button.btn.ghost{background:transparent;border:1px solid var(--accent);color:var(--accent)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:22px;align-items:start}
+@media (max-width:760px){.two{grid-template-columns:1fr}}
+canvas{display:block;width:100%;height:auto;border-radius:8px}
+.layers{display:grid;gap:8px}
+.layers button{font:15px var(--body);text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;color:var(--ink);display:grid;gap:2px}
+.layers button b{font-family:var(--display);font-weight:400;font-size:17px}
+.layers button small{color:var(--muted);font-size:13px}
+.layers button[aria-pressed="true"]{border-color:var(--accent);background:var(--soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.what{background:var(--bg);border-radius:8px;padding:12px 14px;margin:0;font-size:15px}
+.what b{color:var(--accent2)}
+select,textarea{font:15px var(--body);color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-width:100%}
+select{flex:1 1 240px;min-width:0;width:100%;box-sizing:border-box}
+textarea{width:100%;min-height:80px;resize:vertical;box-sizing:border-box}
+.voices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.voices{grid-template-columns:1fr}}
+.voice{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:6px;border-top-width:5px;transition:opacity .3s,transform .3s}
+.voice .who{font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.voice .say{font-family:var(--display);font-style:italic;font-size:16px;line-height:1.4;margin:0}
+.voice .rule{font-size:13px;color:var(--muted)}
+.voice.id{border-top-color:var(--id)}.voice.id .who{color:var(--id)}
+.voice.ego{border-top-color:var(--ego)}.voice.ego .who{color:var(--ego)}
+.voice.super{border-top-color:var(--super)}.voice.super .who{color:var(--super)}
+input[type=range]{width:100%;accent-color:var(--ego)}
+.scale{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-family:var(--mono);font-size:12px;color:var(--muted)}
+.meters{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.meter{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.meter .bar{height:10px;background:var(--soft);border-radius:5px;overflow:hidden}
+.meter .bar i{display:block;height:100%;width:0;transition:width .35s}
+.meter.guilt .bar i{background:var(--super)}
+.meter.itch .bar i{background:var(--id)}
+.vig{display:grid;gap:8px;padding:12px 0;border-top:1px dashed var(--line)}
+.vig p{margin:0}
+.vig .opts{display:flex;flex-wrap:wrap;gap:6px}
+.vig .opts button{font:14px var(--body);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;color:var(--ink)}
+.vig .opts button:hover{border-color:var(--accent)}
+.vig .opts button.right{border-color:var(--ok);color:var(--ok);font-weight:600}
+.vig .opts button.wrong{border-color:var(--bad);color:var(--bad)}
+.vig .opts button:disabled{cursor:default;opacity:.7}
+.vig .opts button.right:disabled,.vig .opts button.wrong:disabled{opacity:1}
+.fb{font-size:14px;color:var(--muted);min-height:1.2em}
+.score{font-family:var(--display);font-size:22px;color:var(--accent)}
+.defs{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px 14px;font-size:14px;color:var(--muted)}
+.defs b{color:var(--ink);font-weight:600}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+@media (max-width:760px){.split{grid-template-columns:1fr}}
+.half{padding:16px;display:grid;gap:10px;align-content:start}
+.half:first-child{border-right:1px solid var(--line);background:var(--soft)}
+@media (max-width:760px){.half:first-child{border-right:0;border-bottom:1px solid var(--line)}}
+.half h3{font-size:22px}
+.half .tag{font-family:var(--mono);font-size:12px;color:var(--accent2);text-transform:uppercase;letter-spacing:.08em}
+.half ul{margin:0;padding-left:18px;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font:600 14px var(--body);background:var(--paper);border:1px solid var(--line);border-radius:99px;padding:6px 12px;cursor:pointer;color:var(--ink)}
+.chips button[aria-pressed="true"]{background:var(--accent);color:var(--paper);border-color:var(--accent)}
+.arch{border-left:4px solid var(--accent);background:var(--paper);padding:10px 12px;border-radius:6px;font-size:15px;min-height:4.5em}
+.ledger{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.ledger{grid-template-columns:1fr}}
+.ledger div{border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:8px;align-content:start}
+.ledger h3{font-size:20px}
+.ledger .tag{font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.ledger .yes .tag{color:var(--ok)}.ledger .no .tag{color:var(--bad)}
+.ledger ul{margin:0;padding-left:18px;font-size:15px;display:grid;gap:6px}
+.cq{display:grid;gap:8px;padding:12px 0;border-top:1px dashed var(--line)}
+.cq p{margin:0;font-weight:600}
+.cq .opts{display:flex;flex-wrap:wrap;gap:8px}
+.cq .opts button{font:15px var(--body);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;color:var(--ink)}
+.cq .opts button.right{border-color:var(--ok);color:var(--ok);font-weight:600}
+.cq .opts button.wrong{border-color:var(--bad);color:var(--bad)}
+footer{font-size:13px;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">PSYN 316 · Chapter 16 · Psychoanalysis</div>
+  <h1>Freud's Office</h1>
+  <p class="lede">Freud claimed that most of the mind is hidden from you, that three parts of you argue over every choice, and that you protect yourself from the argument with tricks you do not notice. Test each claim on your own life, then judge what still stands.</p>
+</header>
+
+<section class="card" aria-labelledby="h-ice">
+  <h2 id="h-ice">1. The mind below the waterline</h2>
+  <p class="note">Move your mouse over the iceberg, or use the buttons. Freud published this three-level model in 1900. Textbooks draw it as an iceberg; the picture is a teaching image, not Freud's own figure.</p>
+  <div class="two">
+    <canvas id="ice" width="600" height="520" aria-label="Animated iceberg floating in water. The tip above water is the conscious mind, the band at the waterline is the preconscious, and the large mass below is the unconscious." tabindex="0"></canvas>
+    <div style="display:grid;gap:12px">
+      <div class="layers" id="layers" role="group" aria-label="Choose a level of the mind"></div>
+      <p class="what" id="iceWhat" aria-live="polite"><b>What happened:</b> pick a level to read what Freud put there.</p>
+    </div>
+  </div>
+</section>
+
+<section class="card" aria-labelledby="h-three">
+  <h2 id="h-three">2. Three voices, one decision</h2>
+  <p class="note">In 1923 Freud added a second model: the id, the ego, and the superego. Pick a situation. Read each voice (these are our words, not Freud's). Then slide the ego toward one side or the other and watch what it costs.</p>
+  <div class="row">
+    <label for="sit" style="font-weight:600">Situation:</label>
+    <select id="sit" aria-label="Choose a situation"></select>
+  </div>
+  <div class="voices" id="voices"></div>
+  <div style="display:grid;gap:8px">
+    <div class="scale"><span>id wins</span><input type="range" id="egoS" min="0" max="100" value="50" aria-label="Where the ego settles, from the id side to the superego side"><span>superego wins</span></div>
+    <canvas id="beam" width="640" height="190" aria-label="A balance beam tilting between the id and the superego, with the ego standing on it"></canvas>
+    <div class="meters">
+      <div class="meter itch"><span>unmet urge (id pushes back)</span><div class="bar"><i id="itchBar"></i></div></div>
+      <div class="meter guilt"><span>guilt (superego pushes back)</span><div class="bar"><i id="guiltBar"></i></div></div>
+    </div>
+  </div>
+  <p class="what"><b>What happened:</b> the id wants it now and does not care about consequences (Freud called this the pleasure principle). The superego is the rules you swallowed from parents and culture, and it punishes with guilt. The ego has to find a move that works in the real world (the reality principle). Notice that there is no spot on the slider where both bars hit zero. Freud's claim was that this conflict never fully goes away, and that the ego's job is to manage it, not win it.</p>
+</section>
+
+<section class="card" aria-labelledby="h-def">
+  <h2 id="h-def">3. The sorting desk: defense mechanisms</h2>
+  <p class="note">When the conflict gets uncomfortable, the ego cheats. Freud described several of these moves; his daughter Anna Freud organized them into a list in the 1930s. Eight everyday scenes. Name the defense in each one.</p>
+  <div class="defs">
+    <span><b>Repression</b>: pushing a painful memory or wish out of awareness</span>
+    <span><b>Denial</b>: refusing to accept a fact that is right in front of you</span>
+    <span><b>Projection</b>: seeing your own unwanted feeling in someone else</span>
+    <span><b>Displacement</b>: aiming a feeling at a safer target</span>
+    <span><b>Rationalization</b>: inventing a reasonable-sounding excuse</span>
+    <span><b>Reaction formation</b>: acting out the opposite of what you feel</span>
+    <span><b>Sublimation</b>: channeling an urge into something useful</span>
+    <span><b>Regression</b>: retreating to a younger way of coping</span>
+  </div>
+  <div id="vigs"></div>
+  <div class="row"><span class="score" id="dScore">0 of 8 sorted</span><button class="btn ghost" id="dReset">Reset the desk</button></div>
+  <p class="what"><b>What happened:</b> every one of these keeps an uncomfortable truth out of view. That is the idea Freud got right: people protect themselves from what they do not want to know, and they do it automatically. Modern researchers rarely use his full list, but the same moves show up under newer names like motivated reasoning and the self-serving bias.</p>
+</section>
+
+<section class="card" aria-labelledby="h-jung">
+  <h2 id="h-jung">4. Freud vs. Jung</h2>
+  <p class="note">Carl Jung was Freud's chosen successor until the two split around 1913. Jung kept the idea of an unconscious and then made it much bigger.</p>
+  <div class="split">
+    <div class="half">
+      <div class="tag">Freud</div>
+      <h3>The personal unconscious</h3>
+      <ul>
+        <li>Built from your own life: wishes and memories you pushed down.</li>
+        <li>Its engine is sexual and aggressive energy.</li>
+        <li>Dreams disguise a wish; the analyst decodes it.</li>
+        <li>Therapy digs into childhood to find the buried conflict.</li>
+      </ul>
+    </div>
+    <div class="half">
+      <div class="tag">Jung</div>
+      <h3>The collective unconscious</h3>
+      <ul>
+        <li>A deeper layer shared by all humans, inherited, not learned.</li>
+        <li>It holds archetypes: ready-made patterns for experiencing the world.</li>
+        <li>Myths and stories everywhere use the same figures because we all carry the same templates.</li>
+        <li>Therapy is about becoming whole, not only about the past.</li>
+      </ul>
+      <div class="chips" id="chips" role="group" aria-label="Choose an archetype"></div>
+      <div class="arch" id="arch" aria-live="polite">Tap an archetype.</div>
+    </div>
+  </div>
+  <div style="display:grid;gap:6px">
+    <label for="movie" style="font-weight:600">Find the archetype in a movie you know.</label>
+    <textarea id="movie" placeholder="Name a movie or show. Who is the shadow? Who wears a persona that cracks? Is there an anima or animus figure? One sentence each."></textarea>
+    <span class="note" id="movieNote">Stays in your browser only. Bring it to your post.</span>
+  </div>
+  <p class="what"><b>What happened:</b> Jung's archetypes are easy to find in stories, and that is also the problem. A template that fits every story cannot be tested by any story. Keep that in mind for the next section.</p>
+</section>
+
+<section class="card" aria-labelledby="h-verdict">
+  <h2 id="h-verdict">5. The ledger: what survived</h2>
+  <p class="note">A fair scorecard, a century on.</p>
+  <div class="ledger">
+    <div class="yes">
+      <div class="tag">Still standing</div>
+      <h3>What held up</h3>
+      <ul>
+        <li><b>Unconscious processes.</b> Much of mental life runs outside awareness. Modern evidence for this comes from implicit memory, priming, and automatic habits, not from Freud's methods, but the broad claim held.</li>
+        <li><b>Defenses, in modern form.</b> People protect their self-image. Research on the self-serving bias, motivated reasoning, and cognitive dissonance describes the same moves with better data.</li>
+        <li><b>Talk therapy.</b> Freud made sitting and talking with a trained listener a treatment. Today's psychodynamic therapies are shorter and have evidence behind them, and the working relationship with the therapist matters in every kind of therapy.</li>
+        <li><b>Early experience matters.</b> Childhood shapes later relationships. The specifics changed a lot; the general point stayed.</li>
+      </ul>
+    </div>
+    <div class="no">
+      <div class="tag">Did not survive</div>
+      <h3>What fell</h3>
+      <ul>
+        <li><b>Testability.</b> Many claims can explain any outcome. If you agree, that proves it; if you object, that is resistance, which also proves it. Philosopher Karl Popper used psychoanalysis as his example of a theory that cannot be falsified.</li>
+        <li><b>The psychosexual stages</b> and the Oedipus complex have no solid evidence behind them as stated.</li>
+        <li><b>Dreams as disguised wishes.</b> Dream research points to memory and emotion processing, not a hidden censor.</li>
+        <li><b>The evidence base.</b> A small number of case studies of wealthy Viennese patients, interpreted by the theorist himself, with no control group.</li>
+        <li><b>Repressed trauma memory.</b> Painful events are usually remembered too well, not forgotten. Claims of recovered memories have caused real harm.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="what"><b>What happened:</b> the pattern is the same one you saw with earlier thinkers in this course. The big observation outlived the specific mechanism. Freud noticed that people do not know their own minds and that they fool themselves. He then built a detailed machine to explain it, and most of the machine did not last.</p>
+</section>
+
+<section class="card" aria-labelledby="h-check">
+  <h2 id="h-check">Check yourself</h2>
+  <p class="note">Not graded. Click an answer and read the feedback.</p>
+  <div id="quiz"></div>
+  <p class="note" style="margin-top:8px"><b>For your post:</b> describe one real moment this month when you caught yourself using a defense mechanism (name it from the list above). What was the uncomfortable truth it was protecting you from, and how did you notice?</p>
+</section>
+<footer>Built for PSYN 316, Dr. Kulic. Your answers stay in your browser.</footer>
+</div>
+
+<script>
+(function(){
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id);
+
+/* ---------- 1. Iceberg ---------- */
+const LV=[
+ {k:'con',name:'Conscious',short:'what you are aware of right now',
+  what:'Everything you are thinking about at this moment: these words, the sound in the room, the thing you have to do later. Freud thought this was the smallest part of the mind by far, the tip above the water.'},
+ {k:'pre',name:'Preconscious',short:'not in mind now, but easy to pull up',
+  what:'Your phone number, what you ate this morning, your childhood address. Not in awareness at the moment, but you can bring it up at will. This is the band at the waterline: it moves in and out of view as the water rises and falls.'},
+ {k:'unc',name:'Unconscious',short:'wishes and memories you cannot reach directly',
+  what:'The bulk of the iceberg. Urges, fears, and memories that Freud said were kept out of awareness because they are too threatening. You cannot look at them on purpose. Freud claimed they leak out sideways: in dreams, in slips of the tongue, in symptoms, and in free association on the couch.'}];
+const ice=$('ice'),ix=ice.getContext('2d'),IW=ice.width,IH=ice.height;
+let hover=-1,locked=-1;
+const WL=190; // waterline y
+const L=$('layers');
+LV.forEach((l,i)=>{const b=document.createElement('button');b.id='lv-'+l.k;b.setAttribute('aria-pressed','false');b.innerHTML=`<b>${l.name}</b><small>${l.short}</small>`;b.onclick=()=>{locked=(locked===i)?-1:i;syncLayers()};L.appendChild(b)});
+function syncLayers(){[...L.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===locked)));const a=locked>=0?locked:hover;
+  $('iceWhat').innerHTML=a>=0?`<b>${LV[a].name}:</b> ${LV[a].what}`:'<b>What happened:</b> pick a level to read what Freud put there.'}
+function layerAt(y){if(y<WL)return 0;if(y<WL+70)return 1;return 2}
+ice.addEventListener('mousemove',e=>{const r=ice.getBoundingClientRect();hover=layerAt((e.clientY-r.top)*IH/r.height);syncLayers()});
+ice.addEventListener('mouseleave',()=>{hover=-1;syncLayers()});
+ice.addEventListener('click',e=>{const r=ice.getBoundingClientRect();const l=layerAt((e.clientY-r.top)*IH/r.height);locked=(locked===l)?-1:l;syncLayers()});
+ice.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();locked=Math.max(0,Math.min(2,(locked<0?0:locked)+(e.key==='ArrowDown'?1:-1)));syncLayers()}});
+let bob=0;
+function drawIce(dt){
+  bob+=dt;const dy=reduce?0:Math.sin(bob*1.1)*5,active=locked>=0?locked:hover;
+  ix.clearRect(0,0,IW,IH);
+  // sky
+  ix.fillStyle=css('--sky');ix.fillRect(0,0,IW,WL);
+  // water gradient
+  const g=ix.createLinearGradient(0,WL,0,IH);g.addColorStop(0,css('--water'));g.addColorStop(1,css('--deep'));ix.fillStyle=g;ix.fillRect(0,WL,IW,IH-WL);
+  // iceberg polygon (moves with bob)
+  const P=[[300,40],[345,95],[372,150],[400,WL],[430,240],[470,300],[440,380],[380,450],[300,480],[220,455],[160,390],[150,300],[190,240],[210,WL],[228,140],[258,90]];
+  const poly=(clipTop,clipBot,fill)=>{ix.save();ix.beginPath();ix.rect(0,clipTop,IW,clipBot-clipTop);ix.clip();ix.beginPath();P.forEach(([x,y],i)=>i?ix.lineTo(x,y+dy):ix.moveTo(x,y+dy));ix.closePath();ix.fillStyle=fill;ix.fill();ix.restore()};
+  poly(0,WL,css('--ice'));poly(WL,WL+70,css('--icemid'));poly(WL+70,IH,css('--icedeep'));
+  // highlight active layer
+  if(active>=0){const bands=[[0,WL],[WL,WL+70],[WL+70,IH]];ix.save();ix.globalAlpha=.35;poly(bands[active][0],bands[active][1],css('--accent2'));ix.restore()}
+  // cracks
+  ix.strokeStyle='rgba(30,61,92,.25)';ix.lineWidth=1.5;ix.beginPath();ix.moveTo(300,60+dy);ix.lineTo(280,150+dy);ix.lineTo(310,230+dy);ix.lineTo(290,330+dy);ix.lineTo(320,420+dy);ix.stroke();
+  // water surface waves (drawn over the berg)
+  ix.fillStyle=css('--water');ix.beginPath();ix.moveTo(0,WL+8);for(let x=0;x<=IW;x+=6){ix.lineTo(x,WL+Math.sin(x/28+bob*(reduce?0:1.6))*4)}ix.lineTo(IW,WL+8);ix.closePath();ix.globalAlpha=.9;ix.fill();ix.globalAlpha=1;
+  // preconscious band edge
+  ix.strokeStyle='rgba(255,255,255,.35)';ix.setLineDash([5,6]);ix.beginPath();ix.moveTo(0,WL+70);ix.lineTo(IW,WL+70);ix.stroke();ix.setLineDash([]);
+  // labels
+  ix.font='500 16px '+css('--mono');ix.textAlign='left';
+  const lab=(t,y,col,i)=>{ix.fillStyle=col;ix.globalAlpha=active===i||active<0?1:.55;ix.fillText(t,18,y);ix.globalAlpha=1};
+  lab('CONSCIOUS',42,css('--ink'),0);lab('awareness now',62,css('--muted'),0);
+  lab('PRECONSCIOUS',WL+32,'#ffffff',1);lab('reachable on demand',WL+52,'rgba(255,255,255,.8)',1);
+  lab('UNCONSCIOUS',WL+140,'#ffffff',2);lab('hidden; leaks out sideways',WL+160,'rgba(255,255,255,.8)',2);
+  // proportion note
+  ix.textAlign='right';ix.fillStyle='rgba(255,255,255,.75)';ix.font='14px '+css('--mono');ix.fillText('most of the mass is down here',IW-16,IH-20);
+  // leak bubbles from unconscious rising to surface
+  if(!reduce){ix.fillStyle='rgba(255,255,255,.55)';for(let i=0;i<7;i++){const ph=(bob*0.18+i*0.143)%1;const x=140+i*60+Math.sin(bob+i)*6,y=IH-20-ph*(IH-WL-20);ix.globalAlpha=.6*(1-ph);ix.beginPath();ix.arc(x,y,3+i%3,0,7);ix.fill()}ix.globalAlpha=1}
+}
+
+/* ---------- 2. Id / ego / superego ---------- */
+const SIT=[
+ {t:'A free pizza in the break room, with someone else\'s name on the box',
+  id:'Pizza. Now. Nobody is here and I am hungry.',
+  sup:'It has a name on it. Taking it is stealing, full stop. Even one slice.',
+  ego:['I take a slice and slide the box back exactly where it was. If anyone asks, I never saw it.',
+       'I text the person whose name is on it: "Hey, is that pizza up for grabs?" and wait five minutes.',
+       'I leave it alone, go buy my own lunch, and feel a little smug about it for the rest of the day.']},
+ {t:'You find a $20 bill on the floor of the library',
+  id:'Free money. Pocket it before anyone looks up.',
+  sup:'Someone is going to come back looking for that. You know what the right thing is.',
+  ego:['I pocket it and tell myself whoever dropped it will never know.',
+       'I leave it at the front desk with a note about where I found it.',
+       'I stand next to it for ten minutes asking everyone who walks by if they dropped money.']},
+ {t:'A friend\'s finished paper is in a shared folder, and yours is due at midnight',
+  id:'Copy it, change some words, done. Sleep tonight.',
+  sup:'That is plagiarism. You would be a cheater, and you would deserve whatever happens.',
+  ego:['I borrow the structure and a few of the sources and rewrite the sentences so it will not get flagged.',
+       'I read it once to see how they organized the argument, close it, and write my own version.',
+       'I do not open the file. I email the professor to ask for a one-day extension and take the late penalty if not.']},
+ {t:'Your alarm goes off for an 8 a.m. class you have already skipped twice',
+  id:'Snooze. The bed is warm. Nothing in that class matters at this hour.',
+  sup:'You are paying for this class. Skipping again is lazy and you know it.',
+  ego:['I turn the alarm off and decide the recorded lecture counts.',
+       'I get up, go, sit in the back, and let myself leave early if it drags.',
+       'I get up an hour early to do the reading first, so I have earned the right to be there.']}];
+const sel=$('sit');SIT.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=s.t;sel.appendChild(o)});
+const V=$('voices'),egoS=$('egoS');
+function renderVoices(){const s=SIT[+sel.value],p=+egoS.value,zone=p<34?0:p<67?1:2;
+  V.innerHTML=`<div class="voice id"><div class="who">Id · pleasure principle</div><p class="say">"${s.id}"</p><div class="rule">Wants it now. Born with you. Does not know the word "later."</div></div>
+  <div class="voice ego"><div class="who">Ego · reality principle</div><p class="say">"${s.ego[zone]}"</p><div class="rule">Finds the workable move. Slide to change its compromise.</div></div>
+  <div class="voice super"><div class="who">Superego · the rules you swallowed</div><p class="say">"${s.sup}"</p><div class="rule">Learned from parents and culture. Punishes with guilt, rewards with pride.</div></div>`;
+  $('itchBar').style.width=p+'%';$('guiltBar').style.width=(100-p)+'%'}
+sel.onchange=renderVoices;egoS.oninput=renderVoices;renderVoices();
+const bm=$('beam'),bx=bm.getContext('2d');let tilt=0;
+function drawBeam(){const W=bm.width,H=bm.height,p=+egoS.value/100;const target=(p-.5)*0.32;tilt+=(target-tilt)*(reduce?1:.12);
+  bx.clearRect(0,0,W,H);const cx=W/2,cy=118,half=250;
+  // pivot
+  bx.fillStyle=css('--line');bx.beginPath();bx.moveTo(cx-24,H-10);bx.lineTo(cx+24,H-10);bx.lineTo(cx,cy);bx.closePath();bx.fill();
+  bx.save();bx.translate(cx,cy);bx.rotate(tilt);
+  bx.strokeStyle=css('--ink');bx.lineWidth=6;bx.lineCap='round';bx.beginPath();bx.moveTo(-half,0);bx.lineTo(half,0);bx.stroke();
+  // id pan (left) and superego pan (right)
+  const pan=(x,col,label)=>{bx.fillStyle=col;bx.beginPath();bx.arc(x,-22,20,0,7);bx.fill();bx.fillStyle=css('--paper');bx.font='700 13px '+css('--mono');bx.textAlign='center';bx.fillText(label,x,-18)};
+  pan(-half+30,css('--id'),'ID');pan(half-30,css('--super'),'SUP');
+  // ego figure walks along beam
+  const ex=(p-.5)*2*(half-70);bx.fillStyle=css('--ego');bx.beginPath();bx.arc(ex,-34,12,0,7);bx.fill();bx.fillRect(ex-9,-22,18,20);
+  bx.fillStyle=css('--ink');bx.font='500 14px '+css('--mono');bx.textAlign='center';bx.fillText('ego',ex,-52);
+  bx.restore();
+  bx.fillStyle=css('--muted');bx.font='14px '+css('--mono');bx.textAlign='left';bx.fillText('the beam never sits level for long',12,H-12)}
+
+/* ---------- 3. Defense sorter ---------- */
+const DEF=['Repression','Denial','Projection','Displacement','Rationalization','Reaction formation','Sublimation','Regression'];
+const VIG=[
+ ['Maya was in a bad car crash at age nine. Her family still talks about it. She says she remembers nothing from that whole year and changes the subject.',0,'The memory is pushed out of reach, not argued with. That is repression: the ego hides the thing itself.'],
+ ['Two months after being told his position is being cut, Dev still comes in early and tells everyone the layoff talk is just a rumor.',1,'The fact is in front of him and he refuses to accept it. Denial rejects reality; repression buries a memory.'],
+ ['Jordan is certain his new roommate secretly dislikes him. The roommate has done nothing unfriendly. Jordan, meanwhile, has avoided him since day one.',2,'Jordan\'s own dislike gets seen in the other person. Projection puts your feeling in someone else\'s head.'],
+ ['After her manager chews her out in front of the team, Lena drives home and yells at her little brother for leaving a cup on the counter.',3,'The anger belongs to the manager but lands on a safer target. That is displacement.'],
+ ['Sam did not get the internship. "Honestly, it was unpaid, and the commute would have been awful. I dodged a bullet."',4,'A reasonable-sounding story covers the sting of rejection. Rationalization sounds like logic, which is why it works.'],
+ ['Priya resents hosting her in-laws every single holiday. Every year she insists on hosting, decorates more than anyone, and says she would be heartbroken if they went anywhere else.',5,'She acts out the opposite of the feeling, loudly. Reaction formation often looks like too much of a good thing.'],
+ ['Marcus has a temper and knows it. He took up boxing, trains four nights a week, and his coach calls him the most disciplined fighter in the gym.',6,'The aggressive urge is channeled into something useful and even admired. Freud saw sublimation as the healthiest defense.'],
+ ['Ava is nineteen and just moved home for break. By day two she is sulking, slamming doors, and asking her mom to make her lunch.',7,'Under stress she slides back to a younger way of coping. That is regression.']];
+const VG=$('vigs');let sorted=0;
+function buildVigs(){VG.innerHTML='';sorted=0;$('dScore').textContent='0 of 8 sorted';
+  VIG.forEach(([txt,a,why],n)=>{const d=document.createElement('div');d.className='vig';d.innerHTML=`<p><b>${n+1}.</b> ${txt}</p><div class="opts" role="group" aria-label="Defense for scene ${n+1}"></div><div class="fb" aria-live="polite"></div>`;
+    const o=d.querySelector('.opts'),fb=d.querySelector('.fb');let done=false;
+    DEF.forEach((name,j)=>{const b=document.createElement('button');b.textContent=name;b.id=`v${n}-${j}`;b.onclick=()=>{if(done)return;
+      if(j===a){done=true;b.className='right';[...o.children].forEach(z=>z.disabled=true);sorted++;$('dScore').textContent=`${sorted} of 8 sorted`;fb.textContent='Yes. '+why}
+      else{b.className='wrong';b.disabled=true;fb.textContent=`Not ${name.toLowerCase()}. Try again.`}};o.appendChild(b)});VG.appendChild(d)})}
+buildVigs();$('dReset').onclick=buildVigs;
+
+/* ---------- 4. Archetypes ---------- */
+const ARCH=[
+ ['Shadow','The parts of yourself you refuse to own: cruelty, envy, weakness. Jung said you meet it first in what you hate in other people. In stories it is the villain who mirrors the hero, or the hero\'s own dark turn.'],
+ ['Persona','The mask you wear for the world, from the Latin word for an actor\'s mask. Useful, until you forget it is a mask. In stories: the polished public figure whose front cracks.'],
+ ['Anima / animus','Jung\'s idea that each person carries an inner image of the other sex: the anima in men, the animus in women. It is dated as stated, and modern readers often treat it as the "other half" a character has to come to terms with. In stories: the guide or love interest who changes how the hero sees the world.'],
+ ['Self','The center of the whole personality, conscious and unconscious together. Jung saw becoming whole as the goal of life, and called the process individuation. In stories: the ending where the hero finally stops fighting part of themselves.']];
+const CH=$('chips'),AR=$('arch');
+ARCH.forEach(([n,t],i)=>{const b=document.createElement('button');b.id='arch-'+i;b.textContent=n;b.setAttribute('aria-pressed','false');b.onclick=()=>{[...CH.children].forEach(z=>z.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true');AR.innerHTML=`<b>${n}.</b> ${t}`};CH.appendChild(b)});
+CH.children[0].click();
+const mv=$('movie');try{const s=localStorage.getItem('freud-movie');if(s)mv.value=s}catch(e){}
+mv.addEventListener('input',()=>{try{localStorage.setItem('freud-movie',mv.value)}catch(e){}});
+
+/* ---------- Check yourself ---------- */
+const Q=[
+ ['You are not thinking about your childhood street address right now, but you could say it in a second. Freud would put it in the',['conscious','preconscious','unconscious'],1,'Reachable on demand is the preconscious, the band at the waterline.'],
+ ['Which part of the personality runs on the reality principle?',['id','ego','superego'],1,'The ego. It finds the move that works in the real world. The id runs on the pleasure principle; the superego on rules.'],
+ ['You bomb an exam, then snap at your roommate about the dishes. Closest defense:',['displacement','projection','sublimation'],0,'Displacement. The feeling is real; it just got aimed at a safer target.'],
+ ['Jung\'s name for the inherited layer of the unconscious shared by all people:',['the preconscious','the collective unconscious','the superego'],1,'The collective unconscious, home of the archetypes.'],
+ ['The main scientific complaint about Freud\'s theory is that',['it ignores childhood','it cannot be tested, because it explains any outcome','it has too few concepts'],1,'A theory that fits every possible result cannot be checked against results. That is the falsifiability problem.'],
+ ['Which modern finding most supports Freud\'s broad claim about the mind?',['implicit memory and priming show that much processing is outside awareness','dreams are proven to hide sexual wishes','the pineal gland controls the ego'],0,'The general idea that most mental work is unconscious held up. The specific machinery mostly did not.']];
+const QZ=$('quiz');
+Q.forEach(([q,opts,a,why],n)=>{const d=document.createElement('div');d.className='cq';d.innerHTML=`<p>${n+1}. ${q}</p><div class="opts" role="group" aria-label="Answers for question ${n+1}"></div><div class="fb" aria-live="polite"></div>`;
+  const o=d.querySelector('.opts'),fb=d.querySelector('.fb');
+  opts.forEach((t,j)=>{const b=document.createElement('button');b.textContent=t;b.id=`q${n}-${j}`;b.onclick=()=>{[...o.children].forEach(z=>z.className='');b.className=j===a?'right':'wrong';fb.textContent=(j===a?'Right. ':'Not quite. ')+why};o.appendChild(b)});QZ.appendChild(d)});
+
+/* ---------- loop ---------- */
+let prev=performance.now();
+(function loop(now){const dt=Math.min(.05,(now-prev)/1000);prev=now;drawIce(dt);drawBeam();requestAnimationFrame(loop)})(prev);
+})();
+</script>
+
+</body></html>

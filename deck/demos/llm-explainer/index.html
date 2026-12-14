@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How an LLM works: an illustration</title>
+<style>
+@font-face{font-family:"Instrument Serif";font-style:normal;font-weight:400;src:url("../../vendor/fonts/instrument-serif-latin-400-normal.woff2") format("woff2");}
+@font-face{font-family:"Instrument Serif";font-style:italic;font-weight:400;src:url("../../vendor/fonts/instrument-serif-latin-400-italic.woff2") format("woff2");}
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;src:url("../../vendor/fonts/inter-latin-wght-normal.woff2") format("woff2");}
+:root{--hf:"Instrument Serif",Georgia,serif;--bf:"Inter","Helvetica Neue",Arial,sans-serif;--paper:#F6F4EF;--ink:#111111;--acc:#7A3E9D;--cob:#2B59C3;--grey:#8A8A8A;--hair:rgba(17,17,17,.18)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--paper);overflow:hidden;font-family:var(--bf);color:var(--ink)}
+#stage{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;padding:44px 64px 40px;display:flex;flex-direction:column;background:var(--paper)}
+.top{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1.5px solid var(--ink);padding-bottom:12px}
+.lbl{font:600 18px/1.2 var(--bf);letter-spacing:.14em;text-transform:uppercase}
+.lbl.acc{color:var(--acc)}
+.dots{display:flex;gap:10px;align-items:center}
+.dots button{all:unset;cursor:pointer;font:400 26px/1 var(--hf);width:40px;height:40px;display:grid;place-items:center;border:1.5px solid var(--hair);color:var(--grey)}
+.dots button.on{border-color:var(--acc);color:#fff;background:var(--acc)}
+.dots button.done{border-color:var(--ink);color:var(--ink)}
+.sentence{font:400 48px/1.1 var(--hf);margin:26px 0 0;min-height:60px}
+.sentence .new{color:var(--acc);font-style:italic}
+.sentence .blank{color:var(--acc)}
+h1{font:italic 400 40px/1.1 var(--hf);margin:18px 0 0;color:var(--ink)}
+h1 .n{font-style:normal;color:var(--acc);margin-right:14px}
+.view{position:relative;flex:1 1 auto;margin-top:18px;min-height:0}
+.pane{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s linear .45s}
+.pane.on{opacity:1;visibility:visible;transition:opacity .45s ease}
+.cap{font:400 25px/1.38 var(--bf);max-width:1280px;min-height:104px;border-top:1px solid var(--hair);padding-top:14px}
+.bot{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+.note{font:400 18px/1.3 var(--bf);color:var(--grey)}
+.nav{display:flex;gap:16px}
+.btn{all:unset;cursor:pointer;font:600 24px/1 var(--bf);padding:20px 34px;border:2px solid var(--ink);color:var(--ink);user-select:none}
+.btn.go{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn[disabled]{opacity:.3;cursor:default}
+.btn:focus-visible{outline:3px solid var(--cob);outline-offset:3px}
+.btn.sm{font-size:20px;padding:14px 24px}
+/* tokens */
+.toks{display:flex;flex-wrap:wrap;gap:0;margin-top:6px}
+.tok{display:flex;flex-direction:column;align-items:flex-start;border-left:1.5px solid var(--ink);padding:6px 18px 8px 14px;opacity:0;transform:translateY(10px);transition:opacity .4s ease,transform .4s ease}
+.tok:last-child{border-right:1.5px solid var(--ink)}
+.show .tok{opacity:1;transform:none}
+.tok .t{font:400 46px/1.1 var(--hf);white-space:pre}
+.tok .i{font:600 16px/1 var(--bf);letter-spacing:.1em;color:var(--grey);margin-top:6px;text-transform:uppercase}
+.tok .id{font:600 22px/1 var(--bf);color:var(--cob);margin-top:10px;opacity:0;transition:opacity .4s}
+.tok .vec{display:flex;flex-direction:column;gap:3px;margin-top:10px;opacity:0;transition:opacity .4s}
+.tok .vec span{display:block;height:13px}
+.tok .vtxt{font:500 15px/1.25 var(--bf);color:#444;margin-top:8px;opacity:0;transition:opacity .4s;font-variant-numeric:tabular-nums}
+.nums .tok .id,.nums .tok .vec,.nums .tok .vtxt{opacity:1}
+.nums .tok{padding:6px 12px 8px 10px}.nums .tok .t{font-size:36px}.nums .tok .id{font-size:18px}.nums .tok .i{font-size:13px}
+/* bars */
+.bars{display:grid;grid-template-columns:200px 1fr 90px;row-gap:12px;column-gap:18px;align-items:center;max-width:1100px}
+.bars .w{font:400 34px/1 var(--hf);text-align:right}
+.bars .track{height:30px;background:rgba(17,17,17,.06);position:relative}
+.bars .fill{position:absolute;left:0;top:0;bottom:0;background:var(--cob);width:0;transition:width .7s cubic-bezier(.22,.61,.36,1)}
+.bars .top1 .fill,.bars .fill.top1{background:var(--acc)}
+.bars .p{font:600 24px/1 var(--bf);font-variant-numeric:tabular-nums}
+.side{position:absolute;right:0;top:0;width:330px;font:400 21px/1.4 var(--bf);color:#333;border-top:2px solid var(--acc);padding-top:12px}
+.side b{font-weight:650}
+.big-s{font:400 64px/1.05 var(--hf)}
+.loop{display:flex;gap:40px;align-items:flex-start}
+.mini{display:grid;grid-template-columns:150px 260px 70px;row-gap:8px;column-gap:12px;align-items:center}
+.mini .w{font:400 28px/1 var(--hf);text-align:right}
+.mini .track{height:22px;background:rgba(17,17,17,.06);position:relative}
+.mini .fill{position:absolute;left:0;top:0;bottom:0;background:var(--cob);transition:width .5s ease}
+.mini .fill.top1{background:var(--acc)}
+.mini .p{font:600 20px/1 var(--bf);font-variant-numeric:tabular-nums}
+.temp{display:flex;align-items:center;gap:22px;margin-bottom:18px}
+.temp input{width:460px;accent-color:var(--acc);height:30px}
+.temp .tv{font:400 54px/1 var(--hf);color:var(--acc);min-width:110px}
+.tally{display:flex;flex-wrap:wrap;gap:6px 10px;max-width:560px;margin-top:12px}
+.tally span{font:400 24px/1 var(--hf);border-bottom:2px solid var(--cob);padding:2px 4px}
+.tally span.top1{border-color:var(--acc)}
+.close-l{display:grid;grid-template-columns:64px 1fr;border-top:1.5px solid var(--ink);padding:13px 0;align-items:baseline;max-width:1300px}
+.close-l .k{font:italic 400 38px/1 var(--hf);color:var(--acc)}
+.close-l .v{font:400 30px/1.3 var(--bf)}
+.close-l .v.s{font:400 44px/1.1 var(--hf)}
+svg text{font-family:var(--bf)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="top">
+    <span class="lbl">How a large language model writes <span style="color:var(--grey)">· an illustration with made-up numbers</span></span>
+    <div class="dots" id="dots"></div>
+  </div>
+  <p class="sentence" id="sentence"></p>
+  <h1 id="h"></h1>
+  <div class="view" id="view">
+    <!-- 1 tokens -->
+    <div class="pane" data-step="1">
+      <div class="toks" id="toks1"></div>
+      <p class="side" style="top:150px;width:620px;left:0;right:auto">A token is a small piece of text. Here, “reaches” is split into “reach” and “es”.</p>
+    </div>
+    <!-- 2 numbers -->
+    <div class="pane" data-step="2">
+      <div class="toks nums" id="toks2" style="max-width:1120px;flex-wrap:nowrap"></div>
+      <div class="side" style="width:360px">
+        <svg viewBox="0 0 360 250" width="360" height="250" aria-label="A map where similar words sit close together">
+          <rect x="1" y="1" width="358" height="248" fill="none" stroke="#111" stroke-width="1"/>
+          <circle cx="90" cy="80" r="7" fill="#7A3E9D"/><text x="102" y="86" font-size="20" fill="#111">neuron</text>
+          <circle cx="70" cy="125" r="6" fill="#2B59C3"/><text x="82" y="131" font-size="18" fill="#111">axon</text>
+          <circle cx="135" cy="118" r="6" fill="#2B59C3"/><text x="147" y="124" font-size="18" fill="#111">cell</text>
+          <circle cx="112" cy="160" r="6" fill="#2B59C3"/><text x="124" y="166" font-size="18" fill="#111">synapse</text>
+          <circle cx="290" cy="205" r="6" fill="#8A8A8A"/><text x="232" y="232" font-size="18" fill="#8A8A8A">banana</text>
+          <circle cx="285" cy="52" r="6" fill="#8A8A8A"/><text x="232" y="40" font-size="18" fill="#8A8A8A">guitar</text>
+        </svg>
+        <p style="margin-top:10px">Words used in similar ways get similar numbers, so they land close together on a map like this one.</p>
+      </div>
+    </div>
+    <!-- 3 scores -->
+    <div class="pane" data-step="3">
+      <div class="bars" id="bars3"></div>
+      <p class="side">The model gives a score to <b>every token it knows</b>, which is tens of thousands of them. Only the top eight are shown here.</p>
+    </div>
+    <!-- 4 loop -->
+    <div class="pane" data-step="4">
+      <div class="loop">
+        <div>
+          <p class="lbl" style="color:var(--grey);margin-bottom:14px" id="loopLbl">Top choices for the next token</p>
+          <div class="mini" id="mini4"></div>
+          <div style="margin-top:26px;display:flex;gap:14px"><button class="btn sm go" id="addBtn">Add the next token</button><button class="btn sm" id="resetBtn">Start over</button></div>
+        </div>
+        <div class="side" style="position:static;width:520px">
+          <p class="big-s" id="loopCount">0</p>
+          <p style="margin-top:6px">tokens have been added so far. Each new token is chosen the same way: score everything, pick one, add it, and go again.</p>
+        </div>
+      </div>
+    </div>
+    <!-- 5 temperature -->
+    <div class="pane" data-step="5">
+      <div class="temp"><span class="lbl">Temperature</span><input type="range" id="temp" min="0.1" max="2" step="0.05" value="0.7" aria-label="Temperature"><span class="tv" id="tv">0.70</span></div>
+      <div style="display:flex;gap:56px;align-items:flex-start">
+        <div class="bars" id="bars5" style="grid-template-columns:180px 560px 80px;row-gap:6px"></div>
+        <div>
+          <button class="btn sm go" id="sampleBtn">Pick 20 times</button>
+          <p class="note" style="margin-top:12px;max-width:560px;color:#333;font-size:19px" id="tallyNote">Each pick is a weighted roll of the dice.</p>
+          <div class="tally" id="tally"></div>
+        </div>
+      </div>
+    </div>
+    <!-- 6 closing -->
+    <div class="pane" data-step="6">
+      <div class="close-l"><span class="k">1</span><span class="v s">It predicts text from patterns it learned in huge amounts of writing.</span></div>
+      <div class="close-l"><span class="k">2</span><span class="v">Then people rated its answers, and it was trained further with that human feedback to be helpful.</span></div>
+      <div class="close-l"><span class="k">3</span><span class="v">It does not look anything up unless it is given a tool, such as web search.</span></div>
+      <div class="close-l" style="border-bottom:1.5px solid var(--ink)"><span class="k">4</span><span class="v">That is why it can sound sure and still be wrong, and why the expert checks the work.</span></div>
+    </div>
+  </div>
+  <p class="cap" id="cap"></p>
+  <div class="bot">
+    <span class="note">You can use the arrow keys or the buttons. The numbers are invented to illustrate the idea; this is not a real model.</span>
+    <div class="nav"><button class="btn" id="back">← Back</button><button class="btn go" id="next">Next step →</button></div>
+  </div>
+</div>
+<script>
+(function(){
+  "use strict";
+  var stage=document.getElementById("stage");
+  function fit(){var k=Math.min(innerWidth/1600,innerHeight/900);stage.style.transform="translate("+((innerWidth-1600*k)/2)+"px,"+((innerHeight-900*k)/2)+"px) scale("+k+")";}
+  addEventListener("resize",fit);fit();
+
+  var BASE=["The"," neuron"," fires"," when"," the"," signal"," reach","es"," the"];
+  var IDS=[791,49492,27536,994,279,8450,5662,288,279];
+  var TITLES=["Your sentence is split into tokens.","Each token becomes a list of numbers.","The model scores every possible next token.","It picks one, adds it, and repeats.","Temperature changes how it picks.","So what is it really doing?"];
+  var CAPS=[
+    "First, the model chops your sentence into small pieces called tokens. A token is often a whole word, but long or unusual words are split into parts.",
+    "Next, each token is turned into an ID number and then into a long list of numbers. The model never sees letters; it only ever works with these numbers.",
+    "Then the model compares the whole sentence with patterns it learned in training and gives each possible next token a probability. “Threshold” scores highest because that phrase is common in biology writing.",
+    "It picks one token, adds it to the end, and runs the whole process again on the longer sentence. Click “Add the next token” to watch an answer being written one piece at a time.",
+    "Drag the slider. At a low temperature the model almost always takes the top choice, which is predictable. At a high temperature the chances flatten out, so the writing gets more varied and more likely to go wrong.",
+    "A chatbot is this loop, run very fast on a very large model. It is a powerful pattern predictor, not a database of facts and not a mind."
+  ];
+  var CANDS=[["threshold",.52],["axon",.12],["synapse",.08],["brain",.06],["membrane",.05],["end",.04],["cell",.03],["peak",.02]];
+  var CONT=[
+    {w:" threshold",c:[["threshold",.52],["axon",.12],["synapse",.08],["brain",.06]]},
+    {w:",",c:[[",",.58],[".",.27],[" level",.07],[" of",.04]]},
+    {w:" and",c:[[" and",.46],[" sending",.19],[" the",.12],[" which",.09]]},
+    {w:" an",c:[[" an",.41],[" the",.33],[" a",.14],[" its",.06]]},
+    {w:" electrical",c:[[" electrical",.38],[" action",.31],[" impulse",.12],[" message",.08]]},
+    {w:" impulse",c:[[" impulse",.55],[" signal",.29],[" charge",.07],[" pulse",.05]]},
+    {w:" travels",c:[[" travels",.49],[" moves",.21],[" races",.09],[" runs",.06]]},
+    {w:" down",c:[[" down",.62],[" along",.27],[" through",.06],[" to",.03]]},
+    {w:" the",c:[[" the",.81],[" its",.12],[" an",.04],[" each",.02]]},
+    {w:" axon",c:[[" axon",.74],[" cell",.08],[" nerve",.07],[" fiber",.05]]},
+    {w:".",c:[[".",.88],[" to",.06],[",",.04],[" toward",.01]]}
+  ];
+  function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+  function vis(s){return s.trim();}
+
+  /* build token rows */
+  function rnd(seed){var x=Math.sin(seed*999)*10000;return x-Math.floor(x);}
+  function toks(el,withNums){
+    el.innerHTML=BASE.map(function(t,i){
+      var vec="",vt="";
+      if(withNums){for(var j=0;j<6;j++){var v=rnd(i*7+j+1)*2-1;var col=v>=0?"rgba(122,62,157,"+(0.15+Math.abs(v)*0.85).toFixed(2)+")":"rgba(43,89,195,"+(0.15+Math.abs(v)*0.85).toFixed(2)+")";vec+='<span style="width:'+(54)+'px;background:'+col+'"></span>';}
+        vt=[rnd(i+3)*2-1,rnd(i+5)*2-1].map(function(v){return (v>=0?"+":"−")+Math.abs(v).toFixed(2);}).join("<br>")+"<br>…";}
+      return '<div class="tok" style="transition-delay:'+(i*90)+'ms"><span class="t">'+esc(t.trim())+'</span><span class="i">token '+(i+1)+'</span>'+
+        (withNums?'<span class="id">ID '+IDS[i].toLocaleString("en-US")+'</span><span class="vec">'+vec+'</span><span class="vtxt">'+vt+'</span>':"")+'</div>';
+    }).join("");
+  }
+  toks(document.getElementById("toks1"),false);
+  toks(document.getElementById("toks2"),true);
+
+  function barsHTML(list,cls){
+    return list.map(function(c,i){return '<span class="w">'+esc(vis(c[0]))+'</span><span class="track"><span class="fill'+(i==0?" top1":"")+'" data-p="'+c[1]+'"></span></span><span class="p">'+Math.round(c[1]*100)+'%</span>';}).join("");
+  }
+  var bars3=document.getElementById("bars3");bars3.innerHTML=barsHTML(CANDS);
+  function grow(el,max){[].forEach.call(el.querySelectorAll(".fill"),function(f){f.style.width="0";});requestAnimationFrame(function(){requestAnimationFrame(function(){[].forEach.call(el.querySelectorAll(".fill"),function(f){f.style.width=(f.getAttribute("data-p")/max*100)+"%";});});});}
+
+  /* loop */
+  var added=0;
+  var mini=document.getElementById("mini4");
+  function renderLoop(){
+    var c=CONT[Math.min(added,CONT.length-1)];
+    if(added<CONT.length){
+      mini.innerHTML=c.c.map(function(x,i){return '<span class="w">'+esc(vis(x[0]))+'</span><span class="track"><span class="fill'+(i==0?" top1":"")+'" style="width:'+(x[1]*100)+'%"></span></span><span class="p">'+Math.round(x[1]*100)+'%</span>';}).join("");
+      document.getElementById("loopLbl").textContent="Top choices for token "+(BASE.length+added+1);
+    } else {
+      mini.innerHTML='<span class="w" style="grid-column:1/4;text-align:left;font-size:30px">The model predicted an end-of-answer token, so it stops here.</span>';
+      document.getElementById("loopLbl").textContent="The answer is finished";
+    }
+    document.getElementById("addBtn").disabled=added>=CONT.length;
+    document.getElementById("loopCount").textContent=added;
+    sentence(CONT.slice(0,added).map(function(x){return x.w;}),added<CONT.length);
+  }
+  document.getElementById("addBtn").onclick=function(){if(added<CONT.length){added++;renderLoop();}};
+  document.getElementById("resetBtn").onclick=function(){added=0;renderLoop();};
+
+  /* temperature */
+  var temp=document.getElementById("temp"),bars5=document.getElementById("bars5");
+  function dist(T){var ws=CANDS.map(function(c){return Math.pow(c[1],1/T);});var s=ws.reduce(function(a,b){return a+b;},0);return CANDS.map(function(c,i){return [c[0],ws[i]/s];});}
+  function renderTemp(){
+    var T=+temp.value;document.getElementById("tv").textContent=T.toFixed(2);
+    var d=dist(T);bars5.innerHTML=d.map(function(c,i){return '<span class="w" style="font-size:30px">'+esc(c[0])+'</span><span class="track" style="height:26px"><span class="fill'+(i==0?" top1":"")+'" style="width:'+(c[1]*100)+'%;transition:none"></span></span><span class="p" style="font-size:22px">'+Math.round(c[1]*100)+'%</span>';}).join("");
+  }
+  temp.oninput=function(){renderTemp();document.getElementById("tally").innerHTML="";document.getElementById("tallyNote").textContent="Each pick is a weighted roll of the dice.";};
+  document.getElementById("sampleBtn").onclick=function(){
+    var d=dist(+temp.value),out=[],counts={};
+    for(var k=0;k<20;k++){var r=Math.random(),acc=0,pick=d[d.length-1][0];for(var i=0;i<d.length;i++){acc+=d[i][1];if(r<acc){pick=d[i][0];break;}}out.push(pick);counts[pick]=(counts[pick]||0)+1;}
+    document.getElementById("tally").innerHTML=out.map(function(w){return '<span'+(w==="threshold"?' class="top1"':'')+'>'+esc(w)+'</span>';}).join("");
+    var other=20-(counts.threshold||0);
+    document.getElementById("tallyNote").textContent="In these 20 picks, “threshold” came up "+(counts.threshold||0)+" times and other words came up "+other+" times.";
+  };
+  renderTemp();
+
+  /* sentence line */
+  function sentence(extra,blank){
+    var s=esc(BASE.join(""));
+    if(extra&&extra.length) s+='<span class="new">'+esc(extra.join(""))+'</span>';
+    if(blank) s+=' <span class="blank">___</span>';
+    document.getElementById("sentence").innerHTML=s;
+  }
+
+  /* steps */
+  var step=1,N=6,dots=document.getElementById("dots");
+  for(var i=1;i<=N;i++){(function(i){var b=document.createElement("button");b.textContent=i;b.setAttribute("aria-label","Go to step "+i);b.onclick=function(){go(i);};dots.appendChild(b);})(i);}
+  function go(n){
+    step=Math.max(1,Math.min(N,n));
+    [].forEach.call(document.querySelectorAll(".pane"),function(p){p.classList.toggle("on",+p.getAttribute("data-step")===step);});
+    [].forEach.call(dots.children,function(b,i){b.className=(i+1===step?"on":(i+1<step?"done":""));});
+    document.getElementById("h").innerHTML='<span class="n">'+step+'</span>'+TITLES[step-1];
+    document.getElementById("cap").textContent=CAPS[step-1];
+    document.getElementById("back").disabled=step===1;
+    document.getElementById("next").disabled=step===N;
+    document.getElementById("next").textContent=step===N?"The end":"Next step →";
+    var t1=document.getElementById("toks1"),t2=document.getElementById("toks2");
+    t1.classList.remove("show");t2.classList.remove("show");
+    if(step===1){void t1.offsetWidth;t1.classList.add("show");}
+    if(step===2){void t2.offsetWidth;t2.classList.add("show");}
+    if(step===3) grow(bars3,CANDS[0][1]);
+    if(step===4) renderLoop(); else if(step===6) sentence([" threshold."],false); else sentence([],true);
+    if(step===5) renderTemp();
+  }
+  document.getElementById("next").onclick=function(){go(step+1);};
+  document.getElementById("back").onclick=function(){go(step-1);};
+  addEventListener("keydown",function(e){
+    if(e.target&&e.target.tagName==="INPUT") return;
+    if(e.key==="ArrowRight"||e.key==="PageDown"){e.preventDefault();go(step+1);}
+    else if(e.key==="ArrowLeft"||e.key==="PageUp"){e.preventDefault();go(step-1);}
+  });
+  go(1);
+})();
+</script>
+</body>
+</html>

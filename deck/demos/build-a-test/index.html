@@ -1,0 +1,1092 @@
+<!doctype html><html><head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Build-a-Test Lab</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f4f1e9; --panel:#fffdf8; --panel2:#efe9dc; --line:#ddd4c3; --line2:#c4b9a3;
+  --ink:#1b2129; --muted:#56606b; --faint:#8b929a;
+  --acc:#c3364a; --blue:#1c72a3; --amber:#a86f00; --good:#2b8150; --bad:#b23a3a; --purple:#6d4bb0;
+  --cell:#1c72a3; --cell0:#e8e1d2; --upper:rgba(43,129,80,.14); --lower:rgba(178,58,58,.12);
+  --dot:rgba(28,114,163,.55); --focus:#1c72a3; --btn:#1b2129; --btnink:#fffdf8;
+  --display:"Fraunces","Iowan Old Style","Palatino Linotype",Georgia,serif;
+  --text:"Atkinson Hyperlegible","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0e1215; --panel:#151b1f; --panel2:#1c242a; --line:#2b363c; --line2:#3d4b52;
+    --ink:#ece6da; --muted:#a8b2b6; --faint:#77868b;
+    --acc:#ff7d89; --blue:#5db9e8; --amber:#f2c14e; --good:#6fd197; --bad:#ff8a80; --purple:#b9a2f5;
+    --cell:#5db9e8; --cell0:#232c33; --upper:rgba(111,209,151,.14); --lower:rgba(255,138,128,.13);
+    --dot:rgba(93,185,232,.6); --focus:#5db9e8; --btn:#ece6da; --btnink:#11161a;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0e1215; --panel:#151b1f; --panel2:#1c242a; --line:#2b363c; --line2:#3d4b52;
+  --ink:#ece6da; --muted:#a8b2b6; --faint:#77868b;
+  --acc:#ff7d89; --blue:#5db9e8; --amber:#f2c14e; --good:#6fd197; --bad:#ff8a80; --purple:#b9a2f5;
+  --cell:#5db9e8; --cell0:#232c33; --upper:rgba(111,209,151,.14); --lower:rgba(255,138,128,.13);
+  --dot:rgba(93,185,232,.6); --focus:#5db9e8; --btn:#ece6da; --btnink:#11161a;
+}
+*{box-sizing:border-box}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font-family:var(--text);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+button,input,textarea,select{font-family:inherit;font-size:inherit;color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
+.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0}
+h1{font-family:var(--display);font-weight:600;font-size:clamp(30px,4.6vw,48px);line-height:1.04;margin:.15em 0 .12em;letter-spacing:-.01em}
+h1 em{font-style:normal;color:var(--acc)}
+.lede{color:var(--muted);margin:0;max-width:74ch}
+.bar{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 0;margin:12px 0 10px;display:flex;gap:8px;align-items:center}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;flex:1;min-width:0;padding-bottom:2px}
+.tab{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 12px;font-size:14px;cursor:pointer;white-space:nowrap}
+.tab b{display:inline-block;min-width:20px;height:20px;line-height:20px;border-radius:50%;background:var(--panel2);text-align:center;font-size:12px;margin-right:6px}
+.tab[aria-selected="true"]{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+.tab[aria-selected="true"] b{background:var(--acc);color:#fff}
+.tools{display:flex;gap:6px;flex:none}
+.ib{border:1px solid var(--line);background:var(--panel);border-radius:10px;height:36px;min-width:36px;padding:0 10px;font-size:14px;cursor:pointer}
+.ib[aria-pressed="true"]{background:var(--btn);color:var(--btnink)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+/* dashboard */
+.dash{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:14px;font-size:14px}
+.dash .dl{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.dash span{white-space:nowrap}
+.dash b{font-variant-numeric:tabular-nums}
+.station{display:none}
+.station.on{display:block;animation:fin .35s ease both}
+@keyframes fin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.st-head{display:flex;gap:12px;align-items:flex-start;margin:2px 0 12px}
+.st-num{flex:none;width:40px;height:40px;border-radius:12px;background:var(--btn);color:var(--btnink);font-family:var(--display);font-weight:700;font-size:22px;display:grid;place-items:center}
+.st-head h2{font-family:var(--display);font-weight:600;font-size:clamp(22px,3vw,32px);line-height:1.08;margin:0}
+.kicker{margin:3px 0 0;color:var(--muted);font-size:15px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px}
+.grid2e{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media (max-width:820px){.grid2,.grid2e{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.panel+.panel{margin-top:0}
+.stack>*+*{margin-top:12px}
+.panel h3{margin:0 0 8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0}
+.fig svg{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none}
+.fig text{fill:var(--ink);font-family:var(--text)}
+.fig .mu{fill:var(--muted)}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{border:1px solid var(--line2);background:var(--panel2);border-radius:10px;padding:8px 12px;font-size:15px;cursor:pointer;line-height:1.15}
+.btn.pri{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+.btn.sm{padding:5px 9px;font-size:13px}
+.btn[aria-pressed="true"]{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden;flex-wrap:wrap}
+.seg .btn{border:0;border-radius:0}
+.seg .btn+.btn{border-left:1px solid var(--line2)}
+.slider{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;margin:6px 0}
+.slider label{font-size:14px;color:var(--muted)}
+.slider output{font-variant-numeric:tabular-nums;font-weight:700;min-width:3.4em;text-align:right}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px;min-width:0}
+.ro{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.rv{background:var(--panel2);border-radius:10px;padding:7px 10px;min-width:0}
+.rv span{display:block;font-size:12px;color:var(--muted);letter-spacing:.03em}
+.rv strong{display:block;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.15;overflow-wrap:anywhere}
+.rv.hi strong{color:var(--acc)}
+.note{font-size:14px;color:var(--muted);margin:8px 0 0}
+.note b{color:var(--ink)}
+.formula{font-variant-numeric:tabular-nums;background:var(--panel2);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:15px;overflow-wrap:anywhere}
+.formula .fl{display:block;font-size:12px;color:var(--muted);letter-spacing:.04em;margin-bottom:2px}
+.formula b{color:var(--acc)}
+.prompt{margin-top:14px;border:1px dashed var(--line2);border-radius:12px;padding:12px 14px;background:var(--panel)}
+.prompt .try{margin:0 0 6px;font-size:13px;color:var(--acc);letter-spacing:.08em;text-transform:uppercase;font-weight:700}
+.prompt .q{margin:0 0 8px;font-weight:700}
+.ans{display:none;margin-top:10px;border-left:3px solid var(--good);padding:4px 0 4px 12px}
+.ans.on{display:block;animation:fin .35s ease both}
+.ans p{margin:0 0 6px}
+.why{color:var(--muted)}
+.why b{color:var(--ink)}
+.opts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.opts .btn[aria-pressed="true"]{outline:2px solid var(--acc)}
+/* station 1 editor */
+.field{display:block;margin:8px 0}
+.field span{display:block;font-size:13px;color:var(--muted);margin-bottom:3px}
+.field input[type=text],.field textarea{width:100%;border:1px solid var(--line2);background:var(--bg);border-radius:8px;padding:8px 10px;font-size:15px}
+.field textarea{min-height:64px;resize:vertical}
+.optrow{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px;align-items:center;margin:5px 0}
+.optrow input[type=text]{width:100%;border:1px solid var(--line2);background:var(--bg);border-radius:8px;padding:6px 8px;font-size:15px}
+.optrow .lt{font-weight:700;width:1.2em;text-align:center}
+.check{list-style:none;padding:0;margin:0}
+.check li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:6px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.check li:last-child{border-bottom:0}
+.check .ic{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff}
+.check .ok .ic{background:var(--good)} .check .warn .ic{background:var(--bad)} .check .info .ic{background:var(--faint)}
+.check small{display:block;color:var(--muted);font-size:13px}
+.check label{cursor:pointer}
+.preview{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.preview .pn{font-size:12px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.preview .ps{font-weight:700;margin:4px 0 6px;overflow-wrap:anywhere}
+.preview ol{margin:0;padding-left:1.6em}
+.preview li{overflow-wrap:anywhere}
+.preview .key{color:var(--good);font-weight:700}
+.lk{display:flex;flex-wrap:wrap;gap:6px}
+.lk span{border:1px solid var(--line2);border-radius:8px;padding:3px 8px;font-size:13px}
+/* item table */
+table.it{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+table.it th,table.it td{padding:5px 5px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+table.it th:first-child,table.it td:first-child{text-align:left}
+table.it th{color:var(--muted);font-weight:700;font-size:12px}
+table.it tr{cursor:pointer}
+table.it tr.sel td{background:var(--panel2)}
+table.it tr.off td{opacity:.45;text-decoration:line-through}
+.flag{display:inline-block;border-radius:999px;padding:1px 7px;font-size:12px;font-weight:700;white-space:nowrap}
+.flag.b{background:var(--bad);color:#fff} .flag.w{background:var(--amber);color:#fff} .flag.g{background:var(--good);color:#fff}
+.tw{overflow-x:auto}
+.itemcard{border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.itemcard .ps{font-weight:700;margin:2px 0 4px;overflow-wrap:anywhere}
+.itemcard ol{margin:0;padding-left:1.6em;font-size:14.5px}
+.diag{margin-top:8px;font-size:14.5px}
+.diag b{color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line2);background:var(--panel2);border-radius:999px;padding:5px 10px;font-size:13px;cursor:pointer;font-variant-numeric:tabular-nums}
+.chip[aria-pressed="false"]{opacity:.5;text-decoration:line-through}
+.chip.badi{border-color:var(--bad)}
+table.nt{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+table.nt th,table.nt td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:right}
+table.nt th{color:var(--muted);font-size:12px}
+table.nt tr.sel td{background:var(--panel2);font-weight:700}
+table.nt tr{cursor:pointer}
+.take{margin:14px 0 0;padding:12px 16px;border-radius:12px;background:var(--btn);color:var(--btnink);font-size:17px}
+.take b{letter-spacing:.08em;text-transform:uppercase;font-size:13px;margin-right:6px;opacity:.8}
+.toast{min-height:1.4em;font-size:14px;color:var(--good);margin-top:6px}
+footer.gl{margin-top:34px;border-top:1px solid var(--line);padding-top:14px}
+footer.gl h2{font-family:var(--display);font-weight:600;font-size:24px;margin:0 0 4px}
+.gl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 18px;margin-top:10px}
+.gl-grid div{border-bottom:1px solid var(--line);padding:6px 0;font-size:15px}
+.gl-grid dt{font-weight:700;display:inline}
+.gl-grid dd{margin:0;display:inline;color:var(--muted)}
+.gl-grid .ch{font-size:11px;border:1px solid var(--line2);border-radius:6px;padding:0 5px;margin-left:6px;color:var(--muted);white-space:nowrap}
+.sim{display:inline-block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line2);border-radius:999px;padding:1px 8px;color:var(--muted);vertical-align:2px;margin-left:6px}
+/* presenter */
+body.present{font-size:20px}
+body.present .lede,body.present footer.gl{display:none}
+body.present .wrap{max-width:1500px}
+body.present .panel h3{font-size:14px}
+body.present .rv strong{font-size:30px}
+body.present .rv span,body.present .note,body.present .check li,body.present table.it,body.present table.nt,body.present .formula,body.present .diag,body.present .itemcard ol{font-size:18px}
+body.present .btn{font-size:18px}
+body.present .take{font-size:23px}
+body.present .dash{font-size:18px}
+body.present .kicker{font-size:19px}
+@media (max-width:600px){
+  .bar{flex-wrap:wrap}.tabs{flex-basis:100%}.tools{margin-left:auto}
+  .tab{padding:6px 10px;font-size:13px}
+  .rv strong{font-size:19px}
+  .take{font-size:16px}
+  body.present{font-size:17px}
+  body.present .rv strong{font-size:22px}
+  body.present .rv span,body.present .note,body.present .check li,body.present table.it,body.present table.nt,body.present .formula,body.present .diag,body.present .itemcard ol,body.present .btn{font-size:15px}
+  body.present .take{font-size:18px}
+  table.it th,table.it td{padding:4px 3px;font-size:13px}
+}
+</style>
+
+<div class="wrap" id="app">
+<header>
+  <p class="eyebrow">PSYN 243 · Psychological Tests &amp; Measurement · Unit 2 (Ch. 2) and Units 4–5 (Ch. 3)</p>
+  <h1>Build-a-<em>Test</em> Lab</h1>
+  <p class="lede">Write items, give your test to a simulated class of 100, and follow the numbers the way a test author would: item difficulty and discrimination, split-half and K-R 20 reliability, norms, and a validity coefficient. Everything is computed live from the same simulated answer sheets, so a change at one station carries through to the others. Reading: Domino &amp; Domino (2006), Ch. 2 (test items, item characteristics, norms) and Ch. 3 (reliability and validity).</p>
+</header>
+
+<nav class="bar" aria-label="Stations">
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="tools">
+    <button class="ib" id="prev" aria-label="Previous station">&#9664;</button>
+    <button class="ib" id="next" aria-label="Next station">&#9654;</button>
+    <button class="ib" id="presentBtn" aria-pressed="false" title="Large type for projecting">Presenter</button>
+    <button class="ib" id="themeBtn" title="Color theme">Theme: auto</button>
+  </div>
+</nav>
+
+<div class="dash" id="dash" aria-live="polite"></div>
+
+<!-- ============ STATION 1 ============ -->
+<section class="station" id="s1" data-short="Write items" aria-labelledby="s1h">
+  <div class="st-head"><div class="st-num">1</div><div><h2 id="s1h">Write your items</h2><p class="kicker">Pick a format, write a stem, and check it against the Ch. 2 item-writing guidelines. The total test is no better than its items.</p></div></div>
+  <div class="grid2">
+    <div class="panel">
+      <h3>Item editor</h3>
+      <div class="ctrls"><div class="seg" id="s1type"><button class="btn" data-t="tf">True / false</button><button class="btn" data-t="mc">Multiple choice</button><button class="btn" data-t="lk">Likert</button></div></div>
+      <label class="field"><span>Stem (the question or statement)</span><textarea id="s1stem" rows="2"></textarea></label>
+      <div id="s1body"></div>
+      <p class="note" style="margin-top:10px">Load a textbook example:</p>
+      <div class="ctrls" id="s1ex" style="margin-top:6px"></div>
+    </div>
+    <div class="stack">
+      <div class="panel">
+        <h3>As the test-taker sees it</h3>
+        <div class="preview" id="s1prev"></div>
+      </div>
+      <div class="panel">
+        <h3>Guideline checklist</h3>
+        <ul class="check" id="s1check"></ul>
+        <p class="note">Automatic checks are simple word searches; you make the final call. Tick the two judgment items yourself.</p>
+      </div>
+      <div class="panel">
+        <h3>Guessing</h3>
+        <div class="ro">
+          <div class="rv"><span>Chance of a blind guess being right</span><strong id="s1g1">-</strong></div>
+          <div class="rv"><span>Expected score, 10 such items, all guessed</span><strong id="s1g2">-</strong></div>
+        </div>
+        <p class="note" id="s1gnote"></p>
+      </div>
+      <div class="panel">
+        <h3>Try it on the class</h3>
+        <div class="ctrls"><button class="btn pri" id="s1send">Add this item to the test</button><button class="btn" id="s1remove">Remove my item</button></div>
+        <p class="note" id="s1sendnote">Right/wrong items (true/false or multiple choice) can join the 10-item quiz in Station 2. <span class="sim">simulation</span> The lab gives your item a response pattern based on its checklist: each broken guideline makes it discriminate less well, and a blind guess succeeds 1 time in k.</p>
+        <div class="toast" id="s1toast"></div>
+      </div>
+    </div>
+  </div>
+  <div class="prompt">
+    <p class="try">Predict</p>
+    <p class="q">A student who knows nothing guesses on every item. On a 10-item true/false test and on a 10-item five-option multiple-choice test, about how many will the student get right?</p>
+    <div class="opts" data-q="p1"><button class="btn sm">5 and 2</button><button class="btn sm">5 and 5</button><button class="btn sm">2 and 2</button><button class="btn sm">0 on both</button></div>
+    <button class="btn" data-reveal="a1">Reveal</button>
+    <div class="ans" id="a1">
+      <p><b>About 5 on true/false and about 2 on five-option multiple choice.</b> A blind guess is right 1 time in k, where k is the number of choices: 1/2 for true/false, 1/5 for five options.</p>
+      <p class="why"><b>Why it happens:</b> guessing inflates the percentage passing, and it does so most when there are few choices. That is one reason Ch. 2 calls factual true/false items the least satisfactory format for achievement tests. One correction subtracts the expected lucky guesses: score = right − wrong/(k − 1). It assumes every option is equally attractive and that people either know an answer or guess blindly, which is rarely true.</p>
+    </div>
+  </div>
+  <div class="take"><b>Takeaway</b>One idea per item, no vague frequency words, no give-away cues, and something people will actually differ on.</div>
+</section>
+
+<!-- ============ STATION 2 ============ -->
+<section class="station" id="s2" data-short="Item analysis" aria-labelledby="s2h">
+  <div class="st-head"><div class="st-num">2</div><div><h2 id="s2h">Item analysis</h2><p class="kicker">Difficulty p = proportion passing. Index of discrimination D = % passing in the upper 27% minus % passing in the lower 27%.<span class="sim">simulated class</span></p></div></div>
+  <div class="fig" id="f2heat"></div>
+  <p class="note">Each column is one test-taker, sorted by total score (lowest on the left). Each row is an item; a filled cell means the item was answered correctly. The shaded bands are the lower 27% and upper 27% of total scores. Tap a row to inspect that item.</p>
+  <div class="grid2" style="margin-top:12px">
+    <div class="panel">
+      <h3>Item statistics</h3>
+      <div class="tw"><table class="it" id="s2tab"></table></div>
+      <div class="slider"><label for="s2thr">Flag if D is below</label><input type="range" id="s2thr" min="0" max="40" step="5" value="20"><output id="s2thro">20%</output></div>
+      <p class="note">The cutoff is a lab setting you can move, not a rule from the textbook. Easy/hard flags appear when p is above .90 or below .20.</p>
+      <div class="ctrls" style="margin-top:8px">
+        <span class="note" style="margin:0">Class size</span>
+        <div class="seg" id="s2n"><button class="btn sm" data-n="50">50</button><button class="btn sm" data-n="100">100</button><button class="btn sm" data-n="200">200</button></div>
+        <button class="btn sm" id="s2new">New class</button>
+        <button class="btn sm" id="s2reset">Reset items</button>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="panel">
+        <h3 id="s2dh">Selected item</h3>
+        <div id="s2card"></div>
+      </div>
+      <div class="fig" id="f2ul"></div>
+      <div class="panel" id="s2diag"></div>
+    </div>
+  </div>
+  <div class="prompt">
+    <p class="try">Predict</p>
+    <p class="q">Item 5 has a negative D: more of the low scorers than the high scorers got it "right." What is the most likely problem?</p>
+    <div class="opts" data-q="p2"><button class="btn sm">It is too hard</button><button class="btn sm">The scoring key is wrong</button><button class="btn sm">Too few people took the test</button></div>
+    <button class="btn" data-reveal="a2">Reveal</button>
+    <div class="ans" id="a2">
+      <p><b>Most likely the key.</b> Select item 5 and press Fix: once the keyed response is corrected, D turns positive, and K-R 20 in Station 3 goes up.</p>
+      <p class="why"><b>Why it happens:</b> an item that works "in reverse" is rewarding an answer that weaker students choose. For an item with a correct answer, Ch. 2 says a negative D means something is wrong and the item must be rewritten; for a personality item with no right answer, it means the scoring direction should be reversed. Upper and lower 27% groups (Kelley, 1939) balance two needs: groups extreme enough to be clearly different, and large enough to be stable.</p>
+    </div>
+  </div>
+  <div class="take"><b>Takeaway</b>Keep items near p = .50 that high scorers pass and low scorers miss. Rewrite or drop items with low or negative D.</div>
+</section>
+
+<!-- ============ STATION 3 ============ -->
+<section class="station" id="s3" data-short="Reliability" aria-labelledby="s3h">
+  <div class="st-head"><div class="st-num">3</div><div><h2 id="s3h">Reliability from one sitting</h2><p class="kicker">Split the test into odd and even items, correlate the halves, step up with Spearman-Brown, then check K-R 20 and coefficient alpha on the same answer sheets.</p></div></div>
+  <div class="grid2">
+    <div class="stack">
+      <div class="fig" id="f3sc"></div>
+      <div class="panel">
+        <h3>Items in the test <span id="s3k" style="letter-spacing:0;text-transform:none"></span></h3>
+        <div class="chips" id="s3chips"></div>
+        <div class="ctrls" style="margin-top:10px">
+          <button class="btn" id="s3rev">Start from the revised 10</button>
+          <button class="btn pri" id="s3good">+ Add a good item</button>
+          <button class="btn" id="s3bad">+ Add a bad item</button>
+          <button class="btn" id="s3undo">Undo last add</button>
+        </div>
+        <p class="note">Tap a chip to drop or restore an item. Items outlined in red are ones with a known flaw.</p>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="panel">
+        <h3>Live coefficients</h3>
+        <div class="ro">
+          <div class="rv"><span>Odd–even r (half test)</span><strong id="r3half">-</strong></div>
+          <div class="rv hi"><span>Spearman-Brown (full)</span><strong id="r3sb">-</strong></div>
+          <div class="rv hi"><span>K-R 20</span><strong id="r3kr">-</strong></div>
+          <div class="rv"><span>Coefficient alpha</span><strong id="r3al">-</strong></div>
+        </div>
+        <div class="formula" id="s3f1"></div>
+        <div class="formula" id="s3f2"></div>
+        <p class="note" id="s3rulon"></p>
+      </div>
+      <div class="fig" id="f3hist"></div>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:12px">
+    <h3>Spearman-Brown: how long must the test be?</h3>
+    <div class="grid2e">
+      <div>
+        <div class="slider"><label for="s3r0">Current r</label><input type="range" id="s3r0" min="0.10" max="0.98" step="0.01" value="0.61"><output id="s3r0o">.61</output></div>
+        <div class="slider"><label for="s3rt">Target r</label><input type="range" id="s3rt" min="0.10" max="0.98" step="0.01" value="0.70"><output id="s3rto">.70</output></div>
+        <div class="slider"><label for="s3len">Items now</label><input type="range" id="s3len" min="5" max="300" step="5" value="60"><output id="s3leno">60</output></div>
+        <div class="ctrls"><span class="note" style="margin:0">Ch. 3 examples:</span><button class="btn sm" data-ex="1">1: split-half .68</button><button class="btn sm" data-ex="2">2: 60 items, .61 → .70</button><button class="btn sm" data-ex="3">3: 300 items, .96 → .70</button><button class="btn sm" data-ex="0">Use my test</button></div>
+      </div>
+      <div><div class="formula" id="s3sbcalc"></div><p class="note">Spearman-Brown assumes added or removed items are as good as the ones already there. The bad-item button above shows what happens when they are not.</p></div>
+    </div>
+  </div>
+  <div class="prompt">
+    <p class="try">Predict</p>
+    <p class="q">Press "Start from the revised 10" (all five flaws fixed). Then press "+ Add a good item" three times and "+ Add a bad item" three times. What happens to K-R 20?</p>
+    <div class="opts" data-q="p3"><button class="btn sm">Rises every time</button><button class="btn sm">Rises, then falls</button><button class="btn sm">Stays about the same</button></div>
+    <button class="btn" data-reveal="a3">Reveal</button>
+    <div class="ans" id="a3">
+      <p><b>It rises, then falls.</b> Watch the history chart: good items push reliability up, by smaller steps as the test gets longer; items that do not measure the same thing (or measure it backward) pull it down even though the test got longer.</p>
+      <p class="why"><b>Why it happens:</b> K-R 20 compares the sum of the item variances (Σpq) with the variance of total scores. When items agree with one another, their shared variance piles up in the total, so the total's variance grows faster than Σpq. A bad item adds its own pq to the numerator but little or nothing, or even negative covariance, to the total. Longer tests help only when the new items are as good as the old ones, which is exactly the Spearman-Brown assumption.</p>
+      <p class="why"><b>K-R 20 versus alpha:</b> K-R 20 is for right/wrong items; coefficient alpha (Cronbach, 1951) handles items with weighted responses such as a Likert scale. On right/wrong items an item's variance is just pq, so the two formulas give the same number, as the readouts show. Ch. 3 notes the common .70 standard for reliability, and a recommendation that alpha reach .80 (Carmines &amp; Zeller, 1979), but alpha also rises with the number of items, so .80 may be too harsh for short scales.</p>
+    </div>
+  </div>
+  <div class="take"><b>Takeaway</b>Reliability rises with more items only if the items are good. Item analysis and reliability are the same story told at two levels.</div>
+</section>
+
+<!-- ============ STATION 4 ============ -->
+<section class="station" id="s4" data-short="Norms" aria-labelledby="s4h">
+  <div class="st-head"><div class="st-num">4</div><div><h2 id="s4h">Norms: what does a raw score mean?</h2><p class="kicker">Place a raw score in the norm group: percentile rank, z score, and T score (mean 50, SD 10).</p></div></div>
+  <div class="grid2">
+    <div class="stack">
+      <div class="fig" id="f4hist"></div>
+      <div class="panel">
+        <div class="slider"><label for="s4x">Raw score</label><input type="range" id="s4x" min="0" max="10" step="1" value="7"><output id="s4xo">7</output></div>
+        <div class="ro">
+          <div class="rv hi"><span>Percentile rank</span><strong id="r4pr">-</strong></div>
+          <div class="rv"><span>z score</span><strong id="r4z">-</strong></div>
+          <div class="rv hi"><span>T score</span><strong id="r4t">-</strong></div>
+          <div class="rv"><span>Norm group</span><strong id="r4n">-</strong></div>
+        </div>
+        <div class="formula" id="s4f"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Norm table for this test</h3>
+      <div class="tw"><table class="nt" id="s4tab"></table></div>
+      <p class="note">PR = percentage of the norm group scoring below the raw score, plus half of those tied with it, kept between 1 and 99. SD uses n − 1. The T score here is a linear change of z, so it keeps the shape of the raw distribution.</p>
+    </div>
+  </div>
+  <div class="prompt">
+    <p class="try">Predict</p>
+    <p class="q">Moving up one raw-score point always adds 10/SD to the T score. Does one raw point also add the same number of percentile points everywhere on the scale?</p>
+    <div class="opts" data-q="p4"><button class="btn sm">Yes, same everywhere</button><button class="btn sm">No: bigger jumps near the middle</button><button class="btn sm">No: bigger jumps at the extremes</button></div>
+    <button class="btn" data-reveal="a4">Reveal</button>
+    <div class="ans" id="a4">
+      <p><b>No: the percentile jumps are biggest near the middle</b>, where most people sit. Compare the "PR step" column in the table with the constant T step.</p>
+      <p class="why"><b>Why it happens:</b> a percentile is a rank. Crossing a crowded score passes many people; crossing a sparse score in the tail passes few. That is the "serious limitation" Ch. 2 names: percentiles are an ordinal scale, not an interval scale. With a short test and a small norm group, many ranks are skipped entirely. Standard scores (z and T) keep equal steps, and all of these scales describe the same positions.</p>
+      <p class="why"><b>Norm groups matter:</b> norms describe a particular sample at a particular time. The same raw score would earn a different percentile against a different group, so the sample should be large, clearly defined, and representative of the people the test will be used with.</p>
+    </div>
+  </div>
+  <div class="take"><b>Takeaway</b>A raw score means nothing until it is placed in a norm group. Percentiles are easy to read but unequal in size; T scores keep equal steps.</div>
+</section>
+
+<!-- ============ STATION 5 ============ -->
+<section class="station" id="s5" data-short="Validity" aria-labelledby="s5h">
+  <div class="st-head"><div class="st-num">5</div><div><h2 id="s5h">Validity: does it predict the criterion?</h2><p class="kicker">Correlate total scores with an outside criterion: an instructor's rating of each student's mastery (1–10), collected the same week (concurrent validity).<span class="sim">simulated criterion</span></p></div></div>
+  <div class="grid2">
+    <div class="stack">
+      <div class="fig" id="f5sc"></div>
+      <div class="panel">
+        <h3>Controls</h3>
+        <div class="ctrls">
+          <button class="btn" id="s5cont" aria-pressed="false">Criterion contamination: raters saw the test scores</button>
+        </div>
+        <p class="note" id="s5rel"></p>
+        <div class="slider"><label for="s5x">Predict for raw score</label><input type="range" id="s5x" min="0" max="10" step="1" value="7"><output id="s5xo">7</output></div>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="panel">
+        <h3>Validity coefficient</h3>
+        <div class="ro">
+          <div class="rv hi"><span>r (test, criterion)</span><strong id="r5r">-</strong></div>
+          <div class="rv"><span>r² (overlap)</span><strong id="r5r2">-</strong></div>
+          <div class="rv"><span>Ceiling √(r₁₁r₂₂)</span><strong id="r5max">-</strong></div>
+          <div class="rv"><span>Predicted rating</span><strong id="r5y">-</strong></div>
+        </div>
+        <div class="formula" id="s5f1"></div>
+        <div class="formula" id="s5f2"></div>
+        <div class="formula" id="s5f3"></div>
+      </div>
+      <div class="panel">
+        <h3>Compare versions of your test</h3>
+        <table class="it" id="s5cmp"></table>
+        <p class="note">Same simulated students and same criterion; only the set of items differs.</p>
+      </div>
+    </div>
+  </div>
+  <div class="prompt">
+    <p class="try">Predict</p>
+    <p class="q">Two instructors' ratings agree only moderately (see the inter-rater r under Controls). Could any version of your test reach a validity coefficient of .90 against one instructor's ratings?</p>
+    <div class="opts" data-q="p5"><button class="btn sm">Yes, with enough good items</button><button class="btn sm">No, the ceiling is lower</button></div>
+    <button class="btn" data-reveal="a5">Reveal</button>
+    <div class="ans" id="a5">
+      <p><b>No.</b> The maximum validity coefficient is √(r₁₁ × r₂₂). Even a perfectly reliable test (r₁₁ = 1) could not exceed √r₂₂, which is well under .90 here (with r₂₂ = .50 the cap would be .71). Turn contamination on and r can break through the ceiling, which is the tell that the criterion was not independent. Ch. 3's example: test reliability .70 and criterion reliability .50 cap validity at .59.</p>
+      <p class="why"><b>Why it happens:</b> unreliable variance is random, and random noise cannot correlate with anything. So a test can never be valid without being reliable, and it can never be better than the criterion it is matched against. Square r to read it as overlap: Ch. 3's SAT and GPA example, r = .40, means about 16% of the variation in grades is shared with the test.</p>
+      <p class="why"><b>Contamination:</b> if raters know the test scores, the ratings partly copy the test and r is inflated. Ch. 3 calls this criterion contamination; the criterion must be independent of the test results.</p>
+    </div>
+  </div>
+  <div class="take"><b>Takeaway</b>Good items build reliability, reliability sets the ceiling on validity, and validity is judged against an independent, reasonably reliable criterion.</div>
+</section>
+
+<footer class="gl">
+  <h2>Key terms</h2>
+  <dl class="gl-grid">
+    <div><dt>Keyed response</dt> <dd>the answer that earns credit; for personality items, the answer that reflects what the test measures.</dd><span class="ch">Ch. 2</span></div>
+    <div><dt>Distractors</dt> <dd>the incorrect options of a multiple-choice item; they should be equally attractive to people who don't know the answer.</dd><span class="ch">Ch. 2</span></div>
+    <div><dt>Double-barreled item</dt> <dd>an item that asks two things at once, e.g., "I enjoy swimming and tennis."</dd><span class="ch">Ch. 2</span></div>
+    <div><dt>Item difficulty (p)</dt> <dd>the proportion who answer an item correctly (or endorse the keyed response); higher p means easier.</dd><span class="ch">Ch. 2</span></div>
+    <div><dt>Index of discrimination (D)</dt> <dd>percentage passing in the upper 27% minus percentage passing in the lower 27%.</dd><span class="ch">Ch. 2</span></div>
+    <div><dt>Split-half (odd-even) reliability</dt> <dd>the correlation between scores on two halves of one test.</dd><span class="ch">Ch. 3</span></div>
+    <div><dt>Spearman-Brown formula</dt> <dd>estimated r = k·r / [1 + (k − 1)·r]; estimates reliability when a test is lengthened or shortened k times.</dd><span class="ch">Ch. 3</span></div>
+    <div><dt>K-R 20</dt> <dd>interitem consistency for right/wrong items: [k/(k − 1)]·(1 − Σpq / σ²).</dd><span class="ch">Ch. 3</span></div>
+    <div><dt>Coefficient alpha</dt> <dd>interitem consistency for items with weighted responses; equals K-R 20 on right/wrong items.</dd><span class="ch">Ch. 3</span></div>
+    <div><dt>Percentile</dt> <dd>a rank: the percentage of the norm group scoring below a score; ordinal, not interval.</dd><span class="ch">Ch. 2</span></div>
+    <div><dt>T score</dt> <dd>50 + 10z; mean 50 and SD 10.</dd><span class="ch">Ch. 2</span></div>
+    <div><dt>Criterion validity</dt> <dd>how well test scores correlate with an independent criterion; predictive or concurrent.</dd><span class="ch">Ch. 3</span></div>
+    <div><dt>Criterion contamination</dt> <dd>when the criterion is influenced by knowledge of the test scores, inflating validity.</dd><span class="ch">Ch. 3</span></div>
+  </dl>
+  <p class="note">All test-takers, answers, and ratings in this lab are simulated with a simple response model (ability, item difficulty, item discrimination, and guessing). The formulas are the ones in Domino &amp; Domino (2006), Chs. 2–3; the numbers are illustrations, not data from any real test.</p>
+</footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const MINUS="−";
+function sgn(s){return s.replace(/^-/,MINUS)}
+function fr(x){ // correlation style: .81, -.37, 1.00
+  if(x==null||!isFinite(x)) return "—";
+  const a=Math.abs(x); let t=a>=0.995?a.toFixed(2):a.toFixed(2).replace(/^0/,"");
+  return (x<0&&t!==".00"?MINUS:"")+t;
+}
+const f1=x=>(x==null||!isFinite(x))?"—":sgn(x.toFixed(1));
+const f2=x=>(x==null||!isFinite(x))?"—":sgn(x.toFixed(2));
+const pct=x=>(x==null||!isFinite(x))?"—":sgn(Math.round(x)+"%");
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function gauss(r){let u=0,v=0;while(u===0)u=r();v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function mean(a){let s=0;for(const x of a)s+=x;return s/a.length}
+function varP(a){const m=mean(a);let s=0;for(const x of a)s+=(x-m)*(x-m);return s/a.length}
+function sdS(a){const m=mean(a);let s=0;for(const x of a)s+=(x-m)*(x-m);return Math.sqrt(s/(a.length-1))}
+function pearson(x,y){const n=x.length,mx=mean(x),my=mean(y);let sxy=0,sxx=0,syy=0;for(let i=0;i<n;i++){const dx=x[i]-mx,dy=y[i]-my;sxy+=dx*dy;sxx+=dx*dx;syy+=dy*dy}if(sxx===0||syy===0)return NaN;return sxy/Math.sqrt(sxx*syy)}
+
+/* ---------- item bank ---------- */
+// a = discrimination, b = difficulty (ability scale), c = guessing floor. Response model: P = c + (1-c)/(1+exp(-1.7a(theta-b)))
+const L4=["A","B","C","D","E"];
+const BANK={
+ I1:{type:"mc",stem:"An item answered correctly by 60% of test-takers has a difficulty (p) of:",opts:[".40",".50",".60","60"],key:2,a:1.9,b:-0.4,c:0.25},
+ I2:{type:"tf",stem:"A test can be valid even if it is not reliable.",key:"F",a:1.5,b:-0.3,c:0.5},
+ I3:{type:"mc",stem:"Which of these is a type of test item?",opts:["Multiple choice","True/false","Matching","All of the above"],key:3,a:0.3,b:-4.0,c:0.25,
+     flaw:"The option “all of the above” is an extraneous cue that points to the answer, so nearly everyone passes whether or not they know the material: p is very high and D is small. Ch. 2 warns against such cues.",
+     fix:{stem:"Which item type is scored by comparing a respondent’s ordering of names with a key (Cureton’s table)?",opts:["Matching","Rearrangement","Forced choice","Vignette"],key:1,a:1.8,b:0.1,c:0.25}},
+ I4:{type:"mc",stem:"Split-half reliability is often called:",opts:["Test-retest reliability","Odd-even reliability","Alternate-form reliability","Scorer reliability"],key:1,a:2.1,b:0.0,c:0.25},
+ I5:{type:"mc",stem:"The Spearman-Brown formula estimates:",opts:["The reliability of a lengthened or shortened test","The validity of a test","The percentile rank of a score","Item difficulty"],key:1,a:-1.2,b:0.6,c:0.1,
+     flaw:"The scoring key credits option B (“The validity of a test”), an attractive wrong answer, instead of A. Weaker students pick B, so the item works in reverse.",
+     fix:{stem:"The Spearman-Brown formula estimates:",opts:["The reliability of a lengthened or shortened test","The validity of a test","The percentile rank of a score","Item difficulty"],key:0,a:1.9,b:0.2,c:0.25},fixLabel:"Correct the key"},
+ I6:{type:"tf",stem:"Tests with more items are always more reliable.",key:"F",a:0.3,b:-3.6,c:0.5,
+     flaw:"“Always” gives the answer away: test-wise students mark absolute statements false without knowing the content. Ch. 2 notes that words like usually, never, and always can give away true/false items.",
+     fix:{stem:"When the added items are as good as the original ones, a longer test tends to be more reliable.",key:"T",a:1.5,b:-0.3,c:0.5}},
+ I8:{type:"mc",stem:"Which statistic best describes a test?",opts:["The mean","Reliability","Validity","The index of discrimination"],key:2,a:-0.45,b:-1.5,c:0.25,
+     flaw:"The stem is unclear: “best describes” has no single correct answer. Students who know more see several defensible options and split among them, so knowing more does not help and can even hurt. Ch. 2: items should be clear and unambiguous so responses don’t reflect a misunderstanding.",
+     fix:{stem:"Which index is the percentage of people who answer an item correctly?",opts:["Item discrimination","Item difficulty","Coefficient alpha","The standard error"],key:1,a:1.8,b:-0.1,c:0.25}},
+ I7:{type:"mc",stem:"A split-half correlation of .68 is stepped up with Spearman-Brown. The full-test estimate is about:",opts:[".34",".68",".81",".95"],key:2,a:2.0,b:0.7,c:0.25},
+ I10:{type:"tf",stem:"Percentiles are an interval scale and are easy to compute.",key:"F",a:-0.4,b:0.0,c:0.5,
+     flaw:"Double-barreled: it asks two things at once. A student who knows percentiles are ordinal but also knows they are easy to compute has no clean answer, so better-informed students do no better (in this simulation, slightly worse).",
+     fix:{stem:"Percentiles are an ordinal scale rather than an interval scale.",key:"T",a:1.6,b:-0.2,c:0.5}},
+ I9:{type:"mc",stem:"A T score of 70 is how many standard deviations above the mean?",opts:["0.7","1","2","20"],key:2,a:2.0,b:0.3,c:0.25},
+ /* extra good items */
+ G1:{type:"mc",stem:"On a normal curve, a z score of −1 falls at about which percentile?",opts:["1st","16th","34th","50th"],key:1,a:1.74,b:0.3,c:0.25},
+ G2:{type:"mc",stem:"K-R 20 is appropriate for items scored:",opts:["Right/wrong","On a 5-point scale","By two raters","Twice, weeks apart"],key:0,a:1.89,b:-0.2,c:0.25},
+ G3:{type:"mc",stem:"The maximum validity coefficient when test and criterion reliabilities are .70 and .50 is about:",opts:[".35",".59",".70",".85"],key:1,a:2.03,b:0.8,c:0.25},
+ G4:{type:"tf",stem:"An item with p = .90 is an easy item.",key:"T",a:1.45,b:-0.8,c:0.5},
+ G5:{type:"mc",stem:"The index of discrimination compares which two groups?",opts:["Upper and lower scorers","Men and women","Test and retest","Odd and even items"],key:0,a:1.74,b:-0.5,c:0.25},
+ G6:{type:"mc",stem:"A stanine of 5 is:",opts:["Very low","Below average","Average","Superior"],key:2,a:1.59,b:-0.4,c:0.25},
+ G7:{type:"mc",stem:"Criterion contamination happens when:",opts:["The criterion is influenced by the test scores","The test is too short","Items are too easy","The norm group is small"],key:0,a:1.89,b:0.4,c:0.25},
+ G8:{type:"tf",stem:"Changing raw scores to T scores changes the shape of the distribution.",key:"F",a:1.45,b:0.4,c:0.5},
+ /* extra bad items */
+ B1:{type:"tf",stem:"Are you alive at this moment?",key:"T",a:0.2,b:-4,c:0.5,bad:1,flaw:"Nearly everyone answers the same way, so it produces no variability and cannot discriminate (Ch. 2 and Ch. 3 use this exact example)."},
+ B2:{type:"mc",stem:"Which is the most important quality of a test?",opts:["Reliability","Validity","Norms","Length"],key:1,a:-0.3,b:0,c:0.25,bad:1,flaw:"Opinion disguised as fact: answers are unrelated to knowledge, like a coin flip."},
+ B3:{type:"tf",stem:"Tests never have measurement error.",key:"F",a:0.2,b:-2.0,c:0.5,bad:1,flaw:"An absolute word gives the answer away."},
+ B4:{type:"mc",stem:"Which formula is used for split-half reliability?",opts:["Spearman-Brown","Pearson","Kappa","Rulon"],key:0,a:-0.6,b:0.5,c:0.15,bad:1,flaw:"Two options are defensible (the Rulon formula also estimates split-half reliability), and the key rewards the answer weaker students choose."},
+ B5:{type:"mc",stem:"The capital of the MMPI is:",opts:["Minnesota","Nine scales","567 items","Hathaway"],key:0,a:-0.2,b:1.0,c:0.25,bad:1,flaw:"Nonsense stem: answers are guesses."},
+ B6:{type:"tf",stem:"Reliability sometimes matters and validity frequently matters.",key:"T",a:-0.3,b:-0.5,c:0.5,bad:1,flaw:"Double-barreled and full of vague frequency words."}
+};
+const BASE=["I1","I2","I3","I4","I5","I6","I7","I8","I9","I10"];
+const GOOD=["G1","G2","G3","G4","G5","G6","G7","G8"], BAD=["B2","B4","B6","B1","B3","B5"];
+
+/* ---------- state ---------- */
+const S={seed:25,N:100,items:[],thr:20,sel:"I5",hist:[],addStack:[],cont:false,x4:7,x5:7,cur:0,present:false,theme:"auto",sbMode:"ex2"};
+function resetItems(){S.items=BASE.map(id=>({id,fixed:false,inc:true}));S.addStack=[];if(S.user){S.items.push({id:"Y",fixed:false,inc:true})}}
+resetItems();
+function spec(it){const b=BANK[it.id];if(it.fixed&&b.fix)return Object.assign({},b,b.fix);return b}
+/* people */
+let TH=null,THkey="",CE=null;
+function people(){
+  const k=S.seed+"|"+S.N; if(k===THkey)return;
+  const r=mulberry(hash("theta"+k)); TH=new Float64Array(S.N); CE=new Float64Array(S.N);
+  for(let i=0;i<S.N;i++)TH[i]=gauss(r);
+  const r2=mulberry(hash("crit"+k)); for(let i=0;i<S.N;i++)CE[i]=gauss(r2);
+  const r4=mulberry(hash("crit2"+k)); CE2=new Float64Array(S.N); for(let i=0;i<S.N;i++)CE2[i]=gauss(r4);
+  const r3=mulberry(hash("tie"+k)); TIE=new Float64Array(S.N); for(let i=0;i<S.N;i++)TIE[i]=r3();
+  THkey=k; RC={}; RC2={};
+}
+let TIE=null,RC={},CE2=null,RC2={};
+function responses(it){
+  const sp=spec(it), ck=it.id+(it.fixed?"f":"")+(it.id==="Y"?JSON.stringify([sp.a,sp.b,sp.c]):"");
+  if(RC[ck])return RC[ck];
+  const r=mulberry(hash("u"+S.seed+"|"+S.N+"|"+it.id)); const out=new Uint8Array(S.N);
+  for(let i=0;i<S.N;i++){const u=r();const P=sp.c+(1-sp.c)/(1+Math.exp(-1.7*sp.a*(TH[i]-sp.b)));out[i]=u<P?1:0}
+  RC[ck]=out;return out;
+}
+function responses2(it){ // a second sitting: same people and items, fresh luck
+  const sp=spec(it), ck=it.id+(it.fixed?"f":"")+(it.id==="Y"?JSON.stringify([sp.a,sp.b,sp.c]):"");
+  if(RC2[ck])return RC2[ck];
+  const r=mulberry(hash("v"+S.seed+"|"+S.N+"|"+it.id)); const out=new Uint8Array(S.N);
+  for(let i=0;i<S.N;i++){const u=r();const P=sp.c+(1-sp.c)/(1+Math.exp(-1.7*sp.a*(TH[i]-sp.b)));out[i]=u<P?1:0}
+  RC2[ck]=out;return out;
+}
+/* ---------- core computation ---------- */
+function analyze(itemList){
+  people();
+  const list=itemList||S.items.filter(i=>i.inc);
+  const k=list.length,N=S.N;
+  const M=list.map(responses);
+  const tot=new Float64Array(N);for(const row of M)for(let j=0;j<N;j++)tot[j]+=row[j];
+  const R={list,k,N,M,tot:Array.from(tot)};
+  // groups
+  const order=[...Array(N).keys()].sort((a,b)=>tot[a]-tot[b]||TIE[a]-TIE[b]); // low -> high
+  const n27=Math.round(.27*N); R.order=order;R.n27=n27;
+  const low=order.slice(0,n27),up=order.slice(N-n27);
+  R.p=M.map(row=>{let s=0;for(const v of row)s+=v;return s/N});
+  R.U=M.map(row=>100*up.reduce((s,j)=>s+row[j],0)/n27);
+  R.L=M.map(row=>100*low.reduce((s,j)=>s+row[j],0)/n27);
+  R.D=R.U.map((u,i)=>u-R.L[i]);
+  R.mean=mean(R.tot);R.varP=varP(R.tot);R.sd=k>0&&N>1?sdS(R.tot):NaN;
+  // KR20 / alpha
+  R.spq=R.p.reduce((s,p)=>s+p*(1-p),0);
+  R.svi=M.reduce((s,row)=>s+varP(Array.from(row)),0);
+  if(k>=2&&R.varP>0){R.kr20=(k/(k-1))*(1-R.spq/R.varP);R.alpha=(k/(k-1))*(1-R.svi/R.varP)}else{R.kr20=NaN;R.alpha=NaN}
+  // odd-even
+  const odd=new Float64Array(N),even=new Float64Array(N);
+  M.forEach((row,i)=>{const t=(i%2===0)?odd:even;for(let j=0;j<N;j++)t[j]+=row[j]});
+  R.odd=Array.from(odd);R.even=Array.from(even);
+  R.rhalf=k>=2?pearson(R.odd,R.even):NaN;
+  R.sb=isFinite(R.rhalf)?2*R.rhalf/(1+R.rhalf):NaN;
+  const diff=R.odd.map((o,i)=>o-R.even[i]);
+  R.rulon=R.varP>0&&k>=2?1-varP(diff)/R.varP:NaN;
+  // criterion
+  const t2=new Float64Array(N);list.forEach(it=>{const row=responses2(it);for(let j=0;j<N;j++)t2[j]+=row[j]});R.tot2=Array.from(t2);R.rtt=k>0?pearson(R.tot,R.tot2):NaN;
+  R.crit=criterion(R,CE);R.crit2=criterion(R,CE2);R.r22=pearson(R.crit,R.crit2);
+  R.rval=pearson(R.tot,R.crit);
+  return R;
+}
+function criterion(R,E){
+  // rating 1-10 from true ability + independent noise; contamination mixes in the test total
+  const N=S.N,out=new Array(N);
+  let zt=null;
+  if(S.cont){const m=mean(R.tot),s=Math.sqrt(varP(R.tot))||1;zt=R.tot.map(x=>(x-m)/s)}
+  for(let i=0;i<N;i++){
+    let c=0.72*TH[i]+0.69*E[i];
+    if(zt)c=0.45*c+0.55*zt[i];
+    out[i]=Math.max(1,Math.min(10,Math.round(5.5+1.9*c)));
+  }
+  return out;
+}
+let CUR=null;
+function recompute(){CUR=analyze();return CUR}
+function pushHist(label){const R=CUR;S.hist.push({label,kr:R.kr20,k:R.k});if(S.hist.length>24)S.hist.shift()}
+
+/* ---------- item text ---------- */
+function itemLabel(it){const i=S.items.indexOf(it);return it.id==="Y"?"Y":(it.id[0]==="I"?it.id.slice(1):it.id)}
+function keyText(sp){if(sp.type==="tf")return sp.key==="T"?"True":"False";return L4[sp.key]}
+function itemHTML(it,showKey){
+  const sp=spec(it);let h='<div class="ps">'+esc(sp.stem||"(no stem)")+'</div>';
+  if(sp.type==="mc"){h+='<ol type="A">'+sp.opts.map((o,i)=>'<li'+(showKey&&i===sp.key?' class="key"':'')+'>'+esc(o||"(blank)")+(showKey&&i===sp.key?' ← keyed':'')+'</li>').join("")+'</ol>'}
+  else if(sp.type==="tf"){h+='<div class="note" style="margin:0">True / False'+(showKey?' · <span class="key">keyed: '+keyText(sp)+'</span>':'')+'</div>'}
+  return h;
+}
+
+/* ---------- SVG helpers ---------- */
+function W(el){return Math.max(280,Math.floor(el.clientWidth||el.getBoundingClientRect().width||600))}
+function fs(base){return base*(S.present?1.3:1)}
+function svg(w,h,inner,label){return '<svg viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'" role="img" aria-label="'+esc(label)+'">'+inner+'</svg>'}
+function T(x,y,s,o){o=o||{};return '<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" font-size="'+(o.fs||fs(13))+'"'+(o.anchor?' text-anchor="'+o.anchor+'"':'')+(o.cls?' class="'+o.cls+'"':'')+(o.fill?' style="fill:'+o.fill+'"':'')+(o.w?' font-weight="'+o.w+'"':'')+'>'+esc(s)+'</text>'}
+function nice(lo,hi,n){const span=hi-lo||1,step0=span/n,mag=Math.pow(10,Math.floor(Math.log10(step0))),m=step0/mag,st=(m<1.5?1:m<3?2:m<7?5:10)*mag;const out=[];for(let v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st)out.push(+v.toFixed(6));return out}
+
+/* ---------- station 1 ---------- */
+const ED={type:"tf",stem:"",tf:"T",opts:["","","",""],mkey:0,lkForce:false,lkRev:false,judg:{content:false,vary:false}};
+const EX=[
+ {label:"“I enjoy swimming and tennis.”",set:{type:"tf",stem:"I enjoy swimming and tennis.",tf:"T"}},
+ {label:"“Do you have headaches frequently?”",set:{type:"lk",stem:"Do you have headaches frequently?"}},
+ {label:"Fixed: “…at least once a week?”",set:{type:"lk",stem:"Do you have a headache at least once a week?"}},
+ {label:"“Los Angeles is the capital of California.”",set:{type:"tf",stem:"Los Angeles is the capital of California.",tf:"F"}},
+ {label:"MC with “all of the above”",set:{type:"mc",stem:"Which is a selected-response item format?",opts:["Multiple choice","True/false","Matching","All of the above"],mkey:3}},
+ {label:"“Are you alive at this moment?”",set:{type:"tf",stem:"Are you alive at this moment?",tf:"T"}},
+ {label:"A good multiple-choice item",set:{type:"mc",stem:"Which reliability method needs only one administration of one form?",opts:["Test-retest","Alternate forms","Split-half","Two raters"],mkey:2}}
+];
+const VAGUE=["sometimes","frequently","often","occasionally","rarely","seldom","usually","regularly","generally"];
+const ABS=["always","never","all","none","every","only","usually"];
+function words(s){return (s.toLowerCase().match(/[a-z']+/g)||[])}
+function checks(){
+  const st=ED.stem.trim(),w=words(st),out=[];
+  const has=list=>list.filter(x=>w.includes(x));
+  out.push(st.length>=8?{s:"ok",t:"Has a real stem",d:"There is a question or statement to respond to."}:{s:"warn",t:"Has a real stem",d:"Write the question or statement first."});
+  const dbl=/\b(and|or)\b/i.test(st);
+  out.push(dbl?{s:"warn",t:"One idea per item (not double-barreled)",d:"The stem contains “and” or “or.” If it joins two ideas, a single answer can’t tell you which one the person meant. (Ch. 2: “I enjoy swimming and tennis.”)"}:{s:"ok",t:"One idea per item (not double-barreled)",d:"No “and”/“or” joining two ideas."});
+  const vg=has(VAGUE);
+  out.push(vg.length?{s:"warn",t:"No vague frequency words",d:"“"+vg.join("”, “")+"” can mean different things to different people. Name a concrete amount (“at least once a week”)."}:{s:"ok",t:"No vague frequency words",d:"Nothing like “sometimes” or “frequently.”"});
+  if(ED.type==="tf"){
+    const ab=has(ABS);
+    out.push(ab.length?{s:"warn",t:"No give-away absolutes",d:"“"+ab.join("”, “")+"” can signal the answer to a test-wise student."}:{s:"ok",t:"No give-away absolutes",d:"No always/never-type words."});
+  }
+  if(ED.type==="mc"){
+    const o=ED.opts.map(x=>x.trim().toLowerCase());
+    const cue=o.some(x=>/all of the above|none of the above|both a and b/.test(x));
+    out.push(cue?{s:"warn",t:"No extraneous cues",d:"“All/none of the above” can point to the answer without knowledge of the content."}:{s:"ok",t:"No extraneous cues",d:"No all/none-of-the-above options."});
+    const filled=o.filter(x=>x).length,uniq=new Set(o.filter(x=>x)).size;
+    out.push(filled===o.length&&uniq===filled?{s:"ok",t:"Every option filled in and distinct",d:o.length+" options, one keyed response ("+L4[ED.mkey]+"); the rest are distractors."}:{s:"warn",t:"Every option filled in and distinct",d:"Blank or duplicate options make the item easier to guess."});
+  }
+  if(ED.type==="lk"){
+    out.push({s:"info",t:ED.lkForce?"Even number of choices (forced)":"Odd number of choices (with Undecided)",d:"An unresolved question in Ch. 2. Bendig (1959) found results with and without a middle option were pretty equivalent."});
+  }
+  const alive=/\balive\b/i.test(st);
+  out.push({s:(ED.judg.vary&&!alive)?"ok":"warn",t:'<label><input type="checkbox" data-j="vary"'+(ED.judg.vary?" checked":"")+'> People will actually differ in their answers</label>',d:alive?"“Are you alive?” gets the same answer from everyone, so it tells you nothing (Ch. 2, Ch. 3).":"An item everyone answers the same way cannot discriminate.",raw:1});
+  out.push({s:ED.judg.content?"ok":"warn",t:'<label><input type="checkbox" data-j="content"'+(ED.judg.content?" checked":"")+'> Measures the content, not vocabulary or general intelligence</label>',d:ED.type==="mc"?"Distractors should be equally attractive and separate those who know from those who don’t.":"Keep the wording simple so the item tests what it is meant to test.",raw:1});
+  return out;
+}
+function s1render(){
+  $$("#s1type .btn").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===ED.type));
+  if(document.activeElement!==$("#s1stem"))$("#s1stem").value=ED.stem;
+  const body=$("#s1body");
+  if(!body.dataset.t||body.dataset.t!==ED.type||body.dataset.n!==String(ED.opts.length)){
+    body.dataset.t=ED.type;body.dataset.n=ED.opts.length;
+    if(ED.type==="tf")body.innerHTML='<div class="ctrls"><span class="note" style="margin:0">Keyed response</span><div class="seg" id="s1tf"><button class="btn sm" data-v="T">True</button><button class="btn sm" data-v="F">False</button></div></div><p class="note">For a personality item (“I enjoy social gatherings”) there is no correct answer; the keyed response is the one scored toward the trait.</p>';
+    else if(ED.type==="mc")body.innerHTML='<div id="s1opts"></div><div class="ctrls" style="margin-top:4px"><button class="btn sm" id="s1less">− option</button><button class="btn sm" id="s1more">+ option</button><span class="note" style="margin:0">Circle = keyed response</span></div>';
+    else body.innerHTML='<div class="ctrls"><button class="btn sm" id="s1force" aria-pressed="false">Force a choice (drop Undecided)</button><button class="btn sm" id="s1rev" aria-pressed="false">Reverse-keyed</button></div><p class="note">Likert items have no right answer. They are scored 1–5 (or 1–4), so the test needs coefficient alpha rather than K-R 20 (Station 3).</p>';
+    if(ED.type==="mc"){$("#s1opts").innerHTML=ED.opts.map((o,i)=>'<div class="optrow"><input type="radio" name="s1k" value="'+i+'" aria-label="Key option '+L4[i]+'"><span class="lt">'+L4[i]+'</span><input type="text" data-o="'+i+'" aria-label="Option '+L4[i]+'"></div>').join("")}
+  }
+  if(ED.type==="tf")$$("#s1tf .btn").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===ED.tf));
+  if(ED.type==="mc"){$$("#s1opts input[type=text]").forEach(inp=>{const i=+inp.dataset.o;if(document.activeElement!==inp)inp.value=ED.opts[i]});$$("#s1opts input[type=radio]").forEach(r=>r.checked=(+r.value===ED.mkey))}
+  if(ED.type==="lk"){$("#s1force").setAttribute("aria-pressed",ED.lkForce);$("#s1rev").setAttribute("aria-pressed",ED.lkRev)}
+  // preview
+  let pv='<div class="pn">'+({tf:"True / false",mc:"Multiple choice",lk:"Likert"}[ED.type])+'</div><div class="ps">'+esc(ED.stem||"(write a stem)")+'</div>';
+  if(ED.type==="tf")pv+='<div class="lk"><span'+(ED.tf==="T"?' class="key"':'')+'>True</span><span'+(ED.tf==="F"?' class="key"':'')+'>False</span></div><p class="note">Keyed: '+(ED.tf==="T"?"True":"False")+'</p>';
+  else if(ED.type==="mc")pv+='<ol type="A">'+ED.opts.map((o,i)=>'<li'+(i===ED.mkey?' class="key"':'')+'>'+esc(o||"(blank)")+'</li>').join("")+'</ol>';
+  else{const lab=ED.lkForce?["Strongly agree","Agree","Disagree","Strongly disagree"]:["Strongly agree","Agree","Undecided","Disagree","Strongly disagree"];const n=lab.length;pv+='<div class="lk">'+lab.map((l,i)=>'<span>'+l+' <b>'+(ED.lkRev?i+1:n-i)+'</b></span>').join("")+'</div><p class="note">Points shown in bold'+(ED.lkRev?' (reverse-keyed: disagreeing scores high)':'')+'.</p>'}
+  $("#s1prev").innerHTML=pv;
+  const cl=checks();
+  $("#s1check").innerHTML=cl.map(c=>'<li class="'+c.s+'"><span class="ic">'+(c.s==="ok"?"✓":c.s==="warn"?"!":"i")+'</span><div>'+(c.raw?c.t:esc(c.t))+'<small>'+esc(c.d)+'</small></div></li>').join("");
+  // guessing
+  let k=ED.type==="tf"?2:ED.type==="mc"?ED.opts.length:0;
+  if(k){$("#s1g1").textContent="1 in "+k+" ("+Math.round(100/k)+"%)";$("#s1g2").textContent=(10/k).toFixed(1)+" / 10";$("#s1gnote").innerHTML="Correction for guessing: score = right − wrong/(k − 1) = right − wrong/"+(k-1)+". For a blind guesser that averages out to about 0."}
+  else{$("#s1g1").textContent="n/a";$("#s1g2").textContent="n/a";$("#s1gnote").textContent="No right answer to guess. The keyed direction decides which end of the scale earns points."}
+  $("#s1send").disabled=ED.type==="lk";
+  $("#s1remove").disabled=!S.user;
+}
+function userSpec(){
+  const cl=checks(),bad=cl.filter(c=>c.s==="warn").length;
+  const k=ED.type==="tf"?2:ED.opts.length;
+  const cue=ED.type==="mc"&&ED.opts.some(x=>/all of the above|none of the above/i.test(x));
+  const alive=/\balive\b/i.test(ED.stem);
+  const a=Math.max(-0.2,1.9-0.6*bad), b=alive?-4:(cue?-2.2:0);
+  const sp={type:ED.type,stem:ED.stem,a,b,c:1/k,user:1};
+  if(ED.type==="mc"){sp.opts=ED.opts.slice();sp.key=ED.mkey}else sp.key=ED.tf;
+  if(bad)sp.flaw="Your item broke "+bad+" checklist guideline"+(bad>1?"s":"")+" in Station 1, so the simulation makes it discriminate less well.";
+  return sp;
+}
+function s1bind(){
+  $("#s1type").addEventListener("click",e=>{const b=e.target.closest(".btn");if(!b)return;ED.type=b.dataset.t;s1render()});
+  $("#s1stem").addEventListener("input",e=>{ED.stem=e.target.value;s1render()});
+  $("#s1body").addEventListener("click",e=>{
+    const b=e.target.closest("button");if(!b)return;
+    if(b.dataset.v){ED.tf=b.dataset.v}
+    else if(b.id==="s1more"&&ED.opts.length<5){ED.opts.push("")}
+    else if(b.id==="s1less"&&ED.opts.length>3){ED.opts.pop();if(ED.mkey>=ED.opts.length)ED.mkey=0}
+    else if(b.id==="s1force")ED.lkForce=!ED.lkForce;
+    else if(b.id==="s1rev")ED.lkRev=!ED.lkRev;
+    s1render();
+  });
+  $("#s1body").addEventListener("input",e=>{const t=e.target;if(t.dataset.o!=null){ED.opts[+t.dataset.o]=t.value;s1render()}});
+  $("#s1body").addEventListener("change",e=>{const t=e.target;if(t.name==="s1k"){ED.mkey=+t.value;s1render()}});
+  $("#s1check").addEventListener("change",e=>{const t=e.target;if(t.dataset.j){ED.judg[t.dataset.j]=t.checked;s1render()}});
+  $("#s1ex").innerHTML=EX.map((x,i)=>'<button class="btn sm" data-i="'+i+'">'+esc(x.label)+'</button>').join("");
+  $("#s1ex").addEventListener("click",e=>{const b=e.target.closest(".btn");if(!b)return;loadEx(+b.dataset.i)});
+  $("#s1send").addEventListener("click",()=>{
+    if(ED.type==="lk")return;
+    BANK.Y=userSpec();RC={};
+    if(!S.user){S.user=1;S.items.push({id:"Y",fixed:false,inc:true})}
+    const it=S.items.find(i=>i.id==="Y");it.inc=true;S.sel="Y";
+    recompute();pushHist("+ your item");
+    const R=CUR,j=R.list.findIndex(i=>i.id==="Y");
+    $("#s1toast").textContent="Added as item Y. In the simulated class: p = "+fr(R.p[j])+", D = "+pct(R.D[j])+". See Station 2.";
+    render();
+  });
+  $("#s1remove").addEventListener("click",()=>{if(!S.user)return;S.items=S.items.filter(i=>i.id!=="Y");S.user=0;if(S.sel==="Y")S.sel="I5";recompute();pushHist("− your item");$("#s1toast").textContent="Your item was removed from the test.";render()});
+}
+function loadEx(i){const x=EX[i].set;ED.type=x.type;ED.stem=x.stem;if(x.tf)ED.tf=x.tf;if(x.opts){ED.opts=x.opts.slice();ED.mkey=x.mkey}else if(x.type==="mc"){}ED.judg={content:false,vary:false};$("#s1body").dataset.t="";s1render()}
+
+/* ---------- station 2 ---------- */
+function flagOf(p,D){
+  if(D<0)return{c:"b",t:"reversed"};
+  if(D<S.thr)return{c:"b",t:"low D"};
+  if(p>.90)return{c:"w",t:"very easy"};
+  if(p<.20)return{c:"w",t:"very hard"};
+  return{c:"g",t:"ok"};
+}
+function s2render(){
+  const R=CUR,el=$("#f2heat"),w=W(el),mob=w<560;
+  const all=S.items; // show all, including dropped (greyed)
+  const labW=mob?34:44,rightW=mob?92:(S.present?250:190),top=mob?40:44,rh=mob?20:24,gw=w-labW-rightW-12;
+  const N=S.N,cw=gw/N,h=top+rh*all.length+34;
+  let g="";
+  // bands
+  const n27=R.n27;
+  g+='<rect x="'+labW+'" y="'+(top-6)+'" width="'+(cw*n27).toFixed(1)+'" height="'+(rh*all.length+12)+'" style="fill:var(--lower)"/>';
+  g+='<rect x="'+(labW+cw*(N-n27)).toFixed(1)+'" y="'+(top-6)+'" width="'+(cw*n27).toFixed(1)+'" height="'+(rh*all.length+12)+'" style="fill:var(--upper)"/>';
+  g+=T(labW+cw*n27/2,top-14,mob?"Lower 27%":"Lower 27% (n = "+n27+")",{anchor:"middle",fs:fs(mob?11:13),w:700,fill:"var(--bad)"});
+  g+=T(labW+cw*(N-n27/2),top-14,mob?"Upper 27%":"Upper 27% (n = "+n27+")",{anchor:"middle",fs:fs(mob?11:13),w:700,fill:"var(--good)"});
+  if(!mob)g+=T(labW+gw/2,top-14,"middle 46%",{anchor:"middle",fs:fs(12),cls:"mu"});
+  // right header
+  const rx=labW+gw+12;
+  g+=T(rx+(mob?30:24),top-14,"p",{anchor:"middle",fs:fs(12),cls:"mu",w:700});
+  g+=T(rx+(mob?70:(S.present?135:120)),top-14,"D",{anchor:"middle",fs:fs(12),cls:"mu",w:700});
+  all.forEach((it,r)=>{
+    const y=top+r*rh,idx=R.list.indexOf(it),on=idx>=0,sel=S.sel===it.id;
+    const rowResp=responses(it);
+    if(sel)g+='<rect x="0" y="'+(y-1)+'" width="'+w+'" height="'+rh+'" rx="4" style="fill:var(--panel2)"/>';
+    g+=T(labW-8,y+rh*0.68,itemLabel(it),{anchor:"end",fs:fs(mob?12:14),w:700,fill:on?"var(--ink)":"var(--faint)"});
+    // cells
+    let path="";
+    R.order.forEach((pi,ci)=>{if(rowResp[pi]){const x=labW+ci*cw;path+="M"+x.toFixed(2)+" "+(y+2)+"h"+Math.max(cw-(cw>3?0.6:0),0.8).toFixed(2)+"v"+(rh-5)+"h-"+Math.max(cw-(cw>3?0.6:0),0.8).toFixed(2)+"z"}});
+    g+='<rect x="'+labW+'" y="'+(y+2)+'" width="'+gw.toFixed(1)+'" height="'+(rh-5)+'" style="fill:var(--cell0)"/>';
+    g+='<path d="'+path+'" style="fill:var(--cell);opacity:'+(on?0.9:0.25)+'"/>';
+    // p and D
+    let p,D;
+    if(on){p=R.p[idx];D=R.D[idx]}else{p=mean(Array.from(rowResp));}
+    g+=T(rx+(mob?30:24),y+rh*0.68,fr(p),{anchor:"middle",fs:fs(mob?12:13),fill:on?"var(--ink)":"var(--faint)"});
+    if(on){
+      const fl=flagOf(p,D),col=fl.c==="b"?"var(--bad)":fl.c==="w"?"var(--amber)":"var(--good)";
+      if(mob){g+=T(rx+70,y+rh*0.68,pct(D),{anchor:"middle",fs:fs(12),w:700,fill:col})}
+      else{const cx=rx+(S.present?135:120),half=S.present?52:60,bw=D/100*half;
+        g+='<line x1="'+cx+'" x2="'+cx+'" y1="'+(y+2)+'" y2="'+(y+rh-3)+'" style="stroke:var(--line2)"/>';
+        g+='<rect x="'+(bw<0?cx+bw:cx).toFixed(1)+'" y="'+(y+5)+'" width="'+Math.abs(bw).toFixed(1)+'" height="'+(rh-11)+'" rx="2" style="fill:'+col+'"/>';
+        g+=T(bw<0?cx+bw-4:cx+bw+4,y+rh*0.68,pct(D),{anchor:bw<0?"end":"start",fs:fs(12),w:700,fill:col});
+      }
+    }else g+=T(rx+(mob?70:(S.present?135:120)),y+rh*0.68,"dropped",{anchor:"middle",fs:fs(11),cls:"mu"});
+  });
+  // x axis caption
+  const yb=top+rh*all.length+22;
+  g+=T(labW,yb,"← lowest total",{fs:fs(12),cls:"mu"});
+  g+=T(labW+gw,yb,"highest total →",{anchor:"end",fs:fs(12),cls:"mu"});
+  if(!mob)g+=T(labW+gw/2,yb,S.N+" simulated test-takers",{anchor:"middle",fs:fs(12),cls:"mu"});
+  el.innerHTML=svg(w,h,g,"Response matrix: items by test-takers sorted by total score, with upper and lower 27% bands and D for each item");
+  el.onclick=e=>{const r=el.querySelector("svg").getBoundingClientRect();const yy=(e.clientY-r.top)*(h/r.height);const row=Math.floor((yy-top)/rh);if(row>=0&&row<all.length){S.sel=all[row].id;s2render()}};
+  // table
+  let tb='<thead><tr><th>Item</th><th>Upper</th><th>Lower</th><th>D</th><th>p</th><th>Flag</th></tr></thead><tbody>';
+  S.items.forEach(it=>{const idx=R.list.indexOf(it);if(idx<0){tb+='<tr class="off'+(S.sel===it.id?' sel':'')+'" data-id="'+it.id+'"><td>'+itemLabel(it)+'</td><td></td><td></td><td></td><td></td><td>dropped</td></tr>';return}
+    const fl=flagOf(R.p[idx],R.D[idx]);
+    tb+='<tr data-id="'+it.id+'"'+(S.sel===it.id?' class="sel"':'')+'><td><b>'+itemLabel(it)+'</b>'+(it.fixed?' ✓':'')+'</td><td>'+pct(R.U[idx])+'</td><td>'+pct(R.L[idx])+'</td><td><b>'+pct(R.D[idx])+'</b></td><td>'+fr(R.p[idx])+'</td><td><span class="flag '+fl.c+'">'+fl.t+'</span></td></tr>'});
+  $("#s2tab").innerHTML=tb+'</tbody>';
+  $$("#s2n .btn").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.n===S.N));
+  // detail
+  const it=S.items.find(i=>i.id===S.sel)||S.items[0];S.sel=it.id;
+  const sp=spec(it),b=BANK[it.id],idx=R.list.indexOf(it);
+  $("#s2dh").textContent="Item "+itemLabel(it)+(sp.type==="tf"?" · true/false":" · multiple choice")+(it.fixed?" · rewritten":"");
+  $("#s2card").innerHTML='<div class="itemcard">'+itemHTML(it,true)+'</div>';
+  // upper vs lower bars
+  const el2=$("#f2ul"),w2=W(el2),h2=S.present?150:128;let g2="";
+  if(idx>=0){
+    const U=R.U[idx],Lw=R.L[idx],D=R.D[idx],lx=mob?84:104,bw=w2-lx-60;
+    g2+=T(14,24,"Percentage passing item "+itemLabel(it),{fs:fs(13),w:700});
+    const bar=(y,v,lab,col)=>'<rect x="'+lx+'" y="'+y+'" width="'+bw+'" height="22" rx="4" style="fill:var(--panel2)"/><rect x="'+lx+'" y="'+y+'" width="'+(bw*v/100).toFixed(1)+'" height="22" rx="4" style="fill:'+col+'"/>'+T(lx-8,y+16,lab,{anchor:"end",fs:fs(13)})+T(lx+bw*v/100+6,y+16,pct(v),{fs:fs(13),w:700});
+    g2+=bar(38,U,"Upper 27%","var(--good)");g2+=bar(68,Lw,"Lower 27%","var(--bad)");
+    g2+=T(14,h2-16,"D = "+pct(U)+" − "+pct(Lw)+" = "+pct(D)+"   ·   p = "+fr(R.p[idx])+" ("+Math.round(R.p[idx]*100)+"% of all "+S.N+")",{fs:fs(mob?12:14),w:700});
+  }else g2+=T(14,40,"Item "+itemLabel(it)+" is dropped from the test.",{fs:fs(14),cls:"mu"});
+  el2.innerHTML=svg(w2,h2,g2,"Upper versus lower group percentage passing");
+  // diagnosis
+  let d="";
+  if(idx>=0){const fl=flagOf(R.p[idx],R.D[idx]),D=R.D[idx],p=R.p[idx];
+    let msg=fl.t==="reversed"?"More low scorers than high scorers passed. The item works in reverse.":fl.t==="low D"?"High and low scorers pass at similar rates, so the item does little to separate them.":fl.t==="very easy"?"Almost everyone passes, so there is little variation for the item to contribute.":fl.t==="very hard"?"Few pass, and some of those passes are lucky guesses.":"High scorers pass more often than low scorers, and difficulty is in a useful range.";
+    d+='<div class="diag"><span class="flag '+fl.c+'">'+fl.t+'</span> '+msg+'</div>';
+  }
+  if(b.flaw||sp.flaw){
+    if(it.fixed)d+='<div class="diag"><b>Rewritten.</b> The original flaw: '+esc(b.flaw)+'</div>';
+    else d+='<div class="diag"><b>What’s wrong with the wording:</b> '+esc(sp.flaw||b.flaw)+'</div>';
+  }else if(it.id!=="Y")d+='<div class="diag"><b>Wording:</b> no known flaw. Any wobble in D here is sampling noise in a class of '+S.N+'.</div>';
+  d+='<div class="ctrls" style="margin-top:10px">';
+  if(b.fix)d+='<button class="btn pri" id="s2fix">'+(it.fixed?"Undo rewrite":(b.fixLabel||"Fix: rewrite the item"))+'</button>';
+  d+='<button class="btn" id="s2drop">'+(it.inc?"Drop from test":"Put back in test")+'</button></div>';
+  $("#s2diag").innerHTML='<h3>Diagnosis</h3>'+d;
+  const fx=$("#s2fix");if(fx)fx.onclick=()=>{it.fixed=!it.fixed;recompute();pushHist((it.fixed?"fix ":"unfix ")+itemLabel(it));render()};
+  $("#s2drop").onclick=()=>{it.inc=!it.inc;recompute();pushHist((it.inc?"+ ":"− ")+itemLabel(it));render()};
+}
+function s2bind(){
+  $("#s2tab").addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(!tr)return;S.sel=tr.dataset.id;s2render()});
+  $("#s2thr").addEventListener("input",e=>{S.thr=+e.target.value;$("#s2thro").textContent=S.thr+"%";s2render()});
+  $("#s2n").addEventListener("click",e=>{const b=e.target.closest(".btn");if(!b)return;S.N=+b.dataset.n;recompute();S.hist=[];pushHist("class of "+S.N);render()});
+  $("#s2new").addEventListener("click",()=>{S.seed++;recompute();S.hist=[];pushHist("new class");render()});
+  $("#s2reset").addEventListener("click",()=>{resetItems();recompute();S.hist=[];pushHist("original 10");render()});
+}
+
+/* ---------- station 3 ---------- */
+function scatter(el,xs,ys,o){
+  const w=W(el),mob=w<520,h=o.h||(mob?320:350),ml=mob?44:52,mr=16,mt=o.title?(mob?66:44):14,mb=46;
+  const pw=w-ml-mr,ph=h-mt-mb;
+  const x0=o.x0!=null?o.x0:Math.min(...xs),x1=o.x1!=null?o.x1:Math.max(...xs),y0=o.y0!=null?o.y0:Math.min(...ys),y1=o.y1!=null?o.y1:Math.max(...ys);
+  const sx=v=>ml+(v-x0+0.5)/(x1-x0+1)*pw, sy=v=>mt+ph-(v-y0+0.5)/(y1-y0+1)*ph;
+  let g='';
+  if(o.title)g+=T(ml,22,o.title,{fs:fs(14),w:700});
+  g+='<rect x="'+ml+'" y="'+mt+'" width="'+pw+'" height="'+ph+'" style="fill:none;stroke:var(--line)"/>';
+  const xt=nice(x0,x1,mob?5:8).filter(v=>Number.isInteger(v)),yt=nice(y0,y1,5).filter(v=>Number.isInteger(v));
+  xt.forEach(v=>{g+='<line x1="'+sx(v)+'" x2="'+sx(v)+'" y1="'+mt+'" y2="'+(mt+ph)+'" style="stroke:var(--line);stroke-dasharray:2 4"/>'+T(sx(v),mt+ph+17,String(v),{anchor:"middle",fs:fs(12),cls:"mu"})});
+  yt.forEach(v=>{g+='<line x1="'+ml+'" x2="'+(ml+pw)+'" y1="'+sy(v)+'" y2="'+sy(v)+'" style="stroke:var(--line);stroke-dasharray:2 4"/>'+T(ml-7,sy(v)+4,String(v),{anchor:"end",fs:fs(12),cls:"mu"})});
+  g+=T(ml+pw/2,h-8,o.xl,{anchor:"middle",fs:fs(13)});
+  g+='<text transform="translate('+(mob?12:14)+','+(mt+ph/2)+') rotate(-90)" text-anchor="middle" font-size="'+fs(13)+'">'+esc(o.yl)+'</text>';
+  // jittered dots (deterministic)
+  const jr=mulberry(12345),cellW=pw/(x1-x0+1),cellH=ph/(y1-y0+1);
+  let dots="";
+  for(let i=0;i<xs.length;i++){const jx=(jr()-.5)*cellW*0.7,jy=(jr()-.5)*cellH*0.7;dots+='<circle cx="'+(sx(xs[i])+jx).toFixed(1)+'" cy="'+(sy(ys[i])+jy).toFixed(1)+'" r="'+(xs.length>120?2.6:3.4)+'"/>'}
+  g+='<g style="fill:var(--dot)">'+dots+'</g>';
+  if(o.line){const [b,a]=o.line;const X0=x0-0.5,X1=x1+0.5;let Y0=a+b*X0,Y1=a+b*X1;
+    g+='<clipPath id="cp'+el.id+'"><rect x="'+ml+'" y="'+mt+'" width="'+pw+'" height="'+ph+'"/></clipPath>';
+    g+='<line clip-path="url(#cp'+el.id+')" x1="'+sx(X0)+'" y1="'+sy(Y0)+'" x2="'+sx(X1)+'" y2="'+sy(Y1)+'" style="stroke:var(--acc);stroke-width:2.5"/>';
+    if(o.mark!=null){const yy=a+b*o.mark;g+='<circle cx="'+sx(o.mark)+'" cy="'+sy(yy)+'" r="7" style="fill:var(--acc);stroke:var(--panel);stroke-width:2"/>'}
+  }
+  if(o.badge)g+='<rect x="'+(ml+pw-(mob?96:112))+'" y="'+(mt-32)+'" width="'+(mob?88:104)+'" height="30" rx="8" style="fill:var(--btn)"/>'+T(ml+pw-(mob?52:60),mt-12,o.badge,{anchor:"middle",fs:fs(15),w:700,fill:"var(--btnink)"});
+  el.innerHTML=svg(w,h,g,o.aria||"scatterplot");
+}
+function s3render(){
+  const R=CUR;
+  const ko=Math.ceil(R.k/2),ke=Math.floor(R.k/2);
+  if(R.k>=2)scatter($("#f3sc"),R.odd,R.even,{x0:0,x1:ko,y0:0,y1:ke,xl:"Score on odd items (0–"+ko+")",yl:"Score on even items (0–"+ke+")",title:"Odd half vs. even half, "+S.N+" test-takers",badge:"r = "+fr(R.rhalf),aria:"Scatterplot of odd-item scores against even-item scores"});
+  else $("#f3sc").innerHTML='<p class="note" style="padding:14px">Put at least two items in the test.</p>';
+  $("#s3k").textContent="("+R.k+" in use)";
+  $("#r3half").textContent=fr(R.rhalf);$("#r3sb").textContent=fr(R.sb);$("#r3kr").textContent=fr(R.kr20);$("#r3al").textContent=fr(R.alpha);
+  $("#s3f1").innerHTML='<span class="fl">Spearman-Brown, k = 2 (the full test is twice as long as each half)</span>r = 2('+fr(R.rhalf)+') / [1 + '+fr(R.rhalf)+'] = <b>'+fr(R.sb)+'</b>'+(R.rhalf<=0?'<br><span class="fl" style="margin-top:4px">The halves do not agree at all (r \u2264 0), so the step-up is not meaningful: fix or drop the flawed items first.</span>':'');
+  $("#s3f2").innerHTML='<span class="fl">K-R 20 = [k/(k − 1)] · (1 − Σpq / σ² of total scores)</span>['+R.k+'/'+(R.k-1)+'] · (1 − '+R.spq.toFixed(3)+' / '+R.varP.toFixed(3)+') = <b>'+fr(R.kr20)+'</b>';
+  $("#s3rulon").innerHTML='Rulon formula on the same halves: 1 − variance of (odd − even) / variance of totals = <b>'+fr(R.rulon)+'</b>. Variances here divide by N, which makes pq exactly each item’s variance, so alpha = K-R 20.';
+  // chips
+  $("#s3chips").innerHTML=S.items.map(it=>{const b=BANK[it.id];const flawed=(b.flaw&&!it.fixed)||b.bad||(it.id==="Y"&&b.flaw);return '<button class="chip'+(flawed?' badi':'')+'" aria-pressed="'+it.inc+'" data-id="'+it.id+'">'+itemLabel(it)+'</button>'}).join("");
+  $("#s3good").disabled=!GOOD.some(g=>!S.items.find(i=>i.id===g));
+  $("#s3bad").disabled=!BAD.some(g=>!S.items.find(i=>i.id===g));
+  $("#s3undo").disabled=!S.addStack.length;
+  // history chart
+  const el=$("#f3hist"),w=W(el),mob=w<520,h=S.present?230:200,ml=40,mr=14,mt=34,mb=34,pw=w-ml-mr,ph=h-mt-mb;
+  let g=T(12,22,"K-R 20 history (each change you make)",{fs:fs(14),w:700});
+  const y=v=>mt+ph-(Math.max(-0.2,Math.min(1,v))+0.2)/1.2*ph;
+  [0,.5,.7,1].forEach(v=>{g+='<line x1="'+ml+'" x2="'+(ml+pw)+'" y1="'+y(v)+'" y2="'+y(v)+'" style="stroke:'+(v===.7?"var(--amber)":"var(--line)")+';stroke-dasharray:'+(v===.7?"6 4":"2 4")+'"/>'+T(ml-6,y(v)+4,fr(v),{anchor:"end",fs:fs(12),cls:"mu"})});
+  g+=T(ml+pw-4,y(.7)-5,".70 standard",{anchor:"end",fs:fs(11.5),fill:"var(--amber)"});
+  const H=S.hist,n=H.length,sx=i=>ml+(n<=1?pw/2:i/(n-1)*pw);
+  if(n){let pth="";H.forEach((d,i)=>{if(isFinite(d.kr))pth+=(pth?"L":"M")+sx(i).toFixed(1)+" "+y(d.kr).toFixed(1)});
+    g+='<path d="'+pth+'" style="fill:none;stroke:var(--acc);stroke-width:2.5"/>';
+    H.forEach((d,i)=>{if(isFinite(d.kr))g+='<circle cx="'+sx(i)+'" cy="'+y(d.kr)+'" r="4" style="fill:var(--acc)"/>'});
+    const last=H[n-1];if(isFinite(last.kr)){const lx=sx(n-1);g+=T(Math.min(lx,ml+pw-2),Math.max(mt+12,y(last.kr)-10),fr(last.kr)+" ("+last.k+" items)",{anchor:n>1?"end":"middle",fs:fs(13),w:700,fill:"var(--acc)"})}
+    g+=T(ml,h-10,"start: "+H[0].label,{fs:fs(12),cls:"mu"});
+    if(n>1)g+=T(ml+pw,h-10,"latest: "+last.label,{anchor:"end",fs:fs(12),cls:"mu"});
+  }
+  el.innerHTML=svg(w,h,g,"Line chart of K-R 20 after each change");
+  sbcalc();
+}
+function sbcalc(){
+  const r=+$("#s3r0").value,t=+$("#s3rt").value,n=+$("#s3len").value;
+  $("#s3r0o").textContent=fr(r);$("#s3rto").textContent=fr(t);$("#s3leno").textContent=n;
+  const k=t*(1-r)/(r*(1-t));
+  const need=n*k;
+  let h='<span class="fl">Solve r_target = k·r / [1 + (k − 1)·r] for k</span>k = '+fr(t)+'(1 − '+fr(r)+') / ['+fr(r)+'(1 − '+fr(t)+')] = <b>'+k.toFixed(k<0.2?3:2)+'</b><br>'+n+' items × '+k.toFixed(k<0.2?3:2)+' ≈ <b>'+Math.round(need)+' items</b>'+(k<1?" (the test can be shortened)":k>1?" (the test must be lengthened)":"");
+  const r2=2*r/(1+r);
+  h+='<br><span class="fl" style="margin-top:6px">Or: double the test (k = 2)</span>2('+fr(r)+') / [1 + '+fr(r)+'] = <b>'+fr(r2)+'</b>';
+  $("#s3sbcalc").innerHTML=h;
+}
+function s3bind(){
+  $("#s3chips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const it=S.items.find(i=>i.id===b.dataset.id);it.inc=!it.inc;recompute();pushHist((it.inc?"+ ":"− ")+itemLabel(it));render()});
+  $("#s3good").addEventListener("click",()=>addExtra(GOOD,"good"));
+  $("#s3rev").addEventListener("click",startRevised);
+  $("#s3bad").addEventListener("click",()=>addExtra(BAD,"bad"));
+  $("#s3undo").addEventListener("click",()=>{const id=S.addStack.pop();if(!id)return;S.items=S.items.filter(i=>i.id!==id);recompute();pushHist("undo "+id);render()});
+  ["#s3r0","#s3rt","#s3len"].forEach(s=>$(s).addEventListener("input",sbcalc));
+  $$("[data-ex]").forEach(b=>b.addEventListener("click",()=>{const e=b.dataset.ex;
+    const set=(r,t,n)=>{$("#s3r0").value=r;$("#s3rt").value=t;$("#s3len").value=n;sbcalc()};
+    if(e==="1")set(.68,.81,100);else if(e==="2")set(.61,.70,60);else if(e==="3")set(.96,.70,300);else{const R=CUR;set(Math.max(.1,Math.min(.98,R.kr20||.5)).toFixed(2),.8,Math.max(5,Math.round(R.k/5)*5))}}));
+}
+function startRevised(){S.items=BASE.map(id=>({id,fixed:!!BANK[id].fix,inc:true}));if(S.user)S.items.push({id:"Y",fixed:false,inc:true});S.addStack=[];recompute();pushHist("revised 10");render()}
+function addExtra(pool,kind){const id=pool.find(g=>!S.items.find(i=>i.id===g));if(!id)return;S.items.push({id,fixed:false,inc:true});S.addStack.push(id);recompute();pushHist("+ "+kind+" "+id);render()}
+
+/* ---------- station 4 ---------- */
+function prOf(x,tot){let b=0,e=0;for(const v of tot){if(v<x)b++;else if(v===x)e++}return Math.max(1,Math.min(99,Math.round((b+0.5*e)/tot.length*100)))}
+function s4render(){
+  const R=CUR,k=R.k,tot=R.tot,N=S.N;
+  const xs=$("#s4x");xs.max=k;if(S.x4>k)S.x4=k;xs.value=S.x4;$("#s4xo").textContent=S.x4;
+  const X=S.x4,m=R.mean,sd=R.sd,z=(X-m)/sd,Tn=50+10*z,pr=prOf(X,tot);
+  let b=0,e=0;for(const v of tot){if(v<X)b++;else if(v===X)e++}
+  $("#r4pr").textContent=pr;$("#r4z").textContent=f2(z);$("#r4t").textContent=isFinite(Tn)?Math.round(Tn):"—";$("#r4n").textContent="M "+m.toFixed(2)+", SD "+sd.toFixed(2);
+  $("#s4f").innerHTML='<span class="fl">For raw score '+X+' in this norm group of '+N+'</span>PR = ('+b+' below + ½·'+e+' tied) / '+N+' × 100 = <b>'+(((b+0.5*e)/N*100).toFixed(1))+'</b> → '+pr+'<br>z = ('+X+' − '+m.toFixed(2)+') / '+sd.toFixed(2)+' = <b>'+f2(z)+'</b>  ·  T = 50 + 10('+f2(z)+') = <b>'+(isFinite(Tn)?Tn.toFixed(1):"—")+'</b>';
+  // histogram
+  const el=$("#f4hist"),w=W(el),mob=w<520,h=S.present?330:300,ml=40,mr=14,mt=36,mb=74,pw=w-ml-mr,ph=h-mt-mb;
+  const cnt=new Array(k+1).fill(0);tot.forEach(v=>cnt[v]++);const cmax=Math.max(...cnt,1);
+  const bw=pw/(k+1),sx=v=>ml+(v+0.5)*bw,sy=c=>mt+ph-c/cmax*ph;
+  let g=T(12,22,"Norm group: total scores of "+N+" simulated test-takers",{fs:fs(14),w:700});
+  cnt.forEach((c,v)=>{const sel=v===X;g+='<rect data-x="'+v+'" x="'+(sx(v)-bw*0.42).toFixed(1)+'" y="'+sy(c).toFixed(1)+'" width="'+(bw*0.84).toFixed(1)+'" height="'+(mt+ph-sy(c)).toFixed(1)+'" rx="3" style="fill:'+(sel?"var(--acc)":v<X?"var(--blue)":"var(--cell0)")+';'+(v<X?"opacity:.55":"")+';cursor:pointer"/>';
+    if(c>0&&(bw>18||sel))g+=T(sx(v),sy(c)-4,String(c),{anchor:"middle",fs:fs(11.5),cls:sel?"":"mu",w:sel?700:400})});
+  g+='<line x1="'+ml+'" x2="'+(ml+pw)+'" y1="'+(mt+ph)+'" y2="'+(mt+ph)+'" style="stroke:var(--line2)"/>';
+  // mean line
+  const mx=ml+(m+0.5)*bw;g+='<line x1="'+mx+'" x2="'+mx+'" y1="'+(mt-4)+'" y2="'+(mt+ph)+'" style="stroke:var(--ink);stroke-dasharray:4 3"/>'+T(mx+(mx>ml+pw-70?-4:4),mt+8,"mean "+m.toFixed(1),{anchor:mx>ml+pw-70?"end":"start",fs:fs(12),w:700});
+  // axes: raw and T
+  const step=k>14&&mob?2:1;
+  for(let v=0;v<=k;v+=step){g+=T(sx(v),mt+ph+17,String(v),{anchor:"middle",fs:fs(12),w:v===X?700:400,cls:v===X?"":"mu"});
+    const tv=50+10*(v-m)/sd;g+=T(sx(v),mt+ph+41,isFinite(tv)?String(Math.round(tv)):"",{anchor:"middle",fs:fs(12),w:v===X?700:400,fill:v===X?"var(--acc)":"var(--muted)"})}
+  g+=T(4,mt+ph+17,"Raw",{fs:fs(11),cls:"mu",w:700});g+=T(4,mt+ph+41,"T",{fs:fs(11),cls:"mu",w:700});
+  g+=T(ml+pw/2,h-8,"Blue bars = scored below "+X+" · red = tied at "+X+" → PR "+pr,{anchor:"middle",fs:fs(12.5),w:700});
+  el.innerHTML=svg(w,h,g,"Histogram of raw scores with T score scale");
+  el.querySelectorAll("rect[data-x]").forEach(r=>r.addEventListener("click",()=>{S.x4=+r.dataset.x;s4render()}));
+  // table
+  let tb='<thead><tr><th>Raw</th><th>f</th><th>PR</th><th>PR step</th><th>z</th><th>T</th></tr></thead><tbody>';let prev=null;
+  const rows=[];for(let v=0;v<=k;v++){const p=prOf(v,tot);rows.push({v,f:cnt[v],pr:p,step:prev==null?null:p-prev,z:(v-m)/sd});prev=p}
+  rows.reverse().forEach(r=>{tb+='<tr data-x="'+r.v+'"'+(r.v===X?' class="sel"':'')+'><td>'+r.v+'</td><td>'+r.f+'</td><td>'+r.pr+'</td><td>'+(r.step==null?"":"+"+r.step)+'</td><td>'+f2(r.z)+'</td><td>'+(isFinite(r.z)?Math.round(50+10*r.z):"—")+'</td></tr>'});
+  $("#s4tab").innerHTML=tb+'</tbody>';
+}
+function s4bind(){
+  $("#s4x").addEventListener("input",e=>{S.x4=+e.target.value;s4render()});
+  $("#s4tab").addEventListener("click",e=>{const tr=e.target.closest("tr[data-x]");if(!tr)return;S.x4=+tr.dataset.x;s4render()});
+}
+
+/* ---------- station 5 ---------- */
+function reg(x,y){const r=pearson(x,y),b=r*sdS(y)/sdS(x),a=mean(y)-b*mean(x);return{r,b,a}}
+function s5render(){
+  const R=CUR,k=R.k,xs=$("#s5x");xs.max=k;if(S.x5>k)S.x5=k;xs.value=S.x5;$("#s5xo").textContent=S.x5;
+  const g=reg(R.tot,R.crit),X=S.x5,Y=g.a+g.b*X;
+  scatter($("#f5sc"),R.tot,R.crit,{x0:0,x1:k,y0:1,y1:10,xl:"Test total (0–"+k+")",yl:"Instructor rating (1–10)",title:"Test scores vs. criterion"+(S.cont?" (contaminated)":""),line:[g.b,g.a],mark:X,badge:"r = "+fr(g.r),aria:"Scatterplot of test totals against instructor ratings with regression line"});
+  const r11=R.rtt,r22=R.r22,mx=Math.sqrt(Math.max(0,r11)*Math.max(0,r22));
+  $("#r5r").textContent=fr(g.r);$("#r5r2").textContent=isFinite(g.r)?Math.round(g.r*g.r*100)+"%":"—";$("#r5max").textContent=fr(mx);$("#r5y").textContent=f1(Y);
+  $("#s5rel").innerHTML='Reliabilities for the ceiling, both simulated: <b>test-retest r\u2081\u2081 = '+fr(r11)+'</b> (the same students take the same items again with fresh luck) and <b>inter-rater r\u2082\u2082 = '+fr(r22)+'</b> (a second instructor rates the same students). K-R 20 is '+fr(R.kr20)+(R.kr20<r11-0.1?': lower than test-retest, because flawed items are not consistent with the rest, and interitem consistency is meaningful only for homogeneous tests (Ch. 3).':'.');
+  $("#s5f1").innerHTML='<span class="fl">Overlap between test and criterion</span>r² = '+fr(g.r)+'² = <b>'+(g.r*g.r).toFixed(2).replace(/^0/,"")+'</b>: about '+Math.round(g.r*g.r*100)+'% of the variation in ratings is shared with the test; '+(100-Math.round(g.r*g.r*100))+'% is left to other things.';
+  $("#s5f2").innerHTML='<span class="fl">Ceiling: maximum validity = √(r₁₁ · r₂₂)</span>√('+fr(r11)+' × '+fr(r22)+') = <b>'+fr(mx)+'</b>  (test-retest \u00d7 inter-rater)'+(g.r>mx+0.10?' <br><b>r is well above the ceiling:</b> a sign the criterion is not independent of the test.':g.r>mx?' <br>r is a little above the ceiling: all three estimates wobble from sample to sample, so a small excess is sampling error.':'');
+  $("#s5f3").innerHTML='<span class="fl">Prediction: Y = bX + a</span>Y = '+g.b.toFixed(3)+'('+X+') + '+g.a.toFixed(2)+' = <b>'+f1(Y)+'</b>  (the red dot on the line)';
+  $("#s5cont").setAttribute("aria-pressed",S.cont);
+  // compare versions
+  const vers=[["Original 10 items",BASE.map(id=>({id,fixed:false,inc:true}))],
+    ["10 items, flawed ones rewritten",BASE.map(id=>({id,fixed:!!BANK[id].fix,inc:true}))],
+    ["Only the 5 unflawed originals",BASE.filter(id=>!BANK[id].flaw).map(id=>({id,fixed:false,inc:true}))],
+    ["Your current test",null]];
+  let tb='<thead><tr><th>Version</th><th>k</th><th>K-R 20</th><th>Retest</th><th>r</th></tr></thead><tbody>';
+  vers.forEach(([lab,list])=>{const A=list?analyze(list):R;tb+='<tr'+(list?'':' class="sel"')+'><td style="white-space:normal">'+lab+'</td><td>'+A.k+'</td><td>'+fr(A.kr20)+'</td><td>'+fr(A.rtt)+'</td><td><b>'+fr(A.rval)+'</b></td></tr>'});
+  $("#s5cmp").innerHTML=tb+'</tbody>';
+}
+function s5bind(){
+  $("#s5cont").addEventListener("click",()=>{S.cont=!S.cont;recompute();render()});
+  $("#s5x").addEventListener("input",e=>{S.x5=+e.target.value;s5render()});
+}
+
+/* ---------- dashboard / nav ---------- */
+function dash(){
+  const R=CUR,nf=S.items.filter(i=>i.inc&&((BANK[i.id].flaw&&!i.fixed)||BANK[i.id].bad)).length;
+  $("#dash").innerHTML='<span class="dl">Your test</span><span><b>'+R.k+'</b> items</span><span>'+nf+' flawed in use</span><span>mean <b>'+R.mean.toFixed(2)+'</b></span><span>SD <b>'+(isFinite(R.sd)?R.sd.toFixed(2):"—")+'</b></span><span>K-R 20 <b>'+fr(R.kr20)+'</b></span><span>validity r <b>'+fr(R.rval)+'</b></span><span class="note" style="margin:0">'+S.N+' simulated test-takers</span>';
+}
+const RENDER=[s1render,s2render,s3render,s4render,s5render];
+function render(){dash();RENDER[S.cur]()}
+function go(i){S.cur=Math.max(0,Math.min(4,i));$$(".station").forEach((s,j)=>s.classList.toggle("on",j===S.cur));$$(".tab").forEach((t,j)=>t.setAttribute("aria-selected",j===S.cur));lsSet("btl_tab",S.cur);render();const t=$$(".tab")[S.cur];if(t&&t.scrollIntoView)t.scrollIntoView({block:"nearest",inline:"nearest"})}
+function setPresent(v){S.present=!!v;document.body.classList.toggle("present",S.present);$("#presentBtn").setAttribute("aria-pressed",S.present);lsSet("btl_present",S.present?"1":"0");render()}
+function setTheme(t){S.theme=t;const r=document.documentElement;if(t==="auto")r.removeAttribute("data-theme");else r.setAttribute("data-theme",t);$("#themeBtn").textContent="Theme: "+t;lsSet("btl_theme",t);render()}
+function init(){
+  const st=$$(".station");
+  $("#tabs").innerHTML=st.map((s,i)=>'<button class="tab" role="tab" aria-selected="false" aria-controls="'+s.id+'"><b>'+(i+1)+'</b>'+s.dataset.short+'</button>').join("");
+  $$(".tab").forEach((t,i)=>t.addEventListener("click",()=>go(i)));
+  $("#prev").onclick=()=>go(S.cur-1);$("#next").onclick=()=>go(S.cur+1);
+  $("#presentBtn").onclick=()=>setPresent(!S.present);
+  $("#themeBtn").onclick=()=>setTheme(S.theme==="auto"?"light":S.theme==="light"?"dark":"auto");
+  $$("[data-reveal]").forEach(b=>b.addEventListener("click",()=>{const a=$("#"+b.dataset.reveal);const on=!a.classList.contains("on");a.classList.toggle("on",on);b.textContent=on?"Hide":"Reveal"}));
+  $$(".opts").forEach(o=>o.addEventListener("click",e=>{const b=e.target.closest(".btn");if(!b)return;o.querySelectorAll(".btn").forEach(x=>x.setAttribute("aria-pressed",x===b))}));
+  document.addEventListener("keydown",e=>{if(/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;if(e.key==="ArrowRight")go(S.cur+1);else if(e.key==="ArrowLeft")go(S.cur-1)});
+  s1bind();s2bind();s3bind();s4bind();s5bind();
+  loadEx(0);
+  recompute();pushHist("original 10");
+  const th=lsGet("btl_theme");if(th==="light"||th==="dark")setTheme(th);
+  if(lsGet("btl_present")==="1")setPresent(true);
+  const tb=+lsGet("btl_tab");go(isFinite(tb)&&tb>=0&&tb<=4?tb:0);
+  let rt;window.addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(render,120)});
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>render());
+}
+window.__lab={go,present:setPresent,theme:setTheme,S,BANK,analyze:()=>CUR,recompute:()=>{recompute();render()},
+  fix:id=>{const it=S.items.find(i=>i.id===id);if(it){it.fixed=true;recompute();pushHist("fix "+id);render()}},
+  sel:id=>{S.sel=id;render()},add:k=>addExtra(k==="bad"?BAD:GOOD,k),reset:()=>{resetItems();S.cont=false;recompute();S.hist=[];pushHist("original 10");render()},
+  ex:i=>loadEx(i),revised:()=>startRevised(),send:()=>$("#s1send").click(),reveal:id=>{$("#"+id).classList.add("on")},cont:v=>{S.cont=!!v;recompute();render()},x4:v=>{S.x4=v;render()}};
+init();
+})();
+</script>
+
+</body></html>

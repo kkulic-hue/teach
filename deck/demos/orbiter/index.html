@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script>/* Injected into every shipped demo by demos_bundle.py (never into source demos).
+   - no alert/confirm/prompt dialogs
+   - clicker/arrow/space/Esc go back to the deck (the deck closes the demo, same slide and step)
+   - P/N/O/S/F/? reach the deck too
+   - ?dkplay=1 presses the film's own Play button (single click with sound in Chromium)
+   - reports WebGL failures so the deck can show the poster + Open live instead of a blank box */
+(function () {
+  if (window.__dkHelper) return; window.__dkHelper = 1;
+  try { window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function (m, d) { return d == null ? "" : String(d); }; } catch (e) {}
+  var inFrame = false; try { inFrame = window.parent && window.parent !== window; } catch (e) { inFrame = true; }
+  function post(m) { if (!inFrame) return; try { window.parent.postMessage(m, "*"); } catch (e) {} }
+  var NAV = { Escape: 1, PageDown: 1, PageUp: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1, " ": 1, Spacebar: 1 };
+  if (inFrame) {
+    window.addEventListener("keydown", function (e) {
+      var t = e.target || {}, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "");
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (NAV[e.key] && !(typing && e.key !== "Escape")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        post({ dk: "key", key: e.key });
+        return;
+      }
+      if (!typing && /^[pPnNoOsS?]$/.test(e.key)) post({ dk: "key", key: e.key });
+    }, true);
+  }
+  window.addEventListener("error", function (ev) {
+    var m = String((ev && ev.message) || "");
+    if (/webgl/i.test(m)) post({ dk: "fail", why: m.slice(0, 200) });
+  });
+  if (/[?&]dkplay=1\b/.test(location.search)) {
+    var go = function () {
+      setTimeout(function () {
+        var b = document.getElementById("bigPlay");
+        if (b && b.offsetParent !== null) { try { b.click(); } catch (e) {} }
+      }, 350);
+    };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  }
+  // In a small embedded frame the film's own Play button can sit below the fold: bring the player into view.
+  function showPlayer() {
+    var b = document.getElementById("bigPlay");
+    if (!b || !b.getBoundingClientRect) return;
+    var r = b.getBoundingClientRect();
+    if (r.height && r.top >= 0 && r.bottom <= window.innerHeight) return;
+    var el = b;
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.getBoundingClientRect().height <= window.innerHeight) el = el.parentElement;
+    try { el.scrollIntoView({ block: "center" }); } catch (e) { el.scrollIntoView(); }
+    r = b.getBoundingClientRect();
+    if (r.bottom > window.innerHeight || r.top < 0) { try { b.scrollIntoView({ block: "center" }); } catch (e) { b.scrollIntoView(); } }
+  }
+  window.addEventListener("load", function () { post({ dk: "ready" }); showPlayer(); setTimeout(showPlayer, 600); });
+  window.addEventListener("resize", function () { setTimeout(showPlayer, 100); });
+  var started = false;
+  function start() { if (!started) { started = true; post({ dk: "started" }); } }
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("keydown", function (e) { if (!e.metaKey && !e.ctrlKey) start(); }, true);
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORBITER-83 — Shuttle Mission Simulator</title>
+<style>
+:root{--bg:#141210;--panel:#22201d;--panel2:#2c2925;--ink:#e9e3d6;--dim:#8d877b;--grn:#33ff99;--amb:#ffc23a;--red:#ff4a3a;}
+*{box-sizing:border-box}
+html,body{margin:0;background:radial-gradient(ellipse at top,#2a241d,#0c0b0a 70%);color:var(--ink);font-family:ui-monospace,Menlo,Consolas,monospace;}
+.wrap{max-width:1180px;margin:0 auto;padding:14px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px}
+@media(max-width:960px){.wrap{grid-template-columns:1fr}}
+h1{margin:0;font-size:13px;letter-spacing:.3em;color:var(--amb)}
+.topbar{grid-column:1/-1;display:flex;align-items:center;gap:10px;justify-content:space-between}
+.topbar .btns{display:flex;gap:6px;align-items:center}
+button{font:inherit;background:#3a352f;color:var(--ink);border:1px solid #57504a;border-radius:4px;padding:5px 9px;cursor:pointer;font-size:11px}
+button:hover{background:#4a443d} button.on{background:#7a2b1e}
+/* TV */
+.tvbox{background:linear-gradient(#3b3631,#1f1c19);border-radius:18px;padding:16px 16px 10px;box-shadow:0 10px 30px #000a, inset 0 2px 0 #ffffff14}
+#screenwrap{position:relative;border-radius:22px/16px;overflow:hidden;background:#000;aspect-ratio:16/10;box-shadow:inset 0 0 40px #000}
+#tv{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+#screenwrap::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.55));}
+#screenwrap.bw #tv{filter:grayscale(1) contrast(1.15)}
+#screenwrap.off #tv{opacity:0}
+#msg{margin-top:8px;min-height:18px;font-size:12px;color:var(--grn);text-shadow:0 0 6px #33ff9966;letter-spacing:.04em}
+#msg.al{color:var(--red);text-shadow:0 0 6px #ff4a3a88}
+/* console */
+.console{margin-top:12px;border-radius:10px;overflow:hidden;box-shadow:0 8px 20px #0009}
+.wood{height:70px;background:repeating-linear-gradient(90deg,#4a2a12 0 7px,#5a3418 7px 11px,#40240f 11px 19px,#62391b 19px 22px);display:flex;align-items:center;justify-content:space-around;padding:0 10px;border-bottom:4px solid #111}
+.wood .lbl{font-size:9px;color:#e8d8b8;text-align:center;letter-spacing:.08em;margin-top:4px;text-shadow:0 1px 0 #000}
+.cs{display:flex;flex-direction:column;align-items:center;cursor:pointer;user-select:none}
+.cs .slot{width:22px;height:40px;background:#111;border-radius:3px;position:relative;box-shadow:inset 0 2px 4px #000}
+.cs .knob{position:absolute;left:3px;width:16px;height:16px;top:3px;border-radius:2px;background:linear-gradient(#f0f0f0,#9a9a9a);transition:top .12s}
+.cs.on .knob{top:21px}
+.cs.mom:active .knob{top:21px}
+.cs .pos{font-size:8px;color:#d8c8a8;display:flex;flex-direction:column;justify-content:space-between;height:40px;position:absolute;left:28px;top:0}
+.cs .sw-wrap{position:relative;padding-right:30px}
+.black{height:16px;background:#111;display:flex;align-items:center;justify-content:center;font-size:9px;color:#777;letter-spacing:.4em}
+/* panel */
+.side{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid #3a352f;border-radius:8px;padding:10px;box-shadow:inset 0 1px 0 #ffffff0d}
+.card h2{margin:0 0 8px;font-size:10px;letter-spacing:.25em;color:var(--dim);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.rd{background:#0b0d0b;border:1px solid #2c332c;border-radius:4px;padding:4px 6px}
+.rd .k{font-size:8px;color:#6f8a74;letter-spacing:.12em}
+.rd .ro{font-size:12px;color:var(--grn);text-shadow:0 0 5px #33ff9955;white-space:nowrap;overflow:hidden}
+.inst{display:flex;gap:8px;align-items:center}
+canvas#adi{background:#000;border-radius:50%}
+canvas#map{background:#020812;border-radius:6px;width:100%}
+.fuel{display:grid;grid-template-columns:34px 1fr;gap:4px 6px;align-items:center;font-size:9px;color:var(--dim)}
+.fb{height:7px;background:#0b0d0b;border:1px solid #2c332c;border-radius:2px;overflow:hidden}
+.fb i{display:block;height:100%;background:linear-gradient(90deg,#1f9f5f,#33ff99);width:100%}
+.fb i.warn{background:linear-gradient(90deg,#a2271c,#ff4a3a)}
+.lamps{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.lamp{font-size:8px;padding:3px 5px;border-radius:3px;background:#1a1816;color:#5c564e;border:1px solid #333;letter-spacing:.08em}
+.lamp.on{background:#3a8f5f;color:#eafff2;box-shadow:0 0 8px #33ff9988}
+.lamp.red{background:#b3271b;color:#fff;box-shadow:0 0 10px #ff4a3aaa}
+/* cockpit switches */
+.sws{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.sw{background:#1a1816;border:1px solid #3a352f;border-radius:6px;padding:6px 2px 5px;text-align:center;cursor:pointer;user-select:none}
+.sw:hover{border-color:#6b6259}
+.sw .tg{width:10px;height:26px;margin:0 auto 4px;position:relative;background:#0b0a09;border-radius:5px;box-shadow:inset 0 1px 3px #000}
+.sw .tg::after{content:"";position:absolute;left:-3px;width:16px;height:12px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#9a9a9a 60%,#555);bottom:-1px;transition:bottom .1s}
+.sw.up .tg::after{bottom:15px}
+.sw.up{border-color:#33ff9966}
+.sw .n{font-size:8px;letter-spacing:.06em;color:var(--ink)}
+.sw .key{font-size:8px;color:var(--amb)}
+.sw .st{font-size:8px;color:var(--grn);min-height:10px}
+/* controls */
+.pad{display:grid;grid-template-columns:repeat(3,38px);grid-template-rows:repeat(3,30px);gap:4px}
+.pad button,.ctl button{padding:0;font-size:14px}
+.pad button.down,.ctl button.down{background:#7a2b1e}
+.ctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ctl button{padding:6px 10px;font-size:10px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#log{max-height:150px;overflow:auto;font-size:10px;line-height:1.45;color:#9fd9b4}
+#log .al{color:#ff8a7a}
+/* help */
+#help{position:fixed;inset:0;background:#000c;display:none;align-items:flex-start;justify-content:center;overflow:auto;z-index:9;padding:30px 10px}
+#help.show{display:flex}
+#help .doc{max-width:820px;background:#f3ecd9;color:#1d1a15;border-radius:6px;padding:26px 30px;font-family:Georgia,serif;font-size:14px;line-height:1.5;box-shadow:0 20px 60px #000}
+#help h3{font-family:ui-monospace,monospace;letter-spacing:.15em;font-size:13px;margin:18px 0 6px;border-bottom:2px solid #1d1a15;padding-bottom:3px}
+#help table{border-collapse:collapse;width:100%;font-size:13px}
+#help td{border-bottom:1px solid #cfc5ad;padding:3px 6px;vertical-align:top}
+#help td:first-child{font-family:ui-monospace,monospace;white-space:nowrap;font-weight:bold}
+#help .close{float:right}
+kbd{font-family:ui-monospace,monospace;background:#ddd3bb;border:1px solid #b8ad92;border-radius:3px;padding:0 4px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <h1>ORBITER-83 · SHUTTLE MISSION SIMULATOR</h1>
+    <div class="btns">
+      <span style="font-size:10px;color:var(--dim)">TIME WARP</span>
+      <button id="wdn">−</button><span id="warpv" style="font-size:12px;color:var(--amb);min-width:34px;text-align:center">X1</span><button id="wup">+</button>
+      <button id="pause">PAUSE</button><button id="mute">MUTE</button><button id="helpbtn">FLIGHT MANUAL</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="tvbox">
+      <div id="screenwrap"><canvas id="tv" width="800" height="500"></canvas></div>
+      <div id="msg">SELECT MISSION, PRESS GAME RESET.</div>
+    </div>
+    <div class="console">
+      <div class="wood">
+        <div class="cs" id="c-power"><div class="sw-wrap"><div class="slot"><div class="knob"></div></div><div class="pos"><span>ON</span><span>OFF</span></div></div><div class="lbl">POWER</div></div>
+        <div class="cs" id="c-tv"><div class="sw-wrap"><div class="slot"><div class="knob"></div></div><div class="pos"><span>COLOR</span><span>B·W</span></div></div><div class="lbl">TV TYPE</div></div>
+        <div class="cs" id="c-dl"><div class="sw-wrap"><div class="slot"><div class="knob"></div></div><div class="pos"><span>B</span><span>A</span></div></div><div class="lbl">LEFT DIFFICULTY</div></div>
+        <div class="cs" id="c-dr"><div class="sw-wrap"><div class="slot"><div class="knob"></div></div><div class="pos"><span>B</span><span>A</span></div></div><div class="lbl">RIGHT DIFFICULTY</div></div>
+        <div class="cs mom" id="c-sel"><div class="sw-wrap"><div class="slot"><div class="knob"></div></div><div class="pos"><span></span><span>▼</span></div></div><div class="lbl">GAME SELECT <span style="color:#ffc23a">Q</span></div></div>
+        <div class="cs mom" id="c-rst"><div class="sw-wrap"><div class="slot"><div class="knob"></div></div><div class="pos"><span></span><span>▼</span></div></div><div class="lbl">GAME RESET <span style="color:#ffc23a">⏎</span></div></div>
+      </div>
+      <div class="black">ORBITER-83 · VIDEO COMPUTER CONSOLE</div>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <h2>FLIGHT DECK SWITCH PANEL</h2>
+      <div class="sws">
+        <div class="sw" data-sw="apu"><div class="tg"></div><div class="n">APU/HYD</div><div class="key">1</div></div>
+        <div class="sw" data-sw="ssme"><div class="tg"></div><div class="n">MAIN ENG</div><div class="key">2</div></div>
+        <div class="sw" data-sw="srb"><div class="tg"></div><div class="n">SRB IGN/SEP</div><div class="key">3</div><div class="st" id="s-srb"></div></div>
+        <div class="sw" data-sw="et"><div class="tg"></div><div class="n">ET SEP</div><div class="key">4</div><div class="st" id="s-et"></div></div>
+        <div class="sw" data-sw="oms"><div class="tg"></div><div class="n">OMS ARM</div><div class="key">5</div></div>
+        <div class="sw" data-sw="rcs"><div class="tg"></div><div class="n">RCS</div><div class="key">6</div></div>
+        <div class="sw" data-sw="doors"><div class="tg"></div><div class="n">BAY DOORS</div><div class="key">7</div><div class="st" id="s-doors"></div></div>
+        <div class="sw" data-sw="radar"><div class="tg"></div><div class="n">RNDZ RADAR</div><div class="key">8</div></div>
+        <div class="sw" data-sw="sb"><div class="tg"></div><div class="n">SPEEDBRAKE</div><div class="key">9</div><div class="st" id="s-sb"></div></div>
+        <div class="sw" data-sw="gear"><div class="tg"></div><div class="n">LDG GEAR</div><div class="key">0</div></div>
+        <div class="sw" data-sw="chute"><div class="tg"></div><div class="n">DRAG CHUTE</div><div class="key">C</div></div>
+        <div class="sw" data-sw="guid"><div class="tg"></div><div class="n">AUTO GUID</div><div class="key">G</div></div>
+        <div class="sw" data-sw="dap"><div class="tg"></div><div class="n">DAP MODE</div><div class="key">D</div><div class="st" id="s-dap"></div></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div class="pad">
+          <span></span><button data-hold="up">▲</button><span></span>
+          <button data-hold="left">◀</button><button data-hold="oms" title="OMS burn (Space)">🔥</button><button data-hold="right">▶</button>
+          <span></span><button data-hold="down">▼</button><span></span>
+        </div>
+        <div class="ctl">
+          <button data-hold="thrU">THROTTLE + (W)</button><button data-hold="thrD">THROTTLE − (S)</button><button data-hold="brake">BRAKES (B)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h2>ATTITUDE · NAV</h2>
+      <div class="inst"><canvas id="adi" width="130" height="130"></canvas><canvas id="map" width="190" height="130" style="width:190px"></canvas></div>
+      <div class="lamps"><span class="lamp" id="l-mstr">MASTER ALARM</span><span class="lamp" id="l-q">MAX Q</span><span class="lamp" id="l-g">G LIMIT</span><span class="lamp" id="l-heat">TPS HOT</span><span class="lamp" id="l-gear">GEAR</span><span class="lamp" id="l-oms">OMS BURN</span></div>
+    </div>
+    <div class="card">
+      <h2>FLIGHT DATA</h2>
+      <div class="grid">
+        <div class="rd"><div class="k">ALTITUDE</div><div class="ro" id="r-alt"></div></div>
+        <div class="rd"><div class="k">AIRSPEED/REL</div><div class="ro" id="r-vel"></div></div>
+        <div class="rd"><div class="k">INERTIAL V</div><div class="ro" id="r-vi"></div></div>
+        <div class="rd"><div class="k">VERT SPEED</div><div class="ro" id="r-vs"></div></div>
+        <div class="rd"><div class="k">MACH</div><div class="ro" id="r-mach"></div></div>
+        <div class="rd"><div class="k">DYN PRESS</div><div class="ro" id="r-q"></div></div>
+        <div class="rd"><div class="k">APOGEE</div><div class="ro" id="r-apo"></div></div>
+        <div class="rd"><div class="k">PERIGEE</div><div class="ro" id="r-peri"></div></div>
+        <div class="rd"><div class="k">ACCEL</div><div class="ro" id="r-g"></div></div>
+        <div class="rd"><div class="k">PITCH</div><div class="ro" id="r-pitch"></div></div>
+        <div class="rd"><div class="k">ALPHA (AOA)</div><div class="ro" id="r-aoa"></div></div>
+        <div class="rd"><div class="k">BANK</div><div class="ro" id="r-bank"></div></div>
+        <div class="rd"><div class="k">SSME THROT</div><div class="ro" id="r-thr"></div></div>
+        <div class="rd"><div class="k">TPS TEMP</div><div class="ro" id="r-tps"></div></div>
+        <div class="rd"><div class="k">MASS</div><div class="ro" id="r-mass"></div></div>
+        <div class="rd"><div class="k">LANDING SITE</div><div class="ro" id="r-site"></div></div>
+        <div class="rd"><div class="k">ENTRY PRED</div><div class="ro" id="r-pred"></div></div>
+        <div class="rd"><div class="k">DAP</div><div class="ro" id="r-dap"></div></div>
+        <div class="rd"><div class="k">TGT RANGE</div><div class="ro" id="r-rng"></div></div>
+        <div class="rd"><div class="k">RANGE RATE</div><div class="ro" id="r-rr"></div></div>
+        <div class="rd"><div class="k">CABIN</div><div class="ro" id="r-cab"></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>CONSUMABLES</h2>
+      <div class="fuel">
+        <span>SRB</span><div class="fb"><i id="f-srb"></i></div>
+        <span>ET</span><div class="fb"><i id="f-et"></i></div>
+        <span>OMS</span><div class="fb"><i id="f-oms"></i></div>
+        <span>RCS</span><div class="fb"><i id="f-rcs"></i></div>
+        <span>APU</span><div class="fb"><i id="f-apu"></i></div>
+        <span>HEAT</span><div class="fb"><i id="f-tps"></i></div>
+      </div>
+    </div>
+    <div class="card"><h2>EVENT LOG</h2><div id="log"></div></div>
+  </div>
+</div>
+
+<div id="help"><div class="doc">
+  <button class="close">CLOSE ✕</button>
+  <div style="font-family:ui-monospace,monospace;letter-spacing:.2em;font-size:18px;font-weight:bold">ORBITER-83 FLIGHT MANUAL</div>
+  <div style="font-size:12px;color:#5a5245">Click the game once so it receives your keyboard. <kbd>H</kbd> opens and closes this manual.</div>
+
+  <h3>CONSOLE SWITCHES</h3>
+  <table>
+    <tr><td>POWER</td><td>Turns the console on/off (aborts any flight).</td></tr>
+    <tr><td>TV TYPE</td><td>Color or black &amp; white picture.</td></tr>
+    <tr><td>LEFT DIFF.</td><td><b>B</b> = aids on: auto guidance (G), flight-director cues on the ADI, entry predictor. <b>A</b> = expert, everything by hand. Takes effect at the next GAME RESET.</td></tr>
+    <tr><td>RIGHT DIFF.</td><td><b>B</b> = normal tolerances. <b>A</b> = tight limits (max-Q, g, heating, docking speed, touchdown sink rate &amp; speed).</td></tr>
+    <tr><td>GAME SELECT <kbd>Q</kbd></td><td>Cycle missions: 1 Full Mission · 2 Launch to Orbit · 3 Rendezvous · 4 Deorbit &amp; Land · 5 Approach &amp; Land.</td></tr>
+    <tr><td>GAME RESET <kbd>⏎</kbd></td><td>Start the selected mission.</td></tr>
+  </table>
+
+  <h3>FLIGHT CONTROLS</h3>
+  <table>
+    <tr><td>▲ ▼</td><td>Ascent: pitch the stack (needs APU). On orbit: rotate with RCS. In the atmosphere: angle of attack (alpha).</td></tr>
+    <tr><td>◀ ▶</td><td>Bank angle in the atmosphere (bleeds off lift = energy). With the radar locked on a target, arrows translate the orbiter with RCS (◀▶ along-track, ▲▼ radial).</td></tr>
+    <tr><td>SPACE</td><td>Fire OMS engines along the nose (OMS must be armed).</td></tr>
+    <tr><td>W / S</td><td>Main engine throttle (65–109%). Auto guidance throttles for you.</td></tr>
+    <tr><td>B</td><td>Wheel brakes on rollout (most effective under ~185 kts).</td></tr>
+    <tr><td>[ ] or , .</td><td>Time warp down/up (limited by flight phase). <kbd>P</kbd> pause, <kbd>M</kbd> mute.</td></tr>
+  </table>
+
+  <h3>FLIGHT DECK SWITCHES</h3>
+  <table>
+    <tr><td>1 APU/HYD</td><td>Hydraulics for engine gimbals, elevons, speedbrake. Limited fuel: shut it down on orbit, restart shortly before entry.</td></tr>
+    <tr><td>2 MAIN ENG</td><td>Start the three main engines on the pad (APU required). In flight, flipping it off = manual MECO. No restarts.</td></tr>
+    <tr><td>3 SRB IGN/SEP</td><td>On the pad: ignite boosters = liftoff (needs mains at 90%+, APU on, doors closed). In flight: separate boosters after burnout (~T+2:05). Inhibited while still thrusting.</td></tr>
+    <tr><td>4 ET SEP</td><td>Jettison the external tank after main engine cutoff.</td></tr>
+    <tr><td>5 OMS ARM</td><td>Arms orbital maneuvering engines; burn with SPACE.</td></tr>
+    <tr><td>6 RCS</td><td>Attitude thrusters. Required for any rotation or translation in space.</td></tr>
+    <tr><td>7 BAY DOORS</td><td>Open on orbit — radiators live on the doors; leave them shut too long and the cabin overheats. Must be CLOSED before entry or the orbiter is lost.</td></tr>
+    <tr><td>8 RNDZ RADAR</td><td>On a stable orbit, acquires the satellite and switches the screen to the rendezvous scope.</td></tr>
+    <tr><td>9 SPEEDBRAKE</td><td>0 / 50 / 100%. Adds drag for approach energy control.</td></tr>
+    <tr><td>0 LDG GEAR</td><td>Approach only; can't be retracted. Deploying above ~310 kts damages it.</td></tr>
+    <tr><td>C DRAG CHUTE</td><td>After touchdown, below ~230 kts.</td></tr>
+    <tr><td>G AUTO GUID</td><td>Autopilot: ascent pitch/throttle + MECO; entry alpha and bank; approach glideslope down to 600 m. You still do every switch, the burns, and the flare.</td></tr>
+    <tr><td>D DAP MODE</td><td>Digital autopilot attitude: MAN / PROgrade / RETROgrade hold (uses RCS).</td></tr>
+  </table>
+
+  <h3>MISSION PROFILE (FULL MISSION)</h3>
+  <table>
+    <tr><td>PRELAUNCH</td><td><kbd>1</kbd> APU on → <kbd>2</kbd> main engines → wait ~3 s for 90% → <kbd>3</kbd> SRB ignition.</td></tr>
+    <tr><td>ASCENT</td><td>Follow the magenta flight-director bar (or press <kbd>G</kbd>). Throttle back through max-Q (~T+0:30 to 1:00) — over 40 kPa breaks the stack. Keep under 3 g late in ascent.</td></tr>
+    <tr><td>STAGING</td><td>SRB burnout ~T+2:05 → <kbd>3</kbd> separate. MECO when apogee ≈ 255 km → <kbd>4</kbd> ET sep → <kbd>6</kbd> RCS on.</td></tr>
+    <tr><td>OMS-2</td><td><kbd>5</kbd> arm, <kbd>D</kbd> to PRO. Coast to apogee (vertical speed ≈ 0), hold SPACE until perigee is above ~200 km.</td></tr>
+    <tr><td>ON ORBIT</td><td><kbd>7</kbd> doors open, <kbd>1</kbd> APU off to save fuel. Time-warp freely.</td></tr>
+    <tr><td>RENDEZVOUS</td><td><kbd>8</kbd> radar. Close at ~1% of range per second (2 m/s at 200 m, &lt;0.3 m/s inside 10 m). Center the target in the yellow capture ring with doors open — the arm grabs it automatically.</td></tr>
+    <tr><td>DEORBIT</td><td><kbd>8</kbd> radar off, <kbd>7</kbd> doors closed. When LANDING SITE reads ≈ 17,500 km: <kbd>D</kbd> RETRO, burn ~100 m/s. Watch ENTRY PRED; LONG = too much energy. Then <kbd>D</kbd> MAN and pitch to ~40°.</td></tr>
+    <tr><td>ENTRY</td><td>APU on before 120 km. Hold 40° alpha at high Mach or you overheat. Bank to dump energy if the predictor says LONG; roll level if SHORT. Alpha tapers to ~10° by Mach 2.</td></tr>
+    <tr><td>APPROACH</td><td>Track the steep (~18°) glideslope — PAPI lights: 2 white/2 red = on path. Speedbrake to hold ~280 kts. Guidance hands off at 600 m.</td></tr>
+    <tr><td>LANDING</td><td><kbd>0</kbd> gear by 150 m. Flare: raise alpha to arrest sink, touchdown under 4 m/s and under ~250 kts, wings level. Then <kbd>C</kbd> chute, hold <kbd>B</kbd>. Stop before the end of the 4.5 km runway.</td></tr>
+  </table>
+  <h3>SCORING</h3>
+  <p>Points for each milestone (liftoff, staging, orbit, doors, capture, entry, TAEM, touchdown, wheels stop), a touchdown-accuracy bonus for landing near the 760 m aim point, and a bonus for leftover OMS, RCS and APU fuel.</p>
+</div></div>
+
+<script>// ===== ORBITER-83 flight core (physics + systems) =====
+var Core = (function () {
+  const R = 6371000, MU = 3.986004418e14, G0 = 9.80665, WE = 408 / R, PHI0 = Math.PI / 2;
+  const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+  const C = {
+    ORB_DRY: 79000, OMS_PROP: 10800, RCS_PROP: 3400, APU_FUEL: 4500, ET_DRY: 26500, ET_PROP: 730000,
+    SRB_DRY: 87000, SRB_PROP: 503000, SAT_MASS: 3800, S_REF: 250, RWY_LEN: 4570, D_TAEM: -25000
+  };
+  const SSME_VAC = 2.09e6, SSME_SL = 1.67e6, SSME_MDOT = SSME_VAC / (452 * G0);
+  const OMS_F = 53400, OMS_MDOT = OMS_F / (316 * G0);
+  // per-booster vacuum thrust, MN, vs burn time
+  const SRB_CURVE = [[0, 14.2], [8, 14.7], [20, 14.8], [35, 12.6], [50, 10.6], [65, 11.2], [85, 11.6], [100, 10.6], [110, 6.5], [118, 2.6], [123, 0.5], [125, 0]];
+
+  function interp(tab, x) {
+    if (x <= tab[0][0]) return tab[0][1];
+    for (let i = 1; i < tab.length; i++) if (x <= tab[i][0]) { const a = tab[i - 1], b = tab[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); }
+    return tab[tab.length - 1][1];
+  }
+  function atm(h) { if (h > 180000) return { rho: 0, p: 0 }; const hh = Math.max(h, 0); return { rho: 1.225 * Math.exp(-hh / 7200), p: 101325 * Math.exp(-hh / 7000) }; }
+  function sound(h) { return h < 11000 ? 340 - 0.0041 * h : 295; }
+  function wrap180(a) { return ((a + 180) % 360 + 360) % 360 - 180; }
+  function wrapPi(a) { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; }
+  function siteAngle(t) { return PHI0 - WE * t; }
+  function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+
+  function orbit(px, py, vx, vy) {
+    const r = Math.hypot(px, py), v2 = vx * vx + vy * vy, E = v2 / 2 - MU / r, hm = px * vy - py * vx;
+    if (E >= 0) return { apo: Infinity, peri: 0, period: Infinity };
+    const a = -MU / (2 * E), e = Math.sqrt(Math.max(0, 1 + 2 * E * hm * hm / (MU * MU)));
+    return { a, e, apo: a * (1 + e) - R, peri: a * (1 - e) - R, period: 2 * Math.PI * Math.sqrt(a * a * a / MU) };
+  }
+
+  function mass(S) {
+    let m = C.ORB_DRY + S.omsProp + S.rcsProp + (S.satCaptured ? C.SAT_MASS : 0);
+    if (S.et) m += C.ET_DRY + S.etProp;
+    if (S.srb) m += 2 * (C.SRB_DRY + S.srbProp);
+    return m;
+  }
+
+  // orbiter aerodynamics: Newtonian hypersonic blended with subsonic
+  function aero(aoa, mach, sb, gear) {
+    const a = aoa * D2R, s = Math.sin(a);
+    const CN = 2 * s * Math.abs(s);
+    const clh = CN * Math.cos(a), cdh = 0.04 + CN * s;
+    const aa = Math.abs(aoa), sg = aoa < 0 ? -1 : 1;
+    let cls, cds;
+    if (aa <= 18) { cls = 0.055 * aoa; cds = 0.055 + 0.13 * cls * cls; }
+    else { cls = sg * Math.max(0.55, 0.99 - 0.02 * (aa - 18)); cds = 0.055 + 0.13 * 0.98 + 1.3 * (s * s - 0.0955); }
+    const t = clamp((mach - 1.5) / 3.5, 0, 1);
+    let cl = cls * (1 - t) + clh * t, cd = cds * (1 - t) + cdh * t;
+    cd += sb * 0.09 * (mach < 5 ? 1 : 0.3) + (gear ? 0.03 : 0);
+    return { cl, cd };
+  }
+  function aoaSched(mach) {
+    if (mach > 12) return 40;
+    if (mach > 2) return 14 + 26 * (mach - 2) / 10;
+    if (mach > 1) return 9 + 5 * (mach - 1);
+    return 9;
+  }
+  function ascentPitch(S) {
+    const tl = S.lt === null ? 0 : S.t - S.lt;
+    if (S.V < 40 || tl < 6) return 90;
+    if (S.srb) return 90 - 60 * Math.pow(Math.min(1, (tl - 6) / 118), 0.8);
+    // closed-loop: drive to ~115 km with zero climb rate as velocity builds
+    const r = Math.hypot(S.px, S.py), ux = S.px / r, uy = S.py / r, hx = uy, hy = -ux;
+    const vh = S.vx * hx + S.vy * hy, vu = S.vx * ux + S.vy * uy;
+    const vsCmd = clamp((115000 - S.h) * 0.012, -150, 400);
+    const need = (vsCmd - vu) * 0.04 + MU / (r * r) - vh * vh / r;
+    const ta = Math.max(1, (S.lastThrust || 1) / mass(S));
+    return clamp(Math.asin(clamp(need / ta, -0.5, 0.95)) * R2D, -15, 60);
+  }
+
+  // ---------------- state -----------------
+  function base(mission, dl, dr) {
+    return {
+      mission, diffL: dl, diffR: dr, t: 0, lt: null, phase: 'PAD', px: 0, py: R, vx: 0, vy: 0,
+      pitch: 90, aoa: 0, bank: 0, aeroMode: false,
+      srb: true, srbLit: false, srbT: 0, srbProp: C.SRB_PROP, et: true, etProp: C.ET_PROP,
+      ssme: false, spool: 0, throttle: 1.0, omsArm: false, omsProp: C.OMS_PROP, omsFiring: false,
+      rcs: false, rcsProp: C.RCS_PROP, apu: false, apuFuel: C.APU_FUEL,
+      doors: 0, doorsTarget: 0, radar: false, sb: 0, gear: 0, gearDamaged: false, chute: 0, brakes: false,
+      guid: dl === 'B', dap: 'MAN', tps: 20, cabin: 0, sat: null, satCaptured: false,
+      q: 0, mach: 0, V: 0, gamma: 0, h: 0, vs: 0, gload: 1, maxQ: 0, maxG: 0,
+      msgs: [], events: {}, score: 0, result: null, gs: 0, dRoll: 0, warnings: [], pred: null, predT: -99,
+      reachedOrbit: false, entryDone: false
+    };
+  }
+  function placeCirc(S, alt, phi) {
+    const r = R + alt, v = Math.sqrt(MU / r);
+    S.px = r * Math.cos(phi); S.py = r * Math.sin(phi);
+    S.vx = v * Math.sin(phi); S.vy = -v * Math.cos(phi);
+  }
+  function newState(mission, dl, dr) {
+    const S = base(mission, dl || 'B', dr || 'B');
+    if (mission === 1 || mission === 2) {
+      S.px = 0; S.py = R; S.vx = WE * R; S.vy = 0; msg(S, 'T-MINUS HOLD. APU ON, MAIN ENGINES, THEN SRB IGNITION.');
+    } else if (mission === 3) {
+      S.phase = 'ORBIT'; S.srb = false; S.et = false; S.etProp = 0; S.lt = -3600 * 3; S.pitch = 0; S.reachedOrbit = true;
+      S.omsProp = 7600; S.rcsProp = 3000; S.apuFuel = 3300;
+      placeCirc(S, 300000, PHI0 + 9000e3 / R);
+      msg(S, 'ON ORBIT 300 KM. OPEN BAY DOORS, RCS ON, RADAR ON, CAPTURE THE SATELLITE.');
+    } else if (mission === 4) {
+      S.phase = 'ORBIT'; S.srb = false; S.et = false; S.etProp = 0; S.lt = -3600 * 20; S.pitch = 0; S.reachedOrbit = true;
+      S.omsProp = 5200; S.rcsProp = 2400; S.apuFuel = 3300; S.doors = 1; S.doorsTarget = 1; S.satCaptured = true; S.events.capture = 1;
+      placeCirc(S, 300000, PHI0 + 24000e3 / R);
+      msg(S, 'DEORBIT PREP: CLOSE DOORS, RCS ON, APU ON. BURN ~100 M/S RETROGRADE ~17,500 KM BEFORE SITE.');
+    } else if (mission === 5) {
+      S.phase = 'APPROACH'; S.srb = false; S.et = false; S.etProp = 0; S.lt = -3600 * 30; S.reachedOrbit = true; S.entryDone = true;
+      S.omsProp = 800; S.rcsProp = 600; S.apu = true; S.apuFuel = 900; S.rcs = true;
+      const h = 12000, d = 38000, phi = PHI0 + d / R, r = R + h, V = 200, gm = -14 * D2R;
+      S.px = r * Math.cos(phi); S.py = r * Math.sin(phi);
+      const ux = Math.cos(phi), uy = Math.sin(phi), hx = uy, hy = -ux;
+      const va = WE * r;
+      S.vx = (V * Math.cos(gm) + va) * hx + V * Math.sin(gm) * ux;
+      S.vy = (V * Math.cos(gm) + va) * hy + V * Math.sin(gm) * uy;
+      S.aoa = 6; S.aeroMode = true; S.pitch = -8;
+      msg(S, 'APPROACH: 12 KM, 38 KM OUT. FLY THE GLIDESLOPE, GEAR DOWN BELOW 150 M.');
+    }
+    return S;
+  }
+
+  function msg(S, m, alarm) { S.msgs.push({ t: S.t, m, alarm: !!alarm }); if (S.msgs.length > 40) S.msgs.shift(); S.lastMsg = { m, alarm: !!alarm, t: S.t }; }
+  function award(S, key, pts, m) { if (S.events[key]) return; S.events[key] = 1; S.score += pts; if (m) msg(S, m + '  +' + pts); }
+  function fail(S, why) { if (S.result) return; S.result = { ok: false, why }; S.phase = 'DONE'; msg(S, 'MISSION FAILED: ' + why, true); }
+  function win(S, why) {
+    if (S.result) return;
+    let bonus = Math.round(S.omsProp / 10 + S.rcsProp / 10 + S.apuFuel / 5);
+    S.score += bonus; S.result = { ok: true, why, bonus }; S.phase = 'DONE'; msg(S, 'MISSION SUCCESS: ' + why);
+  }
+
+  // ---------------- switches -----------------
+  function toggle(S, name) {
+    if (S.phase === 'DONE') return;
+    const atmo = S.q;
+    switch (name) {
+      case 'apu':
+        if (!S.apu && S.apuFuel <= 0) return msg(S, 'APU FUEL DEPLETED', true);
+        S.apu = !S.apu; return msg(S, S.apu ? 'APU START — HYDRAULICS UP' : 'APU SHUTDOWN');
+      case 'ssme':
+        if (!S.et) return msg(S, 'NO EXTERNAL TANK — SSMES INOP');
+        if (S.ssme) {
+          if (S.phase === 'PAD' && S.srbLit) return;
+          S.ssme = false; if (S.phase !== 'PAD') { msg(S, 'MAIN ENGINE CUTOFF (MANUAL)'); S.events.meco = 1; } else msg(S, 'PAD ABORT — SSME SHUTDOWN'); return;
+        }
+        if (S.phase !== 'PAD') return msg(S, 'SSME RESTART NOT AVAILABLE', true);
+        if (!S.apu) return msg(S, 'SSME START INHIBIT — APU OFF (NO HYDRAULICS)', true);
+        S.ssme = true; return msg(S, 'MAIN ENGINE START');
+      case 'srb':
+        if (!S.srb) return msg(S, 'SRBS ALREADY SEPARATED');
+        if (!S.srbLit) {
+          if (S.phase !== 'PAD') return;
+          if (!S.apu) return msg(S, 'SRB IGN INHIBIT — APU OFF', true);
+          if (S.doors > 0) return msg(S, 'SRB IGN INHIBIT — PAYLOAD BAY DOORS OPEN', true);
+          if (!S.ssme || S.spool < 0.9) return msg(S, 'SRB IGN INHIBIT — SSMES NOT AT 90%', true);
+          S.srbLit = true; return msg(S, 'SRB IGNITION — LIFTOFF!');
+        }
+        if (interp(SRB_CURVE, S.srbT) > 1.0 && S.srbProp > 0) return msg(S, 'SRB SEP INHIBIT — CHAMBER PRESSURE HIGH', true);
+        S.srb = false; award(S, 'srbsep', 500, 'SRB SEPARATION'); return;
+      case 'et':
+        if (!S.et) return msg(S, 'ET ALREADY SEPARATED');
+        if (S.srb) return msg(S, 'ET SEP INHIBIT — SRBS ATTACHED', true);
+        if (S.ssme) return msg(S, 'ET SEP INHIBIT — SSMES RUNNING', true);
+        if (S.phase === 'PAD') return;
+        S.et = false; S.phase = 'ORBIT'; award(S, 'etsep', 1000, 'EXTERNAL TANK SEPARATION');
+        if (!S.rcs) msg(S, 'REMINDER: RCS OFF — NO ATTITUDE CONTROL');
+        return;
+      case 'oms': S.omsArm = !S.omsArm; return msg(S, S.omsArm ? 'OMS ARMED — HOLD SPACE TO BURN' : 'OMS SAFED');
+      case 'rcs': S.rcs = !S.rcs; return msg(S, S.rcs ? 'RCS ON' : 'RCS OFF');
+      case 'doors':
+        if (S.doorsTarget === 0) {
+          if (S.phase === 'PAD' || S.et) return msg(S, 'BAY DOOR INHIBIT — NOT ON ORBIT', true);
+          if (atmo > 10) return msg(S, 'BAY DOOR INHIBIT — AERO LOADS', true);
+          S.doorsTarget = 1; return msg(S, 'PAYLOAD BAY DOORS OPENING');
+        }
+        S.doorsTarget = 0; return msg(S, 'PAYLOAD BAY DOORS CLOSING');
+      case 'radar': S.radar = !S.radar; return msg(S, S.radar ? 'RENDEZVOUS RADAR ON' : 'RADAR OFF');
+      case 'sb':
+        if (!S.apu) return msg(S, 'SPEEDBRAKE INOP — NO HYDRAULICS', true);
+        S.sb = S.sb === 0 ? 0.5 : S.sb === 0.5 ? 1 : 0; return msg(S, 'SPEEDBRAKE ' + Math.round(S.sb * 100) + '%');
+      case 'gear':
+        if (S.gear > 0) return msg(S, 'GEAR ALREADY DOWN (CANNOT RETRACT)');
+        if (S.phase !== 'APPROACH') return msg(S, 'GEAR ARM INHIBIT', true);
+        S.gear = 0.01; if (S.V > 160) { S.gearDamaged = true; msg(S, 'GEAR DEPLOYED ABOVE 310 KTS — DOORS DAMAGED', true); } else msg(S, 'GEAR DOWN'); return;
+      case 'chute':
+        if (S.chute) return;
+        if (S.phase !== 'ROLLOUT') return msg(S, 'CHUTE ARM INHIBIT');
+        if (S.gs > 120) { S.chute = -1; return msg(S, 'DRAG CHUTE SHREDDED — TOO FAST', true); }
+        S.chute = 1; return msg(S, 'DRAG CHUTE DEPLOYED');
+      case 'guid':
+        if (S.diffL === 'A') return msg(S, 'GUIDANCE NOT AVAILABLE (EXPERT)');
+        S.guid = !S.guid; return msg(S, S.guid ? 'AUTO GUIDANCE ENGAGED' : 'GUIDANCE OFF — MANUAL (CSS)');
+      case 'dap': S.dap = S.dap === 'MAN' ? 'PRO' : S.dap === 'PRO' ? 'RETRO' : 'MAN'; return msg(S, 'DAP ' + S.dap);
+    }
+  }
+
+  // ---------------- step -----------------
+  function step(S, dt, inp) {
+    if (S.phase === 'DONE') return;
+    S.t += dt;
+    if (S.phase === 'ROLLOUT') return rollout(S, dt, inp);
+    let r = Math.hypot(S.px, S.py), ux = S.px / r, uy = S.py / r, hx = uy, hy = -ux, h = r - R;
+    const at = atm(h), va = WE * r;
+    const vrx = S.vx - va * hx, vry = S.vy - va * hy, V = Math.hypot(vrx, vry);
+    const vUp = vrx * ux + vry * uy, vHz = vrx * hx + vry * hy;
+    const gamma = Math.atan2(vUp, vHz) * R2D;
+    const gammaI = Math.atan2(S.vx * ux + S.vy * uy, S.vx * hx + S.vy * hy) * R2D;
+    const mach = V / sound(h), q = 0.5 * at.rho * V * V;
+    S.q = q; S.mach = mach; S.V = V; S.gamma = gamma; S.gammaI = gammaI; S.h = h; S.vs = vUp;
+    if (S.phase !== 'PAD') S.maxQ = Math.max(S.maxQ, q);
+    const m = mass(S);
+    const tl = S.lt === null ? 0 : S.t - S.lt;
+    const hard = S.diffR === 'A';
+
+    // APU
+    if (S.apu) { S.apuFuel -= dt; if (S.apuFuel <= 0) { S.apuFuel = 0; S.apu = false; msg(S, 'APU FUEL DEPLETED — HYDRAULICS LOST', true); } }
+    // doors
+    if (S.doors !== S.doorsTarget) { S.doors += (S.doorsTarget > S.doors ? 1 : -1) * dt / 50; S.doors = clamp(S.doors, 0, 1); if (S.doors === 1) { award(S, 'doors', 250, 'PAYLOAD BAY DOORS OPEN — RADIATORS DEPLOYED'); } if (S.doors === 0 && S.doorsTarget === 0) msg(S, 'PAYLOAD BAY DOORS CLOSED & LATCHED'); }
+    if (S.gear > 0 && S.gear < 1) S.gear = Math.min(1, S.gear + dt / 3);
+
+    // ---- guidance (throttle) ----
+    if (S.guid && S.et && S.ssme && S.phase === 'ASCENT') {
+      let th = 1.045;
+      if (tl > 26 && tl < 62) th = 0.70;
+      const thrNow = S.lastThrust || 1; const gNow = thrNow / m / G0;
+      if (gNow > 2.95 && !S.srb) th = Math.min(th, S.throttle * 2.95 / gNow);
+      S.throttle = clamp(th, 0.65, 1.045);
+      const o = orbit(S.px, S.py, S.vx, S.vy);
+      if (o.apo > 255000 && o.peri > 60000) { S.ssme = false; award(S, 'meco', 500, 'MECO — GUIDANCE CUTOFF. SEPARATE THE ET.'); }
+    }
+    // manual throttle
+    if (inp.thr && S.ssme && !(S.guid && S.phase === 'ASCENT')) S.throttle = clamp(S.throttle + inp.thr * 0.4 * dt, 0.65, 1.09);
+
+    // ---- propulsion ----
+    let thr = 0;
+    if (S.ssme && S.et) {
+      if (S.etProp > 0) {
+        S.spool = Math.min(1, S.spool + dt / 3);
+        const tf = S.throttle * S.spool;
+        thr += 3 * (SSME_VAC - (SSME_VAC - SSME_SL) * at.p / 101325) * tf;
+        S.etProp -= 3 * SSME_MDOT * tf * dt;
+        if (S.etProp <= 0) { S.etProp = 0; S.ssme = false; award(S, 'meco', 500, 'MECO — ET PROPELLANT DEPLETED'); }
+      }
+    } else S.spool = Math.max(0, S.spool - dt / 1.5);
+    let srbF = 0;
+    if (S.srbLit) {
+      if (S.phase !== 'PAD') S.srbT += dt;
+      const fv = S.srbProp > 0 ? interp(SRB_CURVE, S.srbT) * 1e6 : 0;
+      srbF = Math.max(0, fv - 1.18e6 * at.p / 101325);
+      if (S.srb) { thr += 2 * srbF; S.srbProp = Math.max(0, S.srbProp - fv / (268 * G0) * dt); }
+      if (S.srb && S.srbT > 126 && !S.srbWarn) { S.srbWarn = 1; msg(S, 'SRB BURNOUT — SEPARATE SRBS (3)', true); }
+    }
+    S.omsFiring = false;
+    if (S.omsArm && inp.oms && S.omsProp > 0 && S.phase !== 'PAD') { thr += OMS_F; S.omsProp = Math.max(0, S.omsProp - OMS_MDOT * dt); S.omsFiring = true; }
+    S.lastThrust = thr;
+
+    // ---- attitude ----
+    const aeroNow = !S.et && q > 200;
+    if (aeroNow && !S.aeroMode) { S.aeroMode = true; S.aoa = clamp(wrap180(S.pitch - gamma), -10, 50); }
+    if (!aeroNow && S.aeroMode && q < 100) S.aeroMode = false;
+    if (S.aeroMode) {
+      if (S.apu) {
+        if (S.guid && S.diffL === 'B') {
+          let tgt = aoaSched(mach);
+          if (S.phase === 'APPROACH') {
+            const d = R * wrapPi(Math.atan2(S.py, S.px) - siteAngle(S.t));
+            if (h > 600) {
+              const gc = -Math.atan2(h, Math.max(d - 2300, 300)) * R2D; S.fd = gc - gamma;
+              if (mach < 1) { S.sb = gc > gamma + 1 ? 0 : clamp((V - 145) / 25, 0, 1); tgt = clamp(S.aoa + (gc - gamma) * 0.6, 2, 14); }
+              else { tgt = clamp(aoaSched(mach) + (gc - gamma) * 0.5, 4, 16); S.sb = gamma > gc + 2 ? 1 : 0; }
+              // S-turns to bleed energy when high
+              S.bankCmd = clamp(-(gc - gamma) * 8, 0, 65) * (gamma > gc + 2 ? 1 : 0);
+            } else { if (!S.events.flare) { S.events.flare = 1; S.guid = false; S.bankCmd = 0; msg(S, 'GUIDANCE OFF — FLARE MANUALLY, GEAR DOWN', true); } }
+          }
+          S.aoa += clamp(tgt - S.aoa, -4 * dt, 4 * dt);
+          // bank guidance from predictor
+          if (S.phase === 'ENTRY' && S.pred && mach > 2.5) {
+            const err = S.pred.err / 1000; const bt = clamp(50 + 0.35 * err, 0, 80);
+            S.bank += clamp(bt - S.bank, -8 * dt, 8 * dt);
+          } else if (mach <= 2.5) S.bank += clamp((S.bankCmd || 0) - S.bank, -10 * dt, 10 * dt);
+        } else {
+          S.aoa = clamp(S.aoa + (inp.pitch || 0) * 6 * dt, -10, 50);
+        }
+        if (!(S.guid && S.phase === 'ENTRY' && S.diffL === 'B' && S.mach > 2.5)) S.bank = clamp(S.bank + (inp.roll || 0) * 15 * dt, -90, 90);
+      } else {
+        S.aoa += (Math.sin(S.t * 0.7) * 6 - 2) * dt; S.bank += Math.sin(S.t * 0.3) * 4 * dt;
+      }
+      S.pitch = wrap180(gamma + S.aoa);
+    } else if (S.et) {
+      if (S.phase === 'ASCENT' && S.apu && thr > 0) {
+        if (S.guid) { const tgt = ascentPitch(S); S.pitch += clamp(tgt - S.pitch, -3 * dt, 3 * dt); }
+        else S.pitch = clamp(S.pitch + (inp.pitch || 0) * 4 * dt, -10, 95);
+      }
+      S.aoa = wrap180(S.pitch - gamma);
+    } else {
+      // vacuum, RCS attitude control
+      if (S.rcs && S.rcsProp > 0 && !(S.radar && S.sat)) {
+        let rate = 0;
+        if (S.dap === 'PRO' || S.dap === 'RETRO') { const tgt = S.dap === 'PRO' ? gammaI : wrap180(gammaI + 180); rate = clamp(wrap180(tgt - S.pitch) * 1.5, -5, 5); }
+        if (inp.pitch) rate = inp.pitch * 6;
+        if (rate) { S.pitch = wrap180(S.pitch + rate * dt); S.rcsProp -= Math.min(Math.abs(rate), 5) * 0.12 * dt; }
+      }
+      S.aoa = wrap180(S.pitch - gamma); S.bank = clamp(S.bank * (1 - dt), -90, 90);
+    }
+    if (S.fd === undefined || !S.aeroMode) S.fd = null;
+
+    // ---- PAD ----
+    if (S.phase === 'PAD') {
+      const phi = siteAngle(S.t); S.px = R * Math.cos(phi); S.py = R * Math.sin(phi);
+      S.vx = WE * R * Math.sin(phi); S.vy = -WE * R * Math.cos(phi);
+      if (S.srbLit && thr > m * G0) { S.phase = 'ASCENT'; S.lt = S.t; award(S, 'liftoff', 1000, 'LIFTOFF — TOWER CLEARED'); }
+      S.gload = 1; return;
+    }
+
+    // ---- forces ----
+    const pr = S.pitch * D2R, tx = Math.cos(pr) * hx + Math.sin(pr) * ux, ty = Math.cos(pr) * hy + Math.sin(pr) * uy;
+    let ax = thr * tx / m, ay = thr * ty / m;
+    if (q > 0.01 && V > 0.1) {
+      const dx = -vrx / V, dy = -vry / V;
+      if (S.et) {
+        const A = S.srb ? 95 : 70, cd = 0.3 + 0.5 * Math.exp(-Math.pow((mach - 1.2) / 0.6, 2));
+        ax += dx * q * A * cd / m; ay += dy * q * A * cd / m;
+      } else {
+        const c = aero(S.aoa, mach, S.sb, S.gear >= 1);
+        const ge = h < 40 ? 1 + 0.25 * (1 - h / 40) : 1;
+        const D = q * C.S_REF * c.cd, L = q * C.S_REF * c.cl * ge * Math.cos(S.bank * D2R);
+        const g = gamma * D2R, lx = -Math.sin(g) * hx + Math.cos(g) * ux, ly = -Math.sin(g) * hy + Math.cos(g) * uy;
+        ax += (dx * D + lx * L) / m; ay += (dy * D + ly * L) / m;
+      }
+    }
+    S.gload = Math.hypot(ax, ay) / G0; S.maxG = Math.max(S.maxG, S.gload);
+    const gr = MU / (r * r);
+    S.vx += (ax - gr * ux) * dt; S.vy += (ay - gr * uy) * dt;
+    S.px += S.vx * dt; S.py += S.vy * dt;
+
+    // ---- limits & failures ----
+    const qLim = hard ? 36000 : 40000, gLim = hard ? 3.6 : 4.2;
+    if (S.et && q > qLim) return fail(S, 'MAX-Q EXCEEDED — STACK BREAKUP (THROTTLE DOWN AT MAX-Q)');
+    if (S.gload > gLim && S.phase !== 'ROLLOUT') return fail(S, 'G-LIMIT EXCEEDED — STRUCTURAL FAILURE');
+    if (S.doors > 0.02 && q > 300) return fail(S, 'PAYLOAD BAY DOORS OPEN IN ATMOSPHERE — ORBITER LOST');
+    if (!S.et && h < 130000) {
+      const hr = Math.sqrt(at.rho / 1.225) * Math.pow(V / 1000, 3);
+      const mult = 1 + (mach > 8 ? Math.max(0, 34 - S.aoa) / 14 : 0);
+      const Teq = 20 + 1450 * Math.pow(hr * mult / 3.1, 0.25);
+      S.tps += (Teq - S.tps) * Math.min(1, dt / 25);
+    } else S.tps += (20 - S.tps) * Math.min(1, dt / 200);
+    if (S.tps > (hard ? 1580 : 1650)) return fail(S, 'THERMAL PROTECTION FAILURE — HOLD 40° AOA ON ENTRY');
+    // cabin heat (radiators)
+    if (S.phase === 'ORBIT' && h > 150000) { S.cabin += (S.doors > 0.9 ? -2 : 1) * dt; S.cabin = Math.max(0, S.cabin); if (S.cabin > 3600) return fail(S, 'CABIN OVERHEAT — RADIATORS NOT DEPLOYED (OPEN BAY DOORS)'); if (S.cabin > 2400 && !S.cabWarn) { S.cabWarn = 1; msg(S, 'CABIN TEMP RISING — OPEN PAYLOAD BAY DOORS', true); } }
+
+    // ---- phase logic ----
+    const o = orbit(S.px, S.py, S.vx, S.vy); S.orb = o;
+    if (S.phase === 'ORBIT' && o.peri > 180000 && !S.reachedOrbit) {
+      S.reachedOrbit = true; award(S, 'orbit', 2000, 'STABLE ORBIT ACHIEVED');
+      if (S.mission === 2) return win(S, 'STABLE ORBIT ' + Math.round(o.peri / 1000) + ' x ' + Math.round(o.apo / 1000) + ' KM');
+    }
+    if (S.phase === 'ORBIT' && h < 120000 && S.vs < 0 && o.peri < 100000) {
+      S.phase = 'ENTRY'; award(S, 'ei', 1000, 'ENTRY INTERFACE — 120 KM');
+      if (!S.apu) msg(S, 'WARNING: APU OFF — NO AERO SURFACES', true);
+      if (S.doors > 0) msg(S, 'WARNING: BAY DOORS NOT CLOSED', true);
+    }
+    if (S.phase === 'ENTRY' && mach < 2.5) { S.phase = 'APPROACH'; S.entryDone = true; award(S, 'taem', 500, 'TAEM — MACH 2.5. LINE UP FOR THE RUNWAY'); }
+
+    // predictor
+    if (!S.et && (S.phase === 'ENTRY' || (S.phase === 'ORBIT' && o.peri < 100000)) && S.t - S.predT > 1) { S.predT = S.t; S.pred = predict(S); }
+    else if (S.phase !== 'ENTRY' && !(S.phase === 'ORBIT' && o.peri < 100000)) S.pred = null;
+
+    // rendezvous
+    rendezvous(S, dt, inp);
+
+    // ground contact
+    r = Math.hypot(S.px, S.py); h = r - R;
+    if (h <= 0) {
+      if (S.phase === 'APPROACH') touchdown(S);
+      else if (S.phase === 'ASCENT') fail(S, 'GROUND IMPACT');
+      else fail(S, 'GROUND IMPACT');
+    }
+  }
+
+  function rendezvous(S, dt, inp) {
+    if (S.satCaptured || S.mission === 2 || S.mission >= 4) return;
+    if (!S.sat) {
+      if (S.radar && S.phase === 'ORBIT' && S.orb && S.orb.peri > 150000) {
+        S.sat = { x: 1300 + Math.random() * 300, y: 60 - Math.random() * 120, vx: -1.5 - Math.random(), vy: (Math.random() - 0.5) * 0.4 };
+        msg(S, 'RADAR LOCK — TARGET ACQUIRED. ARROWS = RCS TRANSLATION');
+      }
+      return;
+    }
+    let tx = 0, ty = 0;
+    if (S.radar && S.rcs && S.rcsProp > 0) { tx = inp.tx || 0; ty = inp.ty || 0; }
+    const acc = 0.12;
+    S.sat.vx -= tx * acc * dt; S.sat.vy -= ty * acc * dt;
+    if (tx || ty) S.rcsProp = Math.max(0, S.rcsProp - 0.9 * dt * (Math.abs(tx) + Math.abs(ty)));
+    S.sat.x += S.sat.vx * dt; S.sat.y += S.sat.vy * dt;
+    const rng = Math.hypot(S.sat.x, S.sat.y), rr = (S.sat.x * S.sat.vx + S.sat.y * S.sat.vy) / Math.max(rng, 0.01);
+    const rv = Math.hypot(S.sat.vx, S.sat.vy);
+    S.sat.rng = rng; S.sat.rr = rr;
+    const hard = S.diffR === 'A';
+    if (rng < (hard ? 6 : 10)) {
+      if (rv < (hard ? 0.15 : 0.3) && S.doors >= 1 && Math.abs(S.sat.y) < (hard ? 3 : 6)) {
+        S.satCaptured = true; S.sat = null; award(S, 'capture', 3000, 'ARM GRAPPLE — SATELLITE CAPTURED & BERTHED');
+        if (S.mission === 3) win(S, 'SATELLITE CAPTURED');
+        else msg(S, 'NEXT: CLOSE DOORS, APU ON, DEORBIT ~17,500 KM BEFORE SITE');
+        return;
+      }
+      if (rng < 3 && rv >= (hard ? 0.15 : 0.3)) return fail(S, 'COLLISION WITH SATELLITE — CLOSING TOO FAST');
+      if (rng < 4 && S.doors < 1) return fail(S, 'SATELLITE STRUCK CLOSED BAY DOORS');
+    }
+    if (rng > 6000) { S.sat = null; msg(S, 'TARGET LOST — CYCLE RADAR TO REACQUIRE (-500)', true); S.score -= 500; S.radar = false; }
+  }
+
+  function touchdown(S) {
+    const r = Math.hypot(S.px, S.py), ux = S.px / r, uy = S.py / r, hx = uy, hy = -ux;
+    const va = WE * r, vrx = S.vx - va * hx, vry = S.vy - va * hy;
+    const sink = -(vrx * ux + vry * uy), gs = vrx * hx + vry * hy;
+    const d = R * wrapPi(Math.atan2(S.py, S.px) - siteAngle(S.t));
+    const hard = S.diffR === 'A';
+    S.td = { sink, gs, d, aoa: S.aoa };
+    if (d > 60) return fail(S, 'TOUCHDOWN SHORT OF RUNWAY (' + Math.round(d) + ' M)');
+    if (d < -C.RWY_LEN) return fail(S, 'TOUCHDOWN PAST END OF RUNWAY');
+    if (S.gear < 1) return fail(S, 'GEAR-UP LANDING');
+    if (S.gearDamaged) return fail(S, 'GEAR COLLAPSE — DEPLOYED OVERSPEED');
+    if (sink > (hard ? 2.5 : 4.0)) return fail(S, 'HARD LANDING — SINK ' + sink.toFixed(1) + ' M/S');
+    if (gs > (hard ? 115 : 128)) return fail(S, 'TIRES BURST — TOUCHDOWN ' + Math.round(gs * 1.944) + ' KTS');
+    if (Math.abs(S.bank) > 12) return fail(S, 'WINGTIP STRIKE — BANKED AT TOUCHDOWN');
+    if (S.aoa > 16) return fail(S, 'TAIL STRIKE — PITCH TOO HIGH');
+    S.phase = 'ROLLOUT'; S.gs = gs; S.dRoll = d; S.h = 0; S.bank = 0;
+    const acc = Math.max(0, 1500 - Math.abs(d + 760));
+    award(S, 'td', 3000, 'MAIN GEAR TOUCHDOWN ' + Math.round(gs * 1.944) + ' KTS, SINK ' + sink.toFixed(1) + ' M/S');
+    S.score += Math.round(acc); msg(S, 'TOUCHDOWN ACCURACY +' + Math.round(acc) + '. CHUTE + BRAKES');
+  }
+
+  function rollout(S, dt, inp) {
+    S.brakes = !!inp.brake;
+    const rho = 1.225, q = 0.5 * rho * S.gs * S.gs, m = mass(S);
+    let dec = 0.3 + q * C.S_REF * (0.06 + S.sb * 0.09 + 0.03) / m;
+    if (S.chute === 1 && S.gs > 30) dec += q * 40 * 1.2 / m;
+    if (S.brakes) dec += S.gs > 95 ? 1.2 : 3.0;
+    if (S.apu) S.apuFuel = Math.max(0, S.apuFuel - dt);
+    S.gs = Math.max(0, S.gs - dec * dt); S.dRoll -= S.gs * dt; S.V = S.gs; S.q = q; S.mach = S.gs / 340; S.vs = 0; S.gload = dec / G0;
+    S.aoa = Math.max(0, S.aoa - 4 * dt); S.pitch = S.aoa;
+    if (S.dRoll < -C.RWY_LEN - 300 && S.gs > 2) return fail(S, 'RUNWAY OVERRUN');
+    if (S.gs < 0.3) { award(S, 'stop', 1000, 'WHEELS STOP'); win(S, S.mission === 1 ? 'FULL MISSION COMPLETE' : 'ORBITER LANDED'); }
+  }
+
+  // fast entry predictor -> where we'll be at 15 km (TAEM gate)
+  function predict(S) {
+    let px = S.px, py = S.py, vx = S.vx, vy = S.vy, t = S.t; const m = mass(S), bank0 = (S.guid && S.diffL === 'B' ? 55 : S.bank) * D2R; let hrMax = 0;
+    for (let i = 0; i < 9000; i++) {
+      const r = Math.hypot(px, py), h = r - R, ux = px / r, uy = py / r, hx = uy, hy = -ux;
+      const dt = h > 125000 ? 6 : 1.0;
+      let ax = 0, ay = 0;
+      if (h < 130000) {
+        const at = atm(h), va = WE * r, vrx = vx - va * hx, vry = vy - va * hy, V = Math.hypot(vrx, vry);
+        const mach = V / sound(h), q = 0.5 * at.rho * V * V, g = Math.atan2(vrx * ux + vry * uy, vrx * hx + vry * hy);
+        const c = aero(aoaSched(mach), mach, 0, false); hrMax = Math.max(hrMax, Math.sqrt(at.rho / 1.225) * Math.pow(V / 1000, 3));
+        const D = q * C.S_REF * c.cd, L = q * C.S_REF * c.cl * Math.cos(mach > 2.5 ? bank0 : 0);
+        ax = (-vrx / V * D + (-Math.sin(g) * hx + Math.cos(g) * ux) * L) / m;
+        ay = (-vry / V * D + (-Math.sin(g) * hy + Math.cos(g) * uy) * L) / m;
+        if (h < 15000) { const d = R * wrapPi(Math.atan2(py, px) - siteAngle(t)); return { d, err: C.D_TAEM - d, t: t - S.t, phi: Math.atan2(py, px), hrMax }; }
+      }
+      const gr = MU / (r * r); vx += (ax - gr * ux) * dt; vy += (ay - gr * uy) * dt; px += vx * dt; py += vy * dt; t += dt;
+      if (h > 400000) return null;
+    }
+    return null;
+  }
+
+  function info(S) {
+    const r = Math.hypot(S.px, S.py), phi = Math.atan2(S.py, S.px), sa = siteAngle(S.t);
+    let ahead = ((phi - sa) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+    const d = S.phase === 'ROLLOUT' ? S.dRoll : R * wrapPi(phi - sa);
+    const o = S.orb || orbit(S.px, S.py, S.vx, S.vy);
+    const tl = S.lt === null ? null : S.t - S.lt;
+    let fdPitch = null;
+    if (S.diffL === 'B') {
+      if (S.phase === 'ASCENT' && S.et) fdPitch = ascentPitch(S);
+      else if (S.aeroMode && S.mach > 1) fdPitch = aoaSched(S.mach);
+    }
+    return { r, phi, siteAngle: sa, siteAhead: ahead * R, d, o, tl, fdPitch, mass: mass(S) };
+  }
+
+  return { R, MU, G0, WE, C, newState, step, toggle, info, orbit, siteAngle, wrapPi, wrap180, aoaSched, ascentPitch, predict, mass };
+})();
+if (typeof module !== 'undefined') module.exports = Core;
+</script>
+<script>// ===== ORBITER-83 front end =====
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const tv = $('tv'), tctx = tv.getContext('2d');
+  const W = 160, H = 100;
+  const buf = document.createElement('canvas'); buf.width = W; buf.height = H; const b = buf.getContext('2d');
+  const adi = $('adi'), actx = adi.getContext('2d');
+  const map = $('map'), mctx = map.getContext('2d');
+
+  // ---------- console state ----------
+  const con = { power: true, color: true, diffL: 'B', diffR: 'B', mission: 1 };
+  let S = null, mode = 'SELECT', paused = false, warp = 1, muted = false;
+  const WARPS = [1, 2, 4, 10, 50, 100];
+  const MISSIONS = { 1: 'FULL MISSION', 2: 'LAUNCH TO ORBIT', 3: 'RENDEZVOUS', 4: 'DEORBIT + LANDING', 5: 'APPROACH + LANDING' };
+  let fx = { parts: [], debris: [], boom: 0, shake: 0, srbSeen: true, etSeen: true, lastMsgT: -1 };
+
+  // ---------- pixel font ----------
+  const F = {
+    '0': [7, 5, 5, 5, 7], '1': [2, 6, 2, 2, 7], '2': [7, 1, 7, 4, 7], '3': [7, 1, 3, 1, 7], '4': [5, 5, 7, 1, 1], '5': [7, 4, 7, 1, 7], '6': [7, 4, 7, 5, 7], '7': [7, 1, 1, 2, 2], '8': [7, 5, 7, 5, 7], '9': [7, 5, 7, 1, 7],
+    A: [2, 5, 7, 5, 5], B: [6, 5, 6, 5, 6], C: [3, 4, 4, 4, 3], D: [6, 5, 5, 5, 6], E: [7, 4, 6, 4, 7], F: [7, 4, 6, 4, 4], G: [3, 4, 5, 5, 3], H: [5, 5, 7, 5, 5], I: [7, 2, 2, 2, 7], J: [1, 1, 1, 5, 2], K: [5, 5, 6, 5, 5], L: [4, 4, 4, 4, 7], M: [5, 7, 7, 5, 5], N: [6, 5, 5, 5, 5], O: [2, 5, 5, 5, 2], P: [6, 5, 6, 4, 4], Q: [2, 5, 5, 6, 3], R: [6, 5, 6, 5, 5], S: [3, 4, 2, 1, 6], T: [7, 2, 2, 2, 2], U: [5, 5, 5, 5, 7], V: [5, 5, 5, 5, 2], W: [5, 5, 7, 7, 5], X: [5, 5, 2, 5, 5], Y: [5, 5, 2, 2, 2], Z: [7, 1, 2, 4, 7],
+    '-': [0, 0, 7, 0, 0], '.': [0, 0, 0, 0, 2], ':': [0, 2, 0, 2, 0], '/': [1, 1, 2, 4, 4], '+': [0, 2, 7, 2, 0], '%': [5, 1, 2, 4, 5], '!': [2, 2, 2, 0, 2], '?': [6, 1, 2, 0, 2], '>': [4, 2, 1, 2, 4], '<': [1, 2, 4, 2, 1], ' ': [0, 0, 0, 0, 0], ',': [0, 0, 0, 2, 4], "'": [2, 2, 0, 0, 0], '#': [5, 7, 5, 7, 5], '(': [1, 2, 2, 2, 1], ')': [4, 2, 2, 2, 4], '^': [2, 5, 0, 0, 0], '=': [0, 7, 0, 7, 0]
+  };
+  function text(s, x, y, col, center) {
+    s = String(s).toUpperCase().replace(/[—–]/g, '-').replace(/°/g, ''); if (center) x = Math.round(x - (s.length * 4 - 1) / 2);
+    b.fillStyle = col || '#fff';
+    for (let i = 0; i < s.length; i++) { const g = F[s[i]] || F['?']; for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (g[r] & (4 >> c)) b.fillRect(x + i * 4 + c, y + r, 1, 1); }
+  }
+
+  // ---------- audio ----------
+  let ac = null, noiseNode = null, noiseGain = null, noiseFilt = null;
+  function audioInit() {
+    if (ac) return; try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+    const len = ac.sampleRate * 2, nb = ac.createBuffer(1, len, ac.sampleRate), d = nb.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    noiseNode = ac.createBufferSource(); noiseNode.buffer = nb; noiseNode.loop = true;
+    noiseFilt = ac.createBiquadFilter(); noiseFilt.type = 'lowpass'; noiseFilt.frequency.value = 300;
+    noiseGain = ac.createGain(); noiseGain.gain.value = 0;
+    noiseNode.connect(noiseFilt); noiseFilt.connect(noiseGain); noiseGain.connect(ac.destination); noiseNode.start();
+  }
+  function beep(f, d, type, vol) {
+    if (!ac || muted) return; const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type || 'square'; o.frequency.value = f; g.gain.value = vol || 0.05;
+    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d); o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+  }
+  function alarm() { beep(880, 0.15, 'square', 0.06); setTimeout(() => beep(660, 0.15, 'square', 0.06), 160); setTimeout(() => beep(880, 0.15, 'square', 0.06), 320); }
+  function engineSound(level, hiss) {
+    if (!noiseGain) return; const v = muted || paused ? 0 : level;
+    noiseGain.gain.setTargetAtTime(v, ac.currentTime, 0.08);
+    noiseFilt.frequency.setTargetAtTime(hiss ? 2500 : 220 + 400 * Math.min(1, level * 3), ac.currentTime, 0.1);
+  }
+
+  // ---------- input ----------
+  const keys = {};
+  const held = { up: 0, down: 0, left: 0, right: 0, oms: 0, thrU: 0, thrD: 0, brake: 0 };
+  const KEYMAP = { '1': 'apu', '2': 'ssme', '3': 'srb', '4': 'et', '5': 'oms', '6': 'rcs', '7': 'doors', '8': 'radar', '9': 'sb', '0': 'gear', 'c': 'chute', 'g': 'guid', 'd': 'dap' };
+  window.addEventListener('keydown', (e) => {
+    audioInit();
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
+    if (keys[k]) return; keys[k] = true;
+    if (KEYMAP[k] && mode === 'PLAY') flip(KEYMAP[k]);
+    else if (k === 'Enter') reset();
+    else if (k === 'q') select();
+    else if (k === 'p') { paused = !paused; }
+    else if (k === 'm') { muted = !muted; $('mute').classList.toggle('on', muted); }
+    else if (k === 'h' || k === '?') toggleHelp();
+    else if (k === ']' || k === '.') setWarp(1);
+    else if (k === '[' || k === ',') setWarp(-1);
+  });
+  window.addEventListener('keyup', (e) => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; keys[k] = false; });
+  function inp() {
+    const up = keys.ArrowUp || held.up, dn = keys.ArrowDown || held.down, lf = keys.ArrowLeft || held.left, rt = keys.ArrowRight || held.right;
+    const rdv = S && S.radar && S.sat;
+    const o = { oms: !!(keys[' '] || held.oms), brake: !!(keys.b || held.brake), thr: (keys.w || held.thrU ? 1 : 0) - (keys.s || held.thrD ? 1 : 0) };
+    if (rdv) { o.tx = (rt ? 1 : 0) - (lf ? 1 : 0); o.ty = (up ? 1 : 0) - (dn ? 1 : 0); }
+    else { o.pitch = (up ? 1 : 0) - (dn ? 1 : 0); o.roll = (rt ? 1 : 0) - (lf ? 1 : 0); }
+    return o;
+  }
+  document.querySelectorAll('[data-hold]').forEach((el) => {
+    const k = el.dataset.hold;
+    const on = (e) => { e.preventDefault(); audioInit(); held[k] = 1; el.classList.add('down'); };
+    const off = () => { held[k] = 0; el.classList.remove('down'); };
+    el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointerleave', off); el.addEventListener('pointercancel', off);
+  });
+
+  function flip(name) {
+    if (!S || mode !== 'PLAY') return; const before = S.msgs.length; Core.toggle(S, name); beep(1200, 0.04, 'square', 0.04);
+    if (S.msgs.length > before && S.lastMsg.alarm) alarm();
+  }
+  document.querySelectorAll('.sw[data-sw]').forEach((el) => el.addEventListener('click', () => { audioInit(); flip(el.dataset.sw); }));
+
+  function setWarp(dir) { let i = WARPS.indexOf(warp) + dir; i = Math.max(0, Math.min(WARPS.length - 1, i)); warp = Math.min(WARPS[i], maxWarp()); }
+  function maxWarp() {
+    if (!S || mode !== 'PLAY') return 1;
+    switch (S.phase) {
+      case 'PAD': return 4; case 'ASCENT': return 4; case 'ROLLOUT': return 2; case 'APPROACH': return 2;
+      case 'ENTRY': return S.h > 60000 ? 10 : 4;
+      case 'ORBIT': if (S.omsFiring) return 4; if (S.sat && S.sat.rng < 300) return 2; if (S.sat) return 10; return S.h > 130000 ? 100 : 10;
+    }
+    return 1;
+  }
+
+  // ---------- console ----------
+  function setConsole() {
+    $('c-power').classList.toggle('on', con.power);
+    $('c-tv').classList.toggle('on', !con.color);
+    $('c-dl').classList.toggle('on', con.diffL === 'A');
+    $('c-dr').classList.toggle('on', con.diffR === 'A');
+    $('screenwrap').classList.toggle('bw', !con.color);
+    $('screenwrap').classList.toggle('off', !con.power);
+  }
+  $('c-power').onclick = () => { audioInit(); con.power = !con.power; if (!con.power) { S = null; mode = 'SELECT'; } setConsole(); beep(200, 0.1, 'sine'); };
+  $('c-tv').onclick = () => { con.color = !con.color; setConsole(); };
+  $('c-dl').onclick = () => { con.diffL = con.diffL === 'A' ? 'B' : 'A'; setConsole(); };
+  $('c-dr').onclick = () => { con.diffR = con.diffR === 'A' ? 'B' : 'A'; setConsole(); };
+  $('c-sel').onclick = () => { audioInit(); select(); };
+  $('c-rst').onclick = () => { audioInit(); reset(); };
+  function select() { if (!con.power) return; if (mode === 'PLAY' && S && S.phase !== 'DONE') { mode = 'SELECT'; S = null; } else { mode = 'SELECT'; S = null; con.mission = con.mission % 5 + 1; } beep(600, 0.05); }
+  function reset() {
+    if (!con.power) return;
+    S = Core.newState(con.mission, con.diffL, con.diffR); mode = 'PLAY'; warp = 1; paused = false;
+    fx = { parts: [], debris: [], boom: 0, shake: 0, srbSeen: S.srb, etSeen: S.et, lastMsgT: -1, satDraw: 0 };
+    $('log').innerHTML = ''; logN = 0; beep(400, 0.08); beep(800, 0.08);
+  }
+  setConsole();
+
+  // ---------- help ----------
+  function toggleHelp() { $('help').classList.toggle('show'); }
+  $('helpbtn').onclick = toggleHelp; $('help').onclick = (e) => { if (e.target.id === 'help' || e.target.classList.contains('close')) toggleHelp(); };
+  $('mute').onclick = () => { muted = !muted; $('mute').classList.toggle('on', muted); };
+  $('wdn').onclick = () => setWarp(-1); $('wup').onclick = () => setWarp(1);
+  $('pause').onclick = () => { paused = !paused; };
+
+  // ---------- simulation loop ----------
+  let lastT = performance.now(), uiT = 0, logN = 0;
+  function frame(now) {
+    let rdt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+    if (S && mode === 'PLAY' && !paused) {
+      warp = Math.min(warp, maxWarp());
+      let simT = rdt * warp, n = 0; const i = inp();
+      while (simT > 1e-6 && n < 600) {
+        let dt;
+        if (S.phase === 'PAD' || S.phase === 'ASCENT') dt = 0.02;
+        else if (S.phase === 'ROLLOUT' || S.phase === 'APPROACH') dt = 0.02;
+        else if (S.h < 130000 || S.omsFiring || i.oms) dt = 0.05;
+        else if (S.sat) dt = 0.1;
+        else dt = 0.5;
+        dt = Math.min(dt, simT); Core.step(S, dt, i); simT -= dt; n++;
+        if (S.phase === 'DONE') break;
+        if (S.lastMsg && S.lastMsg.alarm && S.lastMsg.t !== fx.lastMsgT) { fx.lastMsgT = S.lastMsg.t; warp = 1; alarm(); if (S.phase === 'DONE') break; }
+      }
+      events();
+    }
+    render(rdt);
+    uiT += rdt; if (uiT > 0.08) { uiT = 0; panel(); }
+    sound();
+    requestAnimationFrame(frame);
+  }
+
+  function events() {
+    if (fx.srbSeen && !S.srb) { fx.srbSeen = false; fx.debris.push({ k: 'srb', x: 0, y: 4, vx: -3, vy: 8, a: 0, va: 1.5, t: 0 }, { k: 'srb', x: 0, y: -4, vx: -5, vy: 6, a: 0, va: -1.2, t: 0 }); }
+    if (fx.etSeen && !S.et) { fx.etSeen = false; fx.debris.push({ k: 'et', x: 0, y: 6, vx: -1, vy: 3, a: 0, va: 0.2, t: 0 }); }
+    if (S.result && !S.result.ok && !fx.boom) { fx.boom = 1; fx.shake = 1; for (let i = 0; i < 80; i++) { const a = Math.random() * 6.28, v = Math.random() * 40; fx.parts.push({ x: 0, y: 0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1 + Math.random() * 2, c: ['#ff0', '#f80', '#f30', '#fff', '#888'][i % 5], boom: 1 }); } beep(60, 1.2, 'sawtooth', 0.2); }
+    if (S.result && S.result.ok && !fx.won) { fx.won = 1; [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.25, 'square', 0.05), i * 180)); }
+    // log
+    while (logN < S.msgs.length) { const m = S.msgs[logN++]; const li = document.createElement('div'); li.className = m.alarm ? 'al' : ''; li.textContent = (S.lt === null || m.t < S.lt ? (S.mission <= 2 ? 'PRELNCH ' : '') : fmtT(m.t - S.lt)) + '  ' + m.m; $('log').prepend(li); if (!m.alarm) beep(1500, 0.03, 'sine', 0.03); }
+  }
+
+  function sound() {
+    if (!S || mode !== 'PLAY' || S.phase === 'DONE') return engineSound(0);
+    let lvl = 0, hiss = false;
+    if (S.srb && S.srbLit) lvl += 0.35; if (S.ssme && S.et) lvl += 0.12 * S.spool;
+    if (S.omsFiring) lvl += 0.05;
+    if (!S.et && S.q > 500) { lvl += Math.min(0.1, S.q / 200000); hiss = true; }
+    if (S.phase !== 'PAD' && S.phase !== 'ASCENT' && S.q < 500 && !S.omsFiring) lvl = Math.min(lvl, 0.02);
+    engineSound(lvl * (S.h > 60000 && S.et ? 0.3 : 1), hiss);
+  }
+
+  // ---------- helpers ----------
+  function fmtT(s, signed) {
+    if (s === null || isNaN(s)) return '--:--:--'; const neg = s < 0; s = Math.abs(Math.floor(s));
+    const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; const p = (n) => String(n).padStart(2, '0');
+    return (neg ? '-' : signed === false ? 'T-' : '') + p(h) + ':' + p(m) + ':' + p(x);
+  }
+  function lerpC(a, b2, t) { t = Math.max(0, Math.min(1, t)); const pa = [parseInt(a.slice(1, 3), 16), parseInt(a.slice(3, 5), 16), parseInt(a.slice(5, 7), 16)], pb = [parseInt(b2.slice(1, 3), 16), parseInt(b2.slice(3, 5), 16), parseInt(b2.slice(5, 7), 16)]; return 'rgb(' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t)).join(',') + ')'; }
+  let stars = []; for (let i = 0; i < 70; i++) stars.push([Math.random() * W, Math.random() * H, Math.random()]);
+  let clouds = []; for (let i = 0; i < 18; i++) clouds.push({ alt: 1500 + Math.random() * 9000, x: Math.random() * 400 - 120, w: 10 + Math.random() * 26 });
+
+  // ---------- sprites (original pixel art) ----------
+  function orbiter(x, y, ang, sc, o) {
+    o = o || {};
+    b.save(); b.translate(x, y); b.rotate(-ang); b.scale(sc, sc);
+    if (o.plasma > 0) { b.globalAlpha = Math.min(0.85, o.plasma); b.fillStyle = Math.random() < 0.5 ? '#ff5fa0' : '#ff9040'; b.beginPath(); b.ellipse(1, 3, 13 + Math.random() * 2, 5 + Math.random(), 0, 0, 6.28); b.fill(); b.globalAlpha = 1; }
+    if (o.flame) { b.fillStyle = Math.random() < 0.5 ? '#fff6a0' : '#ffb020'; b.beginPath(); b.moveTo(-9, -1.5); b.lineTo(-9 - o.flame * (6 + Math.random() * 3), 0); b.lineTo(-9, 1.5); b.fill(); }
+    if (o.oms) { b.fillStyle = '#9cf'; b.fillRect(-12 - Math.random() * 3, -3.5, 3, 1); }
+    // body
+    b.fillStyle = '#e8e8e8'; b.fillRect(-9, -2, 15, 4);
+    b.beginPath(); b.moveTo(6, -2); b.lineTo(10, 0.5); b.lineTo(6, 2); b.fill();
+    b.fillStyle = '#222'; b.fillRect(-9, 1, 15, 1.2); b.beginPath(); b.moveTo(6, 1); b.lineTo(10, 0.5); b.lineTo(6, 2.2); b.fill();
+    b.fillRect(7, -1.5, 1.5, 1); // window
+    // tail fin + OMS pods
+    b.fillStyle = '#e8e8e8'; b.beginPath(); b.moveTo(-9, -2); b.lineTo(-10.5, -7); b.lineTo(-8, -7); b.lineTo(-4, -2); b.fill();
+    b.fillStyle = '#ccc'; b.fillRect(-9, -3, 4, 1);
+    // wing (seen edge-on)
+    b.fillStyle = '#aaa'; b.beginPath(); b.moveTo(-8, 1.5); b.lineTo(2, 1.5); b.lineTo(-8, 3); b.fill();
+    // nozzles
+    b.fillStyle = '#555'; b.fillRect(-10.5, -1.5, 1.5, 3);
+    // bay doors
+    if (o.doors > 0) { b.strokeStyle = '#ddd'; b.lineWidth = 0.9; const a = o.doors * 1.6; b.beginPath(); b.moveTo(-4, -2); b.lineTo(-4 - 6 * Math.cos(a), -2 - 6 * Math.sin(a)); b.moveTo(4, -2); b.lineTo(4 + 0 - 0.1, -2); b.lineTo(4 - 6 * Math.cos(a) + 0, -2 - 6 * Math.sin(a)); b.stroke(); b.fillStyle = '#4af'; b.fillRect(-4, -2.4, 8, 0.6); }
+    if (o.sat) { b.fillStyle = '#d4a020'; b.fillRect(-2, -3.6, 4, 1.6); }
+    if (o.gear) { b.fillStyle = '#333'; b.fillRect(-3, 2.2, 1, 2 * o.gear); b.fillRect(5, 2.2, 0.8, 1.6 * o.gear); }
+    b.restore();
+  }
+  function stack(x, y, ang, sc, s) {
+    b.save(); b.translate(x, y); b.rotate(-ang); b.scale(sc, sc);
+    // flames
+    const fl = (len, yy, w, c1) => { b.fillStyle = Math.random() < 0.5 ? c1 : '#fff'; b.beginPath(); b.moveTo(-13, yy - w); b.lineTo(-13 - len * (0.8 + Math.random() * 0.4), yy); b.lineTo(-13, yy + w); b.fill(); };
+    if (s.srb && s.srbLit && s.srbOn) { fl(14, 6, 2, '#ffd040'); }
+    if (s.ssmeOn) fl(7 * s.spool, -6, 1.3, '#a0c8ff');
+    // ET
+    b.fillStyle = '#c8651e'; b.fillRect(-13, -2.5, 24, 5); b.beginPath(); b.moveTo(11, -2.5); b.lineTo(15, 0); b.lineTo(11, 2.5); b.fill();
+    b.fillStyle = '#a34e14'; b.fillRect(-13, 1.5, 24, 1);
+    // orbiter on top (belly to tank)
+    b.save(); b.translate(-1, -5); b.scale(0.85, -0.85); b.rotate(0); b.restore();
+    b.fillStyle = '#e8e8e8'; b.fillRect(-12, -6.5, 14, 3.5); b.beginPath(); b.moveTo(2, -6.5); b.lineTo(5, -4.5); b.lineTo(2, -3); b.fill();
+    b.fillStyle = '#222'; b.fillRect(-12, -3.6, 14, 0.8); b.fillRect(3, -6, 1.2, 0.8);
+    b.fillStyle = '#e8e8e8'; b.beginPath(); b.moveTo(-12, -6.5); b.lineTo(-13.5, -10.5); b.lineTo(-11, -10.5); b.lineTo(-8, -6.5); b.fill();
+    b.fillStyle = '#555'; b.fillRect(-13.5, -6.5, 1.5, 2.5);
+    // SRB (near side)
+    if (s.srb) { b.fillStyle = '#f2f2f2'; b.fillRect(-13, 4, 22, 3.6); b.beginPath(); b.moveTo(9, 4); b.lineTo(12, 5.8); b.lineTo(9, 7.6); b.fill(); b.fillStyle = '#bbb'; b.fillRect(-14, 4.3, 1.5, 3); b.fillStyle = '#999'; b.fillRect(-4, 4, 0.8, 3.6); b.fillRect(3, 4, 0.8, 3.6); }
+    b.restore();
+  }
+  function satSprite(x, y, sc) {
+    b.save(); b.translate(x, y); b.scale(sc, sc);
+    b.fillStyle = '#2b4fb8'; b.fillRect(-9, -1.5, 6, 3); b.fillRect(3, -1.5, 6, 3);
+    b.fillStyle = '#4a74e8'; for (let i = -9; i < 9; i += 2) if (i < -3 || i >= 3) b.fillRect(i, -1.5, 0.6, 3);
+    b.fillStyle = '#999'; b.fillRect(-3, -0.3, 6, 0.6);
+    b.fillStyle = '#d4a020'; b.fillRect(-2.5, -3, 5, 6); b.fillStyle = '#f0d060'; b.fillRect(-2.5, -3, 2, 6);
+    b.fillStyle = '#ddd'; b.beginPath(); b.arc(0, -4, 1.5, 3.14, 0); b.fill(); b.fillRect(-0.3, -4, 0.6, 1);
+    b.restore();
+  }
+
+  // ---------- render ----------
+  let blink = 0;
+  function render(rdt) {
+    blink += rdt;
+    b.setTransform(1, 0, 0, 1, 0, 0); b.globalAlpha = 1;
+    if (!con.power) { b.fillStyle = '#000'; b.fillRect(0, 0, W, H); return present(); }
+    if (mode !== 'PLAY' || !S) { attract(); return present(); }
+    const h = S.h, ph = S.phase;
+    const inf = Core.info(S);
+    // sky
+    const skyT = Math.min(1, h / 50000);
+    const grd = b.createLinearGradient(0, 0, 0, H);
+    grd.addColorStop(0, lerpC('#2a6fd6', '#000004', Math.min(1, skyT * 1.3)));
+    grd.addColorStop(1, lerpC('#8cc4ff', '#000010', skyT));
+    b.fillStyle = grd; b.fillRect(0, 0, W, H);
+    if (h > 25000) { b.fillStyle = '#fff'; stars.forEach((s) => { b.globalAlpha = Math.min(1, (h - 25000) / 30000) * (0.4 + 0.6 * s[2]); b.fillRect(Math.floor(s[0]), Math.floor(s[1]), 1, 1); }); b.globalAlpha = 1; }
+    if (fx.shake > 0) { fx.shake = Math.max(0, fx.shake - rdt * 0.5); b.translate((Math.random() - 0.5) * 4 * fx.shake, (Math.random() - 0.5) * 4 * fx.shake); }
+    else if ((ph === 'ASCENT' && S.srb) || (ph === 'PAD' && S.srbLit)) b.translate((Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.2);
+
+    const pr = S.pitch * Math.PI / 180;
+    const rdv = S.radar && S.sat && ph === 'ORBIT';
+    if (ph === 'PAD' || (ph === 'ASCENT' && h < 120000 && S.et)) sceneAscent(pr, h, rdt);
+    else if (rdv) sceneRdv(rdt);
+    else if (ph === 'ORBIT' || ph === 'ENTRY' || (ph === 'ASCENT')) sceneOrbit(pr, h, rdt, inf);
+    else if (ph === 'APPROACH' || ph === 'ROLLOUT') sceneLand(pr, h, rdt, inf);
+    else if (ph === 'DONE') { if (S.events.td && S.result && S.result.ok) sceneLand(pr, 0, rdt, inf); else if (S.h < 30000 && (S.entryDone || S.mission === 5)) sceneLand(pr, Math.max(0, h), rdt, inf); else if (S.et && h < 120000) sceneAscent(pr, h, rdt); else sceneOrbit(pr, h, rdt, inf); }
+    particles(rdt);
+    b.setTransform(1, 0, 0, 1, 0, 0);
+    hud(inf);
+    present();
+  }
+  function present() {
+    tctx.imageSmoothingEnabled = false; tctx.clearRect(0, 0, tv.width, tv.height);
+    tctx.drawImage(buf, 0, 0, tv.width, tv.height);
+  }
+  function attract() {
+    b.fillStyle = '#000018'; b.fillRect(0, 0, W, H);
+    stars.forEach((s) => { b.fillStyle = s[2] > 0.6 ? '#fff' : '#668'; b.fillRect(Math.floor((s[0] + blink * 3 * s[2]) % W), Math.floor(s[1]), 1, 1); });
+    b.fillStyle = '#1d5fbf'; b.beginPath(); b.arc(80, 190, 110, 0, 6.28); b.fill();
+    b.fillStyle = '#2f9a3a'; b.fillRect(30, 84, 20, 3); b.fillRect(95, 82, 30, 4);
+    orbiter(80 + Math.sin(blink * 0.5) * 20, 52 + Math.sin(blink * 0.8) * 3, 0.1 * Math.sin(blink * 0.4), 2.2, { doors: 0.5 + 0.5 * Math.sin(blink * 0.3) });
+    text('ORBITER-83', 80, 10, '#ffd040', true);
+    text('A SHUTTLE MISSION SIMULATOR', 80, 18, '#8af', true);
+    text('MISSION ' + con.mission, 80, 72, '#fff', true);
+    text(MISSIONS[con.mission], 80, 79, '#ffd040', true);
+    text('L:' + con.diffL + '  R:' + con.diffR, 80, 86, '#8af', true);
+    if (Math.floor(blink * 2) % 2) text('PRESS GAME RESET', 80, 93, '#fff', true);
+  }
+
+  function sceneAscent(pr, h, rdt) {
+    const cx = 80, cy = 52;
+    // downrange for cloud scroll
+    const inf = Core.info(S); const dr = -inf.d;
+    // clouds
+    clouds.forEach((c) => { const y = cy + (h - c.alt) * 0.03; if (y < -10 || y > H + 10) return; let x = ((c.x - dr * 0.004) % 400 + 400) % 400 - 120; b.fillStyle = 'rgba(255,255,255,0.85)'; b.fillRect(x, y, c.w, 3); b.fillRect(x + 3, y - 2, c.w - 6, 2); });
+    // ground & pad
+    const gy = cy + 22 + h * 0.15;
+    if (gy < H + 40) {
+      b.fillStyle = '#2f7a2f'; b.fillRect(-10, gy, W + 20, H); b.fillStyle = '#7a7a6a'; b.fillRect(cx - 25, gy, 50, 3);
+      b.fillStyle = '#3c6ea8'; b.fillRect(-10, gy + 6, W + 20, 30);
+      // tower
+      b.fillStyle = '#b03020'; b.fillRect(cx - 18, gy - 40, 5, 40); b.fillStyle = '#802010';
+      for (let i = 0; i < 40; i += 4) b.fillRect(cx - 18, gy - 40 + i, 5, 1);
+      b.fillRect(cx - 13, gy - 30, 6, 1); b.fillRect(cx - 13, gy - 18, 5, 1);
+      b.fillStyle = '#ddd'; b.fillRect(cx - 17, gy - 44, 1, 4);
+      if (S.srbLit || S.spool > 0.1) for (let i = 0; i < 3; i++) fx.parts.push({ x: (Math.random() - 0.5) * 30, y: gy - cy + (Math.random() * 4), vx: (Math.random() - 0.5) * 30, vy: -Math.random() * 6, life: 1.5, c: '#ddd', big: 1, sx: cx, sy: cy });
+    }
+    // exhaust trail
+    if (S.phase === 'ASCENT' && S.srb && S.srbLit && h < 45000) {
+      const dx = -Math.cos(pr), dy = Math.sin(pr);
+      for (let i = 0; i < 2; i++) fx.parts.push({ x: dx * 16 + (Math.random() - 0.5) * 3, y: dy * 16 + (Math.random() - 0.5) * 3, vx: dx * 40, vy: dy * 40, life: 1.2, c: h > 20000 ? '#aaa' : '#eee', big: 1, sx: cx, sy: cy });
+    }
+    // debris
+    debris(cx, cy, rdt);
+    if (!S.result || S.result.ok) stack(cx, cy, pr, 1.25, { srb: S.srb, srbLit: S.srbLit, srbOn: S.srbProp > 0 && S.srbT < 124, ssmeOn: S.ssme, spool: S.spool });
+  }
+
+  function debris(cx, cy, rdt) {
+    fx.debris = fx.debris.filter((d) => d.t < 15);
+    fx.debris.forEach((d) => {
+      d.t += rdt * warp; d.x += d.vx * rdt * Math.min(warp, 4); d.y += d.vy * rdt * Math.min(warp, 4); d.vy += 2 * rdt; d.a += d.va * rdt;
+      b.save(); b.translate(cx + d.x, cy + d.y); b.rotate(d.a);
+      if (d.k === 'srb') { b.fillStyle = '#f2f2f2'; b.fillRect(-11, -2, 22, 3.6); if (d.t < 1) { b.fillStyle = '#fa4'; b.fillRect(-13, -1, 2, 2); } }
+      else { b.fillStyle = '#c8651e'; b.fillRect(-15, -3, 30, 6); }
+      b.restore();
+    });
+  }
+
+  function sceneOrbit(pr, h, rdt, inf) {
+    // earth limb: radius in px scaled by altitude
+    const rr = 6371 / Math.max(h / 1000, 60) * 18; const ey = 72 + rr - Math.min(30, h / 12000);
+    b.save(); b.beginPath(); b.arc(80, ey, rr, 0, 6.28); b.clip();
+    b.fillStyle = '#1d5fbf'; b.fillRect(0, 0, W, H);
+    // scrolling land masses based on phi
+    const off = (inf.phi * 6371 * 0.05) % 300;
+    b.fillStyle = '#2f9a3a';
+    [[0, 6, 40], [70, 3, 25], [130, 8, 55], [210, 4, 30], [250, 6, 35]].forEach(([x0, hh, w]) => { const x = ((x0 + off) % 300 + 300) % 300 - 70; b.fillRect(x, ey - rr + 2 + hh * 0.5, w, hh); });
+    b.fillStyle = 'rgba(255,255,255,0.6)'; for (let i = 0; i < 6; i++) { const x = ((i * 53 + off * 1.3) % 260 + 260) % 260 - 50; b.fillRect(x, ey - rr + 3 + (i % 3) * 3, 12, 1); }
+    b.restore();
+    b.strokeStyle = 'rgba(120,180,255,0.7)'; b.lineWidth = 1; b.beginPath(); b.arc(80, ey, rr + 1, 0, 6.28); b.stroke();
+    debris(80, 45, rdt);
+    if (S.result && !S.result.ok) return;
+    const plasma = S.phase === 'ENTRY' ? Math.max(0, (S.tps - 700) / 900) : 0;
+    orbiter(80, 45, pr, 2.2, { doors: S.doors, flame: S.ssme && S.et ? 1 : 0, oms: S.omsFiring, plasma, sat: S.satCaptured && S.doors > 0.5 });
+    if (S.et && !S.srb) stack(80, 45, pr, 1.6, { srb: false, ssmeOn: S.ssme, spool: S.spool });
+    if (S.omsFiring) { const dx = -Math.cos(pr), dy = Math.sin(pr); fx.parts.push({ x: dx * 24, y: dy * 24, vx: dx * 30, vy: dy * 30, life: 0.4, c: '#9cf', sx: 80, sy: 45 }); }
+  }
+
+  function sceneRdv(rdt) {
+    b.fillStyle = '#000006'; b.fillRect(0, 0, W, H);
+    stars.forEach((s) => { b.fillStyle = s[2] > 0.5 ? '#fff' : '#557'; b.fillRect(Math.floor(s[0]), Math.floor(s[1]), 1, 1); });
+    b.fillStyle = '#1d5fbf'; b.beginPath(); b.arc(80, 420, 340, 0, 6.28); b.fill();
+    const sat = S.sat; const rng = sat.rng || 1000;
+    const scaleM = rng > 600 ? 2000 : rng > 150 ? 500 : rng > 40 ? 120 : 30; // meters across half screen
+    const sc = 70 / scaleM;
+    const ox = 36, oy = 70;
+    // grid
+    b.strokeStyle = 'rgba(0,255,120,0.25)'; b.lineWidth = 1; b.beginPath();
+    for (let i = 0; i <= 4; i++) { const x = ox + i * scaleM / 4 * sc * 1.6; b.moveTo(x + 0.5, 8); b.lineTo(x + 0.5, H - 4); }
+    b.moveTo(0, oy + 0.5); b.lineTo(W, oy + 0.5); b.stroke();
+    // orbiter (bay up) at origin, scaled
+    const osz = Math.max(0.6, Math.min(3.5, 37 * sc / 20));
+    orbiter(ox, oy, 0, osz, { doors: S.doors });
+    // capture envelope
+    b.strokeStyle = S.doors >= 1 ? 'rgba(255,220,0,0.7)' : 'rgba(255,60,60,0.7)';
+    b.beginPath(); b.arc(ox, oy - 3 * osz, Math.max(2, 10 * sc), 0, 6.28); b.stroke();
+    const sx = ox + sat.x * sc * 1.6, sy = oy - 3 * osz - sat.y * sc;
+    const ssz = Math.max(0.35, Math.min(3, 8 * sc / 3));
+    if (sx > -20 && sx < W + 20 && sy > -20 && sy < H + 20) satSprite(sx, sy, ssz);
+    else { text(sx > W ? '>' : sx < 0 ? '<' : sy < 0 ? '^' : 'V', Math.max(2, Math.min(W - 5, sx)), Math.max(10, Math.min(H - 7, sy)), '#ff0'); }
+    // velocity vector
+    b.strokeStyle = '#0f8'; b.beginPath(); b.moveTo(sx, sy); b.lineTo(sx + sat.vx * 4, sy - sat.vy * 4); b.stroke();
+    const sl = 'SCALE ' + scaleM + 'M'; text(sl, 159 - sl.length * 4, 92, '#0f8'); text('RNG ' + Math.round(rng) + 'M', 2, 92, '#0f8');
+    text('RDOT ' + (sat.rr || 0).toFixed(2), 60, 92, Math.abs(sat.rr || 0) > 0.3 && rng < 60 ? '#f44' : '#0f8');
+  }
+
+  function sceneLand(pr, h, rdt, inf) {
+    const d = S.phase === 'ROLLOUT' || (S.phase === 'DONE' && S.events.td) ? S.dRoll : inf.d;
+    const gY = 84;
+    const oy = gY - 2 - 62 * Math.log(1 + h / 15) / Math.log(1 + 20000 / 15);
+    const ox = 50;
+    const xOf = (dd) => { const s = Math.sign(dd), a = Math.abs(dd); return ox + s * 105 * Math.log(1 + a / 60) / Math.log(1 + 45000 / 60); };
+    // ground
+    b.fillStyle = '#c9b27a'; b.fillRect(-10, gY, W + 20, H - gY + 10);
+    b.fillStyle = '#9b8a5a'; for (let i = 0; i < 12; i++) { const x = ((i * 31 - (S.t * (S.V || 0) * 0.02)) % 200 + 200) % 200 - 20; b.fillRect(x, gY + 4 + (i % 3) * 4, 8, 1); }
+    // mountains
+    b.fillStyle = '#7a6a8a'; for (let i = 0; i < 5; i++) { const x = ((i * 50 - d * 0.0005) % 260 + 260) % 260 - 50; b.beginPath(); b.moveTo(x, gY); b.lineTo(x + 18, gY - 10 - (i % 2) * 5); b.lineTo(x + 40, gY); b.fill(); }
+    // runway from threshold d to d-4570
+    const x1 = xOf(d), x2 = xOf(d - 4570);
+    b.fillStyle = '#333'; b.fillRect(Math.min(x1, x2), gY, Math.abs(x2 - x1) + 1, 3);
+    b.fillStyle = '#fff'; for (let k = 0; k < 4570; k += 300) { const xa = xOf(d - k); b.fillRect(xa, gY + 1, 1, 1); }
+    b.fillStyle = '#fff'; b.fillRect(x1, gY, 1, 3);
+    // PAPI (outer glideslope lights) near the aim point
+    if (S.phase === 'APPROACH' && d > 0) {
+      const gc = Math.atan2(h, Math.max(d - 2300, 1)) * 180 / Math.PI; const px = xOf(d - 2300 + 2300);
+      for (let i = 0; i < 4; i++) { const thr = 21 - i * 1.3; b.fillStyle = gc > thr - 2.6 ? '#fff' : '#f22'; b.fillRect(px - 9 + i * 2, gY - 2, 1, 1); }
+    }
+    // chute
+    if (S.chute === 1) { b.strokeStyle = '#ddd'; b.beginPath(); b.moveTo(ox - 9, oy); b.lineTo(ox - 22, oy - 4); b.moveTo(ox - 9, oy); b.lineTo(ox - 22, oy + 3); b.stroke(); b.fillStyle = Math.floor(blink * 8) % 2 ? '#f60' : '#fff'; b.beginPath(); b.arc(ox - 24, oy - 0.5, 4, 0, 6.28); b.fill(); }
+    if (S.result && !S.result.ok) { fxBoomAt(ox, oy); return; }
+    const sbOpen = S.sb > 0;
+    orbiter(ox, oy - (h < 1 ? 4 : 0), pr, 1.6, { gear: S.gear, sat: false });
+    if (sbOpen) { b.fillStyle = '#ccc'; b.fillRect(ox - 16, oy - 13, 1, 3 * S.sb); }
+    // vapor trail at high speed
+    if (S.mach > 1 && S.phase === 'APPROACH') fx.parts.push({ x: -16, y: 0, vx: -40, vy: 0, life: 0.5, c: '#fff', sx: ox, sy: oy });
+  }
+  function fxBoomAt(x, y) { fx.parts.forEach((p) => { if (p.boom && p.sx === undefined) { p.sx = x; p.sy = y; } }); }
+
+  function particles(rdt) {
+    fx.parts = fx.parts.filter((p) => (p.life -= rdt) > 0);
+    if (fx.parts.length > 500) fx.parts.splice(0, fx.parts.length - 500);
+    fx.parts.forEach((p) => {
+      p.x += p.vx * rdt; p.y += p.vy * rdt;
+      const sx = (p.sx === undefined ? 80 : p.sx) + p.x, sy = (p.sy === undefined ? 45 : p.sy) + p.y;
+      b.globalAlpha = Math.min(1, p.life); b.fillStyle = p.c; const s = p.big ? 3 : 1.5; b.fillRect(sx - s / 2, sy - s / 2, s, s);
+    });
+    b.globalAlpha = 1;
+  }
+
+  function hud(inf) {
+    b.fillStyle = 'rgba(0,0,0,0.55)'; b.fillRect(0, 0, W, 7);
+    const met = S.lt === null ? 'T-HOLD' : 'MET ' + fmtT(inf.tl);
+    text(met, 2, 1, '#0f8');
+    text(S.phase, 158 - S.phase.length * 4, 1, '#ffd040');
+    text(String(S.score).padStart(6, '0'), 80, 1, '#fff', true);
+    if (warp > 1) text('X' + warp, 2, 93, '#ff0');
+    if (paused) text('PAUSED', 80, 45, '#fff', true);
+    if (S.lastMsg && S.lastMsg.alarm && S.phase !== 'DONE' && Math.floor(blink * 3) % 2 && S.t - S.lastMsg.t < 8) { b.fillStyle = '#c00'; b.fillRect(52, 9, 56, 7); text('MASTER ALARM', 80, 10, '#fff', true); }
+    if (S.phase === 'DONE') {
+      b.fillStyle = 'rgba(0,0,0,0.65)'; b.fillRect(4, 28, 152, 40);
+      text(S.result.ok ? 'MISSION SUCCESS' : 'MISSION FAILED', 80, 32, S.result.ok ? '#0f8' : '#f44', true);
+      const why = S.result.why; const words = why.split(' '); let lines = [''], li = 0;
+      words.forEach((w) => { if ((lines[li] + ' ' + w).length > 36) lines[++li] = w; else lines[li] = (lines[li] ? lines[li] + ' ' : '') + w; });
+      lines.slice(0, 3).forEach((l, i) => text(l, 80, 40 + i * 6, '#fff', true));
+      text('SCORE ' + S.score + '  -  PRESS RESET', 80, 60, '#ffd040', true);
+    }
+  }
+
+  // ---------- panel ----------
+  function setTxt(id, v) { const e = $(id); if (e && e.textContent !== v) e.textContent = v; }
+  function bar(id, frac, warn) { const e = $(id); if (!e) return; e.style.width = Math.max(0, Math.min(100, frac * 100)) + '%'; e.classList.toggle('warn', !!warn); }
+  function lamp(id, on, cls) { const e = $(id); if (!e) return; e.className = 'lamp' + (on ? ' ' + (cls || 'on') : ''); }
+  function panel() {
+    $('warpv').textContent = 'X' + warp + (paused ? ' ‖' : '');
+    if (!S || mode !== 'PLAY') { document.querySelectorAll('.ro').forEach((e) => e.textContent = '----'); drawAdi(null); drawMap(null); setTxt('msg', con.power ? 'SELECT MISSION ' + con.mission + ' — ' + MISSIONS[con.mission] + '. PRESS GAME RESET.' : 'POWER OFF'); return; }
+    const inf = Core.info(S), o = inf.o;
+    setTxt('r-alt', (S.h / 1000).toFixed(S.h < 10000 ? 2 : 1) + ' KM');
+    setTxt('r-vel', Math.round(S.V) + ' M/S');
+    setTxt('r-vi', Math.round(Math.hypot(S.vx, S.vy)) + ' M/S');
+    setTxt('r-vs', (S.vs >= 0 ? '+' : '') + Math.round(S.vs) + ' M/S');
+    setTxt('r-mach', S.mach.toFixed(1));
+    setTxt('r-q', (S.q / 1000).toFixed(1) + ' KPA');
+    setTxt('r-g', S.gload.toFixed(2) + ' G');
+    setTxt('r-apo', o.apo === Infinity ? 'ESC' : Math.round(o.apo / 1000) + ' KM');
+    setTxt('r-peri', o.apo === Infinity ? '---' : Math.round(o.peri / 1000) + ' KM');
+    setTxt('r-pitch', S.pitch.toFixed(1) + '°'); setTxt('r-aoa', S.aoa.toFixed(1) + '°'); setTxt('r-bank', S.bank.toFixed(0) + '°');
+    setTxt('r-thr', S.ssme ? Math.round(S.throttle * 100 * S.spool) + '%' : 'OFF');
+    setTxt('r-tps', Math.round(S.tps) + '°C');
+    setTxt('r-site', S.phase === 'APPROACH' || S.phase === 'ROLLOUT' || S.phase === 'DONE' ? (inf.d / 1000).toFixed(1) + ' KM' : Math.round(inf.siteAhead / 1000).toLocaleString() + ' KM');
+    setTxt('r-pred', S.pred ? (S.diffL === 'A' ? 'N/A' : (S.pred.err >= 0 ? 'LONG ' : 'SHORT ') + Math.abs(Math.round(S.pred.err / 1000)) + ' KM') : '---');
+    setTxt('r-mass', (inf.mass / 1000).toFixed(0) + ' T');
+    setTxt('r-dap', S.dap);
+    setTxt('r-rng', S.sat ? Math.round(S.sat.rng) + ' M' : S.satCaptured ? 'BERTHED' : '---');
+    setTxt('r-rr', S.sat && S.sat.rr !== undefined ? S.sat.rr.toFixed(2) + ' M/S' : '---');
+    setTxt('r-cab', S.phase === 'ORBIT' ? Math.round(22 + S.cabin / 120) + '°C' : '22°C');
+    bar('f-srb', S.srbProp / Core.C.SRB_PROP, S.srb && S.srbProp <= 0);
+    bar('f-et', S.etProp / Core.C.ET_PROP, S.et && S.etProp < 40000);
+    bar('f-oms', S.omsProp / Core.C.OMS_PROP, S.omsProp < 1500);
+    bar('f-rcs', S.rcsProp / Core.C.RCS_PROP, S.rcsProp < 500);
+    bar('f-apu', S.apuFuel / Core.C.APU_FUEL, S.apuFuel < 600);
+    bar('f-tps', (S.tps - 20) / 1630, S.tps > 1450);
+    // switch lamps
+    const sw = { apu: S.apu, ssme: S.ssme, srb: S.srbLit && S.srb, et: !S.et, oms: S.omsArm, rcs: S.rcs, doors: S.doors > 0, radar: S.radar, sb: S.sb > 0, gear: S.gear > 0, chute: S.chute === 1, guid: S.guid, dap: S.dap !== 'MAN' };
+    document.querySelectorAll('.sw[data-sw]').forEach((el) => { const k = el.dataset.sw; el.classList.toggle('up', !!sw[k]); });
+    setTxt('s-sb', Math.round(S.sb * 100) + '%'); setTxt('s-dap', S.dap); setTxt('s-doors', S.doors <= 0 ? 'CLSD' : S.doors >= 1 ? 'OPEN' : Math.round(S.doors * 100) + '%');
+    setTxt('s-srb', !S.srb ? 'SEP' : S.srbLit ? 'BURN' : 'SAFE'); setTxt('s-et', S.et ? 'ATT' : 'SEP');
+    lamp('l-oms', S.omsFiring, 'on'); lamp('l-mstr', S.lastMsg && S.lastMsg.alarm && S.t - S.lastMsg.t < 8 && S.phase !== 'DONE', 'red');
+    lamp('l-q', S.et && S.q > 30000, 'red'); lamp('l-g', S.gload > 3, 'red'); lamp('l-heat', S.tps > 1400, 'red'); lamp('l-gear', S.phase === 'APPROACH' && S.h < 300 && S.gear < 1, 'red');
+    setTxt('msg', S.lastMsg ? S.lastMsg.m : '');
+    $('msg').classList.toggle('al', !!(S.lastMsg && S.lastMsg.alarm));
+    drawAdi(S, inf); drawMap(S, inf);
+  }
+
+  function drawAdi(S, inf) {
+    const w = adi.width, h = adi.height, cx = w / 2, cy = h / 2, R0 = w / 2 - 4;
+    actx.clearRect(0, 0, w, h);
+    actx.save(); actx.beginPath(); actx.arc(cx, cy, R0, 0, 6.28); actx.clip();
+    const p = S ? S.pitch : 0, bk = S ? S.bank : 0;
+    actx.translate(cx, cy); actx.rotate(-bk * Math.PI / 180);
+    const ppd = 1.6; let off = p * ppd;
+    actx.fillStyle = '#2b5fae'; actx.fillRect(-200, -400 + off, 400, 400);
+    actx.fillStyle = '#7a4b22'; actx.fillRect(-200, off, 400, 400);
+    actx.strokeStyle = '#fff'; actx.fillStyle = '#fff'; actx.font = '9px monospace'; actx.lineWidth = 1;
+    for (let a = -90; a <= 90; a += 10) { const y = off - a * ppd; if (Math.abs(y) > R0 + 10) continue; const l = a === 0 ? 60 : a % 30 === 0 ? 22 : 12; actx.beginPath(); actx.moveTo(-l, y); actx.lineTo(l, y); actx.stroke(); if (a && a % 30 === 0) actx.fillText(String(a), l + 2, y + 3); }
+    actx.restore();
+    // FD cue
+    if (S && inf && inf.fdPitch !== null) {
+      const tgt = S.aeroMode ? inf.fdPitch : inf.fdPitch; const val = S.aeroMode ? S.aoa : S.pitch; const dy = (val - tgt) * ppd;
+      actx.strokeStyle = '#f0f'; actx.lineWidth = 2; actx.beginPath(); actx.moveTo(cx - 30, cy + dy); actx.lineTo(cx + 30, cy + dy); actx.stroke();
+    }
+    if (S && S.fd !== null && S.fd !== undefined) { const dy = -S.fd * 3; actx.strokeStyle = '#f0f'; actx.lineWidth = 2; actx.beginPath(); actx.moveTo(cx - 30, cy + dy); actx.lineTo(cx + 30, cy + dy); actx.stroke(); }
+    actx.strokeStyle = '#ff0'; actx.lineWidth = 3; actx.beginPath(); actx.moveTo(cx - 34, cy); actx.lineTo(cx - 12, cy); actx.lineTo(cx - 6, cy + 6); actx.moveTo(cx + 34, cy); actx.lineTo(cx + 12, cy); actx.lineTo(cx + 6, cy + 6); actx.stroke();
+    actx.fillStyle = '#ff0'; actx.fillRect(cx - 1, cy - 1, 3, 3);
+    actx.strokeStyle = '#888'; actx.lineWidth = 3; actx.beginPath(); actx.arc(cx, cy, R0, 0, 6.28); actx.stroke();
+    actx.fillStyle = '#ddd'; actx.font = 'bold 9px monospace';
+    actx.fillText(S && S.aeroMode ? 'AOA CMD' : 'ATT', 4, 10);
+    if (S && inf && inf.fdPitch !== null) actx.fillText('FD ' + inf.fdPitch.toFixed(0) + '°', w - 44, 10);
+  }
+
+  function drawMap(S, inf) {
+    const w = map.width, h = map.height; mctx.fillStyle = '#020812'; mctx.fillRect(0, 0, w, h);
+    const cx = w / 2, cy = h / 2, sc = (h / 2 - 8) / (Core.R + 600000), Re = Core.R * sc;
+    mctx.fillStyle = '#123a7a'; mctx.beginPath(); mctx.arc(cx, cy, Re, 0, 6.28); mctx.fill();
+    mctx.strokeStyle = '#2a6fd6'; mctx.beginPath(); mctx.arc(cx, cy, Re + 120000 * sc, 0, 6.28); mctx.setLineDash([2, 3]); mctx.stroke(); mctx.setLineDash([]);
+    if (!S) return;
+    const P = (ang, r) => [cx + Math.cos(ang) * r * sc, cy - Math.sin(ang) * r * sc];
+    // trajectory: conic from state
+    const o = inf.o;
+    if (o.apo !== Infinity && o.a) {
+      const r = Math.hypot(S.px, S.py), v2 = S.vx * S.vx + S.vy * S.vy, rv = S.px * S.vx + S.py * S.vy;
+      const ex = ((v2 - Core.MU / r) * S.px - rv * S.vx) / Core.MU, ey = ((v2 - Core.MU / r) * S.py - rv * S.vy) / Core.MU;
+      const e = Math.hypot(ex, ey), w0 = Math.atan2(ey, ex), p = o.a * (1 - e * e);
+      mctx.strokeStyle = '#0f8'; mctx.lineWidth = 1; mctx.beginPath(); let first = true;
+      for (let i = 0; i <= 180; i++) { const th = i / 180 * 6.2832; const rr = p / (1 + e * Math.cos(th - w0)); if (rr < Core.R) { first = true; continue; } const q = P(th, rr); if (first) { mctx.moveTo(q[0], q[1]); first = false; } else mctx.lineTo(q[0], q[1]); }
+      mctx.stroke();
+    }
+    // site
+    const sp = P(inf.siteAngle, Core.R); mctx.fillStyle = '#f33'; mctx.fillRect(sp[0] - 2, sp[1] - 2, 5, 5);
+    // predicted TAEM point
+    if (S.pred && S.diffL === 'B') { const pp = P(S.pred.phi, Core.R + 15000); mctx.strokeStyle = '#f0f'; mctx.beginPath(); mctx.arc(pp[0], pp[1], 4, 0, 6.28); mctx.stroke(); }
+    // shuttle
+    const ss = P(inf.phi, Math.max(inf.r, Core.R + 30000)); mctx.fillStyle = '#fff'; mctx.beginPath(); mctx.arc(ss[0], ss[1], 2.5, 0, 6.28); mctx.fill();
+    mctx.fillStyle = '#8af'; mctx.font = '9px monospace'; mctx.fillText('SITE', sp[0] + 4, sp[1] + 3);
+    mctx.fillStyle = '#6a8'; mctx.fillText('ORBIT TRACK', 4, h - 4);
+  }
+
+  window.ORB = { get S() { return S; }, set S(v) { S = v; } };
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
