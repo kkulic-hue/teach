@@ -314,3 +314,6 @@ body{font-family:var(--bf);color:var(--ink);-webkit-font-smoothing:antialiased;t
 /* Whole slide at once: no line-by-line reveals, no entrance animations. */
 .frag,.frag:not(.shown){opacity:1!important;transform:none!important;pointer-events:auto!important;transition:none!important}
 .slide.active .rise,.slide.active .fade,.slide.active .pop{animation:none!important}
+
+/* Copyright and contact line on every slide */
+.dk-copy{position:absolute;left:96px;bottom:10px;font-family:var(--bf);font-size:14px;font-weight:400;letter-spacing:.02em;color:var(--muted);pointer-events:none;white-space:nowrap}

@@ -49,6 +49,7 @@
       (sec ? '<span class="dk-sep"></span><span class="dk-sec">' + esc(sec) + "</span>" : "") +
       '<span class="dk-num">' + (i + 1) + " <i>/</i> " + N + "</span>";
     s.appendChild(f);
+    s.appendChild(el("div", "dk-copy", "\u00a9 2026 Dr. Kevin R. Kulic, Ph.D. All rights reserved. \u00b7 kkulic@kkulic.com"));
     var p = el("div", "dk-prog", "<i></i>");
     p.firstChild.style.width = ((i + 1) / N * 100).toFixed(2) + "%";
     s.appendChild(p);
